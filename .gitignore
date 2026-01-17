@@ -8,10 +8,10 @@ coverage/
 
 **/*.log
 
-# Build binaries and executables
-worker
-controller
-kubernetes-rca
+# Build binaries and executables (root directory only)
+/worker
+/controller
+/kubernetes-rca
 *.exe
 *.exe~
 *.dll
