@@ -6,7 +6,8 @@ import (
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:shortName=inc;categories=all
+// +kubebuilder:resource:scope=Namespaced,shortName=inc,categories=all
+// +kubebuilder:storageversion
 // +kubebuilder:printcolumn:name="State",type=string,JSONPath=`.status.summary.state`
 // +kubebuilder:printcolumn:name="Category",type=string,JSONPath=`.status.classification.category`
 // +kubebuilder:printcolumn:name="Severity",type=string,JSONPath=`.status.classification.severity`
@@ -53,6 +54,7 @@ type IncidentSpec struct {
 	// Used for deduplication of repeated restarts into a single incident record.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=512
 	IncidentKey string `json:"incidentKey"`
 
 	// DedupeWindowSeconds is an optional override for the deduplication window.
@@ -245,10 +247,12 @@ type PodSnapshot struct {
 	StartTime *metav1.Time `json:"startTime,omitempty"`
 
 	// ContainerImage is the container image being used.
+	// +kubebuilder:validation:MaxLength=512
 	// +optional
 	ContainerImage string `json:"containerImage,omitempty"`
 
 	// TerminationReason is the reason for container termination (e.g., OOMKilled).
+	// +kubebuilder:validation:MaxLength=128
 	// +optional
 	TerminationReason string `json:"terminationReason,omitempty"`
 
@@ -317,14 +321,17 @@ type EventSummary struct {
 // EventEntry represents a single Kubernetes event.
 type EventEntry struct {
 	// Type is the event type (Normal, Warning).
+	// +kubebuilder:validation:MaxLength=20
 	// +optional
 	Type string `json:"type,omitempty"`
 
 	// Reason is the event reason.
+	// +kubebuilder:validation:MaxLength=128
 	// +optional
 	Reason string `json:"reason,omitempty"`
 
-	// Message is the event message.
+	// Message is the event message (bounded to prevent etcd bloat).
+	// +kubebuilder:validation:MaxLength=2048
 	// +optional
 	Message string `json:"message,omitempty"`
 
@@ -345,15 +352,20 @@ type EventEntry struct {
 // LogSummary contains selected log excerpts and extracted key information.
 type LogSummary struct {
 	// Excerpts contains selected log excerpts (bounded size, max 128KB total).
+	// +kubebuilder:validation:MaxItems=100
+	// +listType=atomic
 	// +optional
 	Excerpts []LogExcerpt `json:"excerpts,omitempty"`
 
 	// KeyLines contains extracted key lines or error patterns.
+	// Each line should be kept concise (recommended max 500 chars per line).
+	// +kubebuilder:validation:MaxItems=50
 	// +listType=atomic
 	// +optional
 	KeyLines []string `json:"keyLines,omitempty"`
 
 	// LogPointer is an optional pointer/link to full logs if integrated with Loki/Elastic.
+	// +kubebuilder:validation:MaxLength=512
 	// +optional
 	LogPointer string `json:"logPointer,omitempty"`
 }
@@ -364,11 +376,13 @@ type LogExcerpt struct {
 	// +optional
 	Timestamp *metav1.Time `json:"timestamp,omitempty"`
 
-	// Content is the log line content.
+	// Content is the log line content (bounded to prevent etcd bloat, max ~1.3KB per excerpt).
+	// +kubebuilder:validation:MaxLength=131072
 	// +optional
 	Content string `json:"content,omitempty"`
 
 	// Level is the log level if available (e.g., ERROR, WARN, INFO).
+	// +kubebuilder:validation:MaxLength=20
 	// +optional
 	Level string `json:"level,omitempty"`
 }
@@ -446,6 +460,7 @@ type IncidentClassification struct {
 	Confidence float64 `json:"confidence"`
 
 	// PrimaryEvidence is a list of references into the evidence snapshot.
+	// +kubebuilder:validation:MaxItems=20
 	// +listType=atomic
 	// +optional
 	PrimaryEvidence []string `json:"primaryEvidence,omitempty"`
@@ -460,9 +475,11 @@ type Hypothesis struct {
 	// Title is a short title for the hypothesis.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=200
 	Title string `json:"title"`
 
-	// Description is a detailed description of the hypothesis.
+	// Description is a detailed description of the hypothesis (bounded to prevent etcd bloat).
+	// +kubebuilder:validation:MaxLength=2048
 	// +optional
 	Description string `json:"description,omitempty"`
 
@@ -473,17 +490,21 @@ type Hypothesis struct {
 	Confidence float64 `json:"confidence"`
 
 	// Evidence is a list of references to evidence supporting this hypothesis.
+	// Each reference should be a concise path (recommended max 256 chars per reference).
+	// +kubebuilder:validation:MaxItems=10
 	// +listType=atomic
 	// +optional
 	Evidence []string `json:"evidence,omitempty"`
 
 	// VerificationSteps is a bounded list of steps to verify this hypothesis.
+	// Each step should be kept concise (recommended max 500 chars per step).
 	// +kubebuilder:validation:MaxItems=6
 	// +listType=atomic
 	// +optional
 	VerificationSteps []string `json:"verificationSteps,omitempty"`
 
 	// SuggestedFixes is a bounded list of suggested fixes for this hypothesis.
+	// Each fix should be kept concise (recommended max 500 chars per fix).
 	// +kubebuilder:validation:MaxItems=6
 	// +listType=atomic
 	// +optional
@@ -511,6 +532,7 @@ type AIMetadata struct {
 	OutputTokenEstimate *int64 `json:"outputTokenEstimate,omitempty"`
 
 	// RequestID is the request ID from the AI provider if available.
+	// +kubebuilder:validation:MaxLength=256
 	// +optional
 	RequestID string `json:"requestId,omitempty"`
 
@@ -519,6 +541,8 @@ type AIMetadata struct {
 	RedactionApplied bool `json:"redactionApplied,omitempty"`
 
 	// Errors contains any errors that occurred during AI processing.
+	// +kubebuilder:validation:MaxItems=10
+	// +listType=atomic
 	// +optional
 	Errors []string `json:"errors,omitempty"`
 }
@@ -560,7 +584,8 @@ type NotificationDelivery struct {
 	// +kubebuilder:validation:Required
 	Status NotificationDeliveryStatus `json:"status"`
 
-	// Error contains an error message if status is failure.
+	// Error contains an error message if status is failure (bounded to prevent etcd bloat).
+	// +kubebuilder:validation:MaxLength=1024
 	// +optional
 	Error string `json:"error,omitempty"`
 }

@@ -10,10 +10,10 @@ rules:
   - apiGroups: ["apps"]
     resources: ["deployments", "statefulsets", "replicasets"]
     verbs: ["get", "list", "watch"]
-  - apiGroups: ["rca.myorg.io"]
+  - apiGroups: ["rca.aimarjs.io"]
     resources: ["incidents"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
-  - apiGroups: ["rca.myorg.io"]
+  - apiGroups: ["rca.aimarjs.io"]
     resources: ["incidents/status"]
     verbs: ["get", "update", "patch"]
 
