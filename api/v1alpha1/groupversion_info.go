@@ -10,7 +10,9 @@ var (
 	GroupVersion = schema.GroupVersion{Group: "rca.aimarjs.io", Version: "v1alpha1"}
 
 	// SchemeBuilder is used to add go types to the GroupVersionKind scheme
-	SchemeBuilder = &scheme.Builder{GroupVersion: GroupVersion}
+	// Explicitly register both Incident and IncidentList to ensure they're in the scheme
+	SchemeBuilder = (&scheme.Builder{GroupVersion: GroupVersion}).
+			Register(&Incident{}, &IncidentList{})
 
 	// AddToScheme adds the types in this group-version to the given scheme.
 	AddToScheme = SchemeBuilder.AddToScheme
