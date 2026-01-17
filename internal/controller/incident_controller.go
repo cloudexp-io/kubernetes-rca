@@ -40,6 +40,11 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
+	// Filter by namespace if target namespaces are configured
+	if r.Config != nil && !r.Config.ShouldProcessNamespace(pod.Namespace) {
+		return ctrl.Result{}, nil
+	}
+
 	// Check if pod has restarted or is in CrashLoopBackOff
 	shouldProcess, triggerType, containerName := r.shouldProcessPod(&pod)
 	if !shouldProcess {

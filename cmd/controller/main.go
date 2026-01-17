@@ -67,6 +67,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Log namespace filtering configuration
+	if len(cfg.TargetNamespaces) > 0 {
+		setupLog.Info("namespace filtering enabled", "targetNamespaces", cfg.TargetNamespaces)
+	} else {
+		setupLog.Info("monitoring all namespaces (no filter configured)")
+	}
+
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "unable to set up health check")
 		os.Exit(1)

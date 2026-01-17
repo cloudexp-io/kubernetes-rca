@@ -19,6 +19,11 @@ spec:
           image: ghcr.io/aimarjs/kubernetes-rca-controller:latest
           imagePullPolicy: Always
           args: []
+          env:
+            - name: DEDUPE_WINDOW_SECONDS
+              value: "3600"
+            - name: TARGET_NAMESPACES
+              value: "default,monitoring,argocd,domeca"
           resources:
             requests:
               cpu: 100m

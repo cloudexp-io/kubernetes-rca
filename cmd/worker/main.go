@@ -170,12 +170,21 @@ func main() {
 	analyzer := worker.NewAnalyzer(mgr.GetClient(), clientset, analyzerConfig)
 
 	if err = (&worker.IncidentReconciler{
-		Client:   mgr.GetClient(),
-		Scheme:   mgr.GetScheme(),
-		Analyzer: analyzer,
+		Client:          mgr.GetClient(),
+		Scheme:          mgr.GetScheme(),
+		Analyzer:        analyzer,
+		MaxIncidentAge:  cfg.MaxIncidentAge(),
+		TargetNamespaces: cfg.TargetNamespaces,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Incident")
 		os.Exit(1)
+	}
+
+	// Log namespace filtering configuration
+	if len(cfg.TargetNamespaces) > 0 {
+		setupLog.Info("namespace filtering enabled", "targetNamespaces", cfg.TargetNamespaces)
+	} else {
+		setupLog.Info("processing incidents from all namespaces (no filter configured)")
 	}
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {

@@ -211,6 +211,7 @@ Edit the deployment YAMLs to add environment variables if needed:
 
 - No required environment variables for basic operation
 - Optional: `DEDUPE_WINDOW_SECONDS` (default: 3600)
+- Optional: `TARGET_NAMESPACES` - comma-separated list of namespaces to monitor (default: all namespaces)
 
 **Worker (`worker/deployment.yaml`):**
 
@@ -240,6 +241,19 @@ spec:
           #   value: "openai-api-key"
           # - name: AI_API_KEY_SECRET_NAMESPACE
           #   value: "default"
+
+            # Worker Configuration (optional)
+            # Maximum age for existing "Pending" incidents to be processed on startup (in seconds)
+            # Default: 86400 (24 hours). Set to 0 to process all pending incidents regardless of age
+            - name: WORKER_MAX_INCIDENT_AGE_SECONDS
+              value: "86400"
+
+            # Target Namespaces Configuration (optional)
+            # Comma-separated list of namespaces to monitor for incidents
+            # If not set, all namespaces are monitored
+            # Example: "default,monitoring,production"
+            # - name: TARGET_NAMESPACES
+            #   value: "default,monitoring"
 
           # Notification Configuration (optional)
           # - name: NOTIFIER_SLACK_ENABLED

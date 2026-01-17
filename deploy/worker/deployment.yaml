@@ -31,7 +31,10 @@ spec:
               value: "default"
             - name: AI_API_KEY_SECRET_KEY
               value: "api-key"
-
+            - name: WORKER_MAX_INCIDENT_AGE_SECONDS
+              value: "86400"
+            - name: TARGET_NAMESPACES
+              value: "default,monitoring,argocd,domeca"
           args: []
           resources:
             requests:
