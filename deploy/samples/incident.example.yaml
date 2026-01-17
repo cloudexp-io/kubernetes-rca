@@ -1,0 +1,12 @@
+apiVersion: rca.myorg.io/v1alpha1
+kind: Incident
+metadata:
+  name: example-incident
+  namespace: default
+spec:
+  incidentKey: "default/demo-workload/pod-abc/container-x:crashloop"
+  namespace: default
+  workloadRef: "Deployment/demo-workload"
+  podRef: "pod-abc"
+  container: "container-x"
+

@@ -1,0 +1,19 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubernetes-rca
+rules:
+  # TODO: narrow permissions to least privilege (namespaced where possible)
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "statefulsets", "replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["rca.myorg.io"]
+    resources: ["incidents"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+  - apiGroups: ["rca.myorg.io"]
+    resources: ["incidents/status"]
+    verbs: ["get", "update", "patch"]
+

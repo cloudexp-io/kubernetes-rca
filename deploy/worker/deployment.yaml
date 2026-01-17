@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kubernetes-rca-worker
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kubernetes-rca-worker
+  template:
+    metadata:
+      labels:
+        app: kubernetes-rca-worker
+    spec:
+      serviceAccountName: kubernetes-rca
+      containers:
+        - name: worker
+          image: kubernetes-rca/worker:dev
+          imagePullPolicy: IfNotPresent
+          args: []
+

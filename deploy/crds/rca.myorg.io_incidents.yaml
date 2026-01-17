@@ -1,0 +1,45 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: incidents.rca.myorg.io
+spec:
+  group: rca.myorg.io
+  names:
+    kind: Incident
+    plural: incidents
+    singular: incident
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          description: "Placeholder CRD for Incident. Replace with generated schema."
+          properties:
+            spec:
+              type: object
+              properties:
+                incidentKey:
+                  type: string
+                namespace:
+                  type: string
+                workloadRef:
+                  type: string
+                podRef:
+                  type: string
+                container:
+                  type: string
+            status:
+              type: object
+              properties:
+                state:
+                  type: string
+                summary:
+                  type: string
+                confidence:
+                  type: number
+                needsReview:
+                  type: boolean
+
