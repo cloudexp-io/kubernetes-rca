@@ -20,6 +20,7 @@ type IncidentReconciler struct {
 // +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;update;patch
 // +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core,resources=pods,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core,resources=pods/log,verbs=get
 // +kubebuilder:rbac:groups=core,resources=events,verbs=get;list;watch
 
 // Reconcile processes a Pending Incident by collecting evidence and running classification.

@@ -183,6 +183,7 @@ type Provider interface {
 ```
 
 Implementations:
+
 - `VertexClaudeProvider` (Vertex AI with Claude)
 - `AnthropicProvider` (Anthropic API)
 - `OpenAIProvider` (OpenAI API)
@@ -246,6 +247,7 @@ type Notifier interface {
 ```
 
 Implementations:
+
 - `SlackNotifier` (Slack webhooks)
 - `PagerDutyNotifier` (PagerDuty incidents)
 - `AlertmanagerNotifier` (Alertmanager alerts)
@@ -290,6 +292,7 @@ Required environment variables:
 - `AI_MODEL`: Model identifier (e.g., `claude-3-5-sonnet`, `gpt-4`, provider-specific)
 
 For Vertex AI with Workload Identity:
+
 - `GCP_PROJECT_ID`: GCP project ID
 - `GCP_REGION`: GCP region (optional)
 

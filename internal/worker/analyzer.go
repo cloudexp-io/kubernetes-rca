@@ -3,25 +3,27 @@ package worker
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/aimarjs/kubernetes-rca/internal/classifiers/deterministic"
 	"github.com/aimarjs/kubernetes-rca/internal/collectors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
 // Analyzer orchestrates evidence collection and deterministic classification for incidents.
 type Analyzer struct {
-	client client.Client
+	client    client.Client
+	clientset kubernetes.Interface
 }
 
 // NewAnalyzer creates a new Analyzer instance.
-func NewAnalyzer(k8sClient client.Client) *Analyzer {
+func NewAnalyzer(k8sClient client.Client, clientset kubernetes.Interface) *Analyzer {
 	return &Analyzer{
-		client: k8sClient,
+		client:    k8sClient,
+		clientset: clientset,
 	}
 }
 
@@ -54,24 +56,25 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		}
 	}
 
-	namespace := incident.Spec.Scope.Namespace
-	containerName := incident.Spec.Scope.ContainerName
-	incidentTime := incident.Spec.Trigger.FirstObservedAt
+	// Build evidence packet using the evidence packet builder
+	// This collects pod status, events, and logs (with redaction and size caps)
+	evidenceBuilder := collectors.NewEvidencePacketBuilder(
+		collectors.DefaultEvidencePacketConfig(),
+		a.client,
+		a.clientset,
+		incident,
+		podName,
+	)
 
-	// Collect evidence: pod status and events
-	podSnapshot, err := collectors.CollectPodSnapshot(ctx, a.client, namespace, podName, containerName)
+	evidence, err := evidenceBuilder.Build(ctx)
 	if err != nil {
-		logger.Error(err, "failed to collect pod snapshot", "pod", podName)
-		return fmt.Errorf("failed to collect pod snapshot: %w", err)
+		logger.Error(err, "failed to build evidence packet", "pod", podName)
+		return fmt.Errorf("failed to build evidence packet: %w", err)
 	}
 
-	// Collect events (±10 minutes, max 30 events)
-	eventWindow := 10 * time.Minute
-	eventSummary, err := collectors.CollectEvents(ctx, a.client, namespace, incidentTime, eventWindow, 30)
-	if err != nil {
-		logger.Error(err, "failed to collect events")
-		// Continue even if events collection fails - we can still classify from pod status
-	}
+	// Extract components for classification
+	podSnapshot := evidence.PodSnapshot
+	eventSummary := evidence.EventSummary
 
 	// Run deterministic classification in order (first match wins)
 	var classification *v1alpha1.IncidentClassification
@@ -108,11 +111,9 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 
 	classification.Timestamp = metav1.Now()
 
-	// Update incident status - preserve existing summary fields
-	incident.Status.Evidence = v1alpha1.EvidenceSnapshot{
-		PodSnapshot:  podSnapshot,
-		EventSummary: eventSummary,
-	}
+	// Update incident status with complete evidence packet (includes logs with redaction)
+	// Preserve existing summary fields
+	incident.Status.Evidence = *evidence
 	incident.Status.Classification = classification
 	incident.Status.Summary.State = v1alpha1.IncidentStateAnalyzed
 	incident.Status.Summary.LastUpdatedAt = metav1.Now()
