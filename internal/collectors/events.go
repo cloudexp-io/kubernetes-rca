@@ -1,3 +1,119 @@
 package collectors
 
-// TODO: fetch recent Kubernetes events related to the failing pod (bounded by time window + count).
+import (
+	"context"
+	"sort"
+	"time"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+// CollectEvents collects recent Kubernetes events related to the incident.
+// timeWindow is the duration around the incident time to collect events (e.g., ±10 minutes).
+// maxEvents limits the number of events returned.
+func CollectEvents(ctx context.Context, k8sClient client.Client, namespace string, incidentTime metav1.Time, timeWindow time.Duration, maxEvents int) (*v1alpha1.EventSummary, error) {
+	// Calculate time window
+	windowStart := incidentTime.Add(-timeWindow)
+	windowEnd := incidentTime.Add(timeWindow)
+
+	// List all events in the namespace
+	var events corev1.EventList
+	if err := k8sClient.List(ctx, &events, client.InNamespace(namespace)); err != nil {
+		return nil, err
+	}
+
+	// Filter events within time window and relevant to the incident
+	relevantEvents := make([]corev1.Event, 0)
+	for _, event := range events.Items {
+		var eventTime metav1.Time
+		if !event.FirstTimestamp.IsZero() {
+			eventTime = event.FirstTimestamp
+		} else if !event.EventTime.IsZero() {
+			eventTime = metav1.NewTime(event.EventTime.Time)
+		} else {
+			continue
+		}
+
+		// Check if event is within time window
+		if eventTime.Time.Before(windowStart) || eventTime.Time.After(windowEnd) {
+			continue
+		}
+
+		relevantEvents = append(relevantEvents, event)
+	}
+
+	// Sort by timestamp (most recent first)
+	sort.Slice(relevantEvents, func(i, j int) bool {
+		var timeI, timeJ metav1.Time
+		if !relevantEvents[i].FirstTimestamp.IsZero() {
+			timeI = relevantEvents[i].FirstTimestamp
+		} else if !relevantEvents[i].EventTime.IsZero() {
+			timeI = metav1.NewTime(relevantEvents[i].EventTime.Time)
+		} else {
+			return false
+		}
+
+		if !relevantEvents[j].FirstTimestamp.IsZero() {
+			timeJ = relevantEvents[j].FirstTimestamp
+		} else if !relevantEvents[j].EventTime.IsZero() {
+			timeJ = metav1.NewTime(relevantEvents[j].EventTime.Time)
+		} else {
+			return true
+		}
+
+		return timeI.After(timeJ.Time)
+	})
+
+	// Limit to maxEvents
+	if len(relevantEvents) > maxEvents {
+		relevantEvents = relevantEvents[:maxEvents]
+	}
+
+	// Convert to EventEntry and collect normalized reasons
+	eventEntries := make([]v1alpha1.EventEntry, 0, len(relevantEvents))
+	reasonsSet := make(map[string]bool)
+
+	for _, event := range relevantEvents {
+		entry := v1alpha1.EventEntry{
+			Type:   string(event.Type),
+			Reason: event.Reason,
+		}
+
+		// Truncate message to max length if needed
+		msg := event.Message
+		if len(msg) > 2048 {
+			msg = msg[:2048]
+		}
+		entry.Message = msg
+
+		if event.Count > 0 {
+			count := int32(event.Count)
+			entry.Count = &count
+		}
+
+		if !event.FirstTimestamp.IsZero() {
+			entry.FirstTimestamp = &metav1.Time{Time: event.FirstTimestamp.Time}
+		}
+		if !event.LastTimestamp.IsZero() {
+			entry.LastTimestamp = &metav1.Time{Time: event.LastTimestamp.Time}
+		}
+
+		eventEntries = append(eventEntries, entry)
+		reasonsSet[event.Reason] = true
+	}
+
+	// Build normalized reasons list
+	normalizedReasons := make([]string, 0, len(reasonsSet))
+	for reason := range reasonsSet {
+		normalizedReasons = append(normalizedReasons, reason)
+	}
+	sort.Strings(normalizedReasons)
+
+	return &v1alpha1.EventSummary{
+		Events:            eventEntries,
+		NormalizedReasons: normalizedReasons,
+	}, nil
+}
