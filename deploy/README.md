@@ -8,3 +8,4 @@ Kubernetes manifests for installing the operator.
 - `worker/`: worker Deployment
 - `samples/`: sample custom resources
 
+See also: [Notifications](../docs/NOTIFICATIONS.md) - notification system design and configuration

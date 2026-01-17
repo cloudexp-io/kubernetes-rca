@@ -32,6 +32,7 @@ An event-driven Kubernetes operator that detects workload failures (starting wit
 
 - [Runbook](docs/RUNBOOK.md) - Operational procedures
 - [Failure Playbooks](docs/FAILURE_PLAYBOOKS.md) - Common failure scenarios and responses
+- [Notifications](docs/NOTIFICATIONS.md) - Notification system design and policy
 
 ### Scope
 
