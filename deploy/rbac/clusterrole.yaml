@@ -5,7 +5,7 @@ metadata:
 rules:
   # TODO: narrow permissions to least privilege (namespaced where possible)
   - apiGroups: [""]
-    resources: ["pods", "pods/log", "events"]
+    resources: ["pods", "pods/log", "events", "secrets"]
     verbs: ["get", "list", "watch"]
   - apiGroups: ["apps"]
     resources: ["deployments", "statefulsets", "replicasets"]

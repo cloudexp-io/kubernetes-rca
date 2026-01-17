@@ -17,12 +17,14 @@ spec:
       containers:
         - name: worker
           image: ghcr.io/aimarjs/kubernetes-rca-worker:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           env:
             - name: AI_ENABLED
               value: "true"
             - name: AI_PROVIDER
               value: "openai"
+            - name: AI_MODEL
+              value: "gpt-5.2-thinking"
             - name: AI_API_KEY_SECRET_NAME
               value: "openai-api-key"
             - name: AI_API_KEY_SECRET_NAMESPACE
