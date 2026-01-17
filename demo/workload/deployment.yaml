@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oom-demo-workload
+  labels:
+    app: oom-demo-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: oom-demo-workload
+  template:
+    metadata:
+      labels:
+        app: oom-demo-workload
+    spec:
+      containers:
+        - name: oom-container
+          image: python:3.11-alpine
+          command:
+            - /bin/sh
+            - -c
+            # Allocate memory aggressively until OOMKilled
+            # Start with 100MB and keep allocating 50MB chunks every second
+            - |
+              echo "Starting memory allocation..."
+              python3 << 'EOF'
+              import time
+              chunks = []
+              size_mb = 100
+              try:
+                  while True:
+                      print(f"Allocating {size_mb}MB...")
+                      chunk = bytearray(size_mb * 1024 * 1024)  # Allocate in MB
+                      chunks.append(chunk)
+                      total_allocated = len(chunks) * size_mb
+                      print(f"Total allocated: {total_allocated}MB")
+                      time.sleep(1)
+                      size_mb = 50  # Subsequent chunks are smaller
+              except MemoryError:
+                  print("MemoryError caught, but continuing...")
+                  pass
+              EOF
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi" # Memory limit that will be exceeded
+              cpu: "200m"
