@@ -30,9 +30,56 @@ Optional (for AI features):
 
 ## Step-by-Step Deployment
 
-### Step 1: Build Container Images
+### Step 1: Using Pre-built Images (Recommended)
 
-If you're building from source, you need to build and push the controller and worker images.
+The project provides pre-built container images via GitHub Container Registry (GHCR).
+
+**GitHub Container Registry (GHCR) Images:**
+
+Images are automatically built and pushed to GHCR for each push to main/master and for tags:
+
+- **Controller**: `ghcr.io/aimarjs/kubernetes-rca-controller:<tag>`
+- **Worker**: `ghcr.io/aimarjs/kubernetes-rca-worker:<tag>`
+
+Available tags:
+
+- `latest` - Latest build from main branch
+- `v*.*.*` - Semantic version tags (e.g., `v0.1.0`)
+- `<branch>-<sha>` - Branch builds with commit SHA
+- `<pr-number>` - Pull request builds
+
+**Example using latest images:**
+
+```bash
+# No changes needed - deployments reference default images
+# Or update to use GHCR images:
+sed -i.bak "s|image: kubernetes-rca/controller:dev|image: ghcr.io/aimarjs/kubernetes-rca-controller:latest|g" \
+  controller/deployment.yaml
+
+sed -i.bak "s|image: kubernetes-rca/worker:dev|image: ghcr.io/aimarjs/kubernetes-rca-worker:latest|g" \
+  worker/deployment.yaml
+```
+
+**Note:** If images are private, you may need to authenticate with GHCR:
+
+```bash
+# Authenticate to GHCR (for private repositories)
+kubectl create secret docker-registry ghcr-secret \
+  --docker-server=ghcr.io \
+  --docker-username=<github-username> \
+  --docker-password=<github-token> \
+  --namespace=default
+```
+
+Then add the secret to your deployments (add to `spec.template.spec.imagePullSecrets`).
+
+**Pull policy:** Set `imagePullPolicy: Always` in deployments to ensure you get the latest images, or use specific version tags for production (recommended for production).
+
+---
+
+### Step 1b: Build Container Images from Source (Optional)
+
+If you're building from source or using a different registry, follow these steps:
 
 **Set your image registry:**
 
@@ -66,8 +113,6 @@ sed -i.bak "s|image: kubernetes-rca/controller:dev|image: ${REGISTRY}/kubernetes
 sed -i.bak "s|image: kubernetes-rca/worker:dev|image: ${REGISTRY}/kubernetes-rca-worker:${IMAGE_TAG}|g" \
   worker/deployment.yaml
 ```
-
-> **Note**: If using pre-built images, skip this step and ensure your deployment YAMLs reference the correct image.
 
 ---
 
