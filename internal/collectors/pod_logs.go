@@ -305,8 +305,14 @@ func truncateToSize(content string, maxSize int) string {
 	// If we couldn't fit even one line, truncate the first line
 	if currentSize == 0 && len(lines) > 0 {
 		firstLine := lines[0]
-		if len(firstLine) > maxSize-10 {
-			firstLine = firstLine[:maxSize-10] + "..."
+		truncateLen := maxSize - 10
+		if truncateLen < 0 {
+			truncateLen = maxSize
+		}
+		if len(firstLine) > truncateLen && truncateLen > 0 {
+			firstLine = firstLine[:truncateLen] + "..."
+		} else if len(firstLine) > maxSize && maxSize > 0 {
+			firstLine = firstLine[:maxSize]
 		}
 		return firstLine
 	}

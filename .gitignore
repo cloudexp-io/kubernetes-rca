@@ -8,3 +8,23 @@ coverage/
 
 **/*.log
 
+# Build binaries and executables
+worker
+controller
+kubernetes-rca
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary, built with `go test -c`
+*.test
+
+# Output of the go coverage tool
+*.out
+
+# Go workspace file
+go.work
+go.work.sum
+
