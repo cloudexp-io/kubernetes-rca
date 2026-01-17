@@ -19,10 +19,16 @@ spec:
           image: ghcr.io/aimarjs/kubernetes-rca-worker:latest
           imagePullPolicy: IfNotPresent
           env:
+            - name: AI_ENABLED
+              value: "true"
+            - name: AI_PROVIDER
+              value: "openai"
             - name: AI_API_KEY_SECRET_NAME
               value: "openai-api-key"
             - name: AI_API_KEY_SECRET_NAMESPACE
               value: "default"
+            - name: AI_API_KEY_SECRET_KEY
+              value: "api-key"
 
           args: []
           resources:

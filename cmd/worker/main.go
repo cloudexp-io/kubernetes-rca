@@ -10,6 +10,7 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/ai"
 	"github.com/aimarjs/kubernetes-rca/internal/config"
 	"github.com/aimarjs/kubernetes-rca/internal/worker"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/client-go/kubernetes"
@@ -91,16 +92,31 @@ func main() {
 				os.Exit(1)
 			}
 
-			// Create a context for loading the secret (use background context with timeout for startup)
+			// Load API key using clientset (works before manager cache is started)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			apiKey, err = ai.LoadAPIKeyFromSecret(
-				ctx,
-				mgr.GetClient(),
-				cfg.AIAPIKeySecretName,
-				secretNamespace,
-				cfg.AIAPIKeySecretKey,
-			)
+			secret, err := clientset.CoreV1().Secrets(secretNamespace).Get(ctx, cfg.AIAPIKeySecretName, metav1.GetOptions{})
 			cancel()
+			if err != nil {
+				setupLog.Error(err, "unable to load API key from secret", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace)
+				os.Exit(1)
+			}
+			
+			secretKey := cfg.AIAPIKeySecretKey
+			if secretKey == "" {
+				secretKey = "api-key" // Default
+			}
+			
+			apiKeyBytes, ok := secret.Data[secretKey]
+			if !ok {
+				setupLog.Error(nil, "secret does not contain key", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace, "key", secretKey)
+				os.Exit(1)
+			}
+			
+			apiKey = string(apiKeyBytes)
+			if apiKey == "" {
+				setupLog.Error(nil, "API key in secret is empty", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace, "key", secretKey)
+				os.Exit(1)
+			}
 			if err != nil {
 				setupLog.Error(err, "unable to load API key from secret")
 				os.Exit(1)
