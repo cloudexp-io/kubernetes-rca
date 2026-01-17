@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"os"
 	"time"
@@ -72,37 +73,74 @@ func main() {
 	// Initialize AI provider if enabled
 	var aiProvider ai.Provider
 	if cfg.AIEnabled {
-		// Get Vertex AI configuration from environment
-		projectID := os.Getenv("GCP_PROJECT_ID")
-		region := os.Getenv("GCP_REGION")
-		if region == "" {
-			region = "us-central1"
-		}
-		model := os.Getenv("AI_MODEL")
-		if model == "" {
-			model = "claude-3-5-sonnet@20241022"
+		// Determine secret namespace (default to POD_NAMESPACE if available)
+		secretNamespace := cfg.AIAPIKeySecretNamespace
+		if secretNamespace == "" {
+			secretNamespace = os.Getenv("POD_NAMESPACE")
 		}
 
-		if projectID == "" {
-			setupLog.Error(nil, "AI_ENABLED is true but GCP_PROJECT_ID is not set")
+		// Load API key from secret if needed (for OpenAI/Anthropic)
+		var apiKey string
+		if cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic" {
+			if cfg.AIAPIKeySecretName == "" {
+				setupLog.Error(nil, "AI_API_KEY_SECRET_NAME is required for openai/anthropic providers")
+				os.Exit(1)
+			}
+			if secretNamespace == "" {
+				setupLog.Error(nil, "AI_API_KEY_SECRET_NAMESPACE or POD_NAMESPACE is required for openai/anthropic providers")
+				os.Exit(1)
+			}
+
+			// Create a context for loading the secret (use background context with timeout for startup)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			apiKey, err = ai.LoadAPIKeyFromSecret(
+				ctx,
+				mgr.GetClient(),
+				cfg.AIAPIKeySecretName,
+				secretNamespace,
+				cfg.AIAPIKeySecretKey,
+			)
+			cancel()
+			if err != nil {
+				setupLog.Error(err, "unable to load API key from secret")
+				os.Exit(1)
+			}
+			setupLog.Info("API key loaded from secret", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace)
+		}
+
+		// Validate provider-specific requirements
+		if cfg.AIProvider == "vertex" && cfg.GCPProjectID == "" {
+			setupLog.Error(nil, "GCP_PROJECT_ID is required for vertex provider")
 			os.Exit(1)
 		}
 
-		vertexConfig := &ai.VertexProviderConfig{
-			ProjectID:  projectID,
-			Region:     region,
-			Model:      model,
+		// Create provider configuration
+		providerConfig := &ai.ProviderConfig{
+			Provider:   cfg.AIProvider,
+			Model:      cfg.AIModel,
+			APIKey:     apiKey,
+			ProjectID:  cfg.GCPProjectID,
+			Region:     cfg.GCPRegion,
 			Timeout:    60 * time.Second, // TODO: make configurable
 			MaxRetries: 3,                 // TODO: make configurable
 			RetryDelay: 1 * time.Second,   // TODO: make configurable
 		}
 
-		aiProvider, err = ai.NewVertexClaudeProvider(vertexConfig)
+		// Initialize provider (use background context for initialization)
+		initCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		aiProvider, err = ai.NewProviderFromConfig(initCtx, mgr.GetClient(), providerConfig)
+		cancel()
 		if err != nil {
 			setupLog.Error(err, "unable to create AI provider")
 			os.Exit(1)
 		}
-		setupLog.Info("AI provider initialized", "provider", "vertex", "model", model, "threshold", cfg.AIConfidenceThreshold)
+
+		setupLog.Info("AI provider initialized",
+			"provider", cfg.AIProvider,
+			"model", cfg.AIModel,
+			"threshold", cfg.AIConfidenceThreshold,
+			"auth_method", getAuthMethod(cfg.AIProvider, apiKey != ""),
+		)
 	} else {
 		setupLog.Info("AI provider disabled")
 	}
@@ -137,5 +175,20 @@ func main() {
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
+	}
+}
+
+// getAuthMethod returns a human-readable description of the authentication method used.
+func getAuthMethod(provider string, hasAPIKey bool) string {
+	switch provider {
+	case "vertex":
+		return "workload-identity"
+	case "openai", "anthropic":
+		if hasAPIKey {
+			return "api-key-from-secret"
+		}
+		return "unknown"
+	default:
+		return "unknown"
 	}
 }

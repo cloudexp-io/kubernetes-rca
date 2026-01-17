@@ -21,6 +21,33 @@ type Config struct {
 	// If deterministic classification confidence is below this threshold, AI will be called.
 	// Default: 0.8
 	AIConfidenceThreshold float64
+
+	// AIProvider specifies which AI provider to use: "vertex", "openai", or "anthropic"
+	// Default: "vertex"
+	AIProvider string
+
+	// AIAPIKeySecretName is the name of the Kubernetes Secret containing the API key.
+	// Required for OpenAI and Anthropic providers.
+	AIAPIKeySecretName string
+
+	// AIAPIKeySecretNamespace is the namespace containing the API key Secret.
+	// Defaults to the operator namespace if not specified.
+	AIAPIKeySecretNamespace string
+
+	// AIAPIKeySecretKey is the key within the Secret containing the API key.
+	// Default: "api-key"
+	AIAPIKeySecretKey string
+
+	// GCPProjectID is the GCP project ID for Vertex AI (required for vertex provider).
+	GCPProjectID string
+
+	// GCPRegion is the GCP region for Vertex AI.
+	// Default: "us-central1"
+	GCPRegion string
+
+	// AIModel is the model identifier (provider-specific).
+	// Default: "claude-3-5-sonnet@20241022" for vertex, provider-specific for others
+	AIModel string
 }
 
 // Load reads configuration from environment variables.
@@ -44,6 +71,44 @@ func Load() *Config {
 	if val := os.Getenv("AI_CONFIDENCE_THRESHOLD"); val != "" {
 		if threshold, err := strconv.ParseFloat(val, 64); err == nil && threshold >= 0.0 && threshold <= 1.0 {
 			cfg.AIConfidenceThreshold = threshold
+		}
+	}
+
+	// AI Provider configuration
+	if val := os.Getenv("AI_PROVIDER"); val != "" {
+		cfg.AIProvider = val
+	} else {
+		cfg.AIProvider = "vertex" // Default
+	}
+
+	cfg.AIAPIKeySecretName = os.Getenv("AI_API_KEY_SECRET_NAME")
+	cfg.AIAPIKeySecretNamespace = os.Getenv("AI_API_KEY_SECRET_NAMESPACE")
+	if val := os.Getenv("AI_API_KEY_SECRET_KEY"); val != "" {
+		cfg.AIAPIKeySecretKey = val
+	} else {
+		cfg.AIAPIKeySecretKey = "api-key" // Default
+	}
+
+	cfg.GCPProjectID = os.Getenv("GCP_PROJECT_ID")
+	if val := os.Getenv("GCP_REGION"); val != "" {
+		cfg.GCPRegion = val
+	} else {
+		cfg.GCPRegion = "us-central1" // Default
+	}
+
+	if val := os.Getenv("AI_MODEL"); val != "" {
+		cfg.AIModel = val
+	} else {
+		// Default model per provider
+		switch cfg.AIProvider {
+		case "vertex":
+			cfg.AIModel = "claude-3-5-sonnet@20241022"
+		case "openai":
+			cfg.AIModel = "gpt-4"
+		case "anthropic":
+			cfg.AIModel = "claude-3-5-sonnet-20241022"
+		default:
+			cfg.AIModel = "claude-3-5-sonnet@20241022"
 		}
 	}
 
