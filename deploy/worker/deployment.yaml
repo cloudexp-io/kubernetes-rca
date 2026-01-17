@@ -34,7 +34,7 @@ spec:
             - name: WORKER_MAX_INCIDENT_AGE_SECONDS
               value: "86400"
             - name: TARGET_NAMESPACES
-              value: "default,monitoring,argocd,domeca,external-secrets"
+              value: "default,monitoring,argocd,domeca,external-secrets,demo-oom"
           args: []
           resources:
             requests:
