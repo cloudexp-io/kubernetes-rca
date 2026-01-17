@@ -99,10 +99,38 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 
 	// Refresh the incident from API server to get resourceVersion
 	// The status field in Create() is ignored when status subresource is enabled
+	// Retry Get() with exponential backoff to handle eventual consistency
 	incidentKeyForGet := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
-	if err := r.Get(ctx, incidentKeyForGet, incident); err != nil {
-		logger.Error(err, "failed to get incident after create", "incident", incident.Name)
-		return ctrl.Result{}, err
+	var getErr error
+	maxRetries := 3
+	for attempt := 0; attempt < maxRetries; attempt++ {
+		if attempt > 0 {
+			// Exponential backoff: 100ms, 200ms, 400ms
+			backoff := time.Duration(100*attempt) * time.Millisecond
+			select {
+			case <-ctx.Done():
+				return ctrl.Result{}, ctx.Err()
+			case <-time.After(backoff):
+			}
+		}
+		
+		getErr = r.Get(ctx, incidentKeyForGet, incident)
+		if getErr == nil {
+			break
+		}
+		
+		if client.IgnoreNotFound(getErr) == nil {
+			// NotFound error - retry
+			logger.V(1).Info("incident not found after create, retrying", "attempt", attempt+1, "incident", incident.Name)
+		} else {
+			// Other error - don't retry
+			break
+		}
+	}
+	
+	if getErr != nil {
+		logger.Error(getErr, "failed to get incident after create", "incident", incident.Name, "attempts", maxRetries)
+		return ctrl.Result{}, getErr
 	}
 
 	// Set status - status was ignored during Create()

@@ -23,7 +23,7 @@ spec:
             - name: DEDUPE_WINDOW_SECONDS
               value: "3600"
             - name: TARGET_NAMESPACES
-              value: "default,monitoring,argocd,domeca"
+              value: "default,monitoring,argocd,domeca,external-secrets"
           resources:
             requests:
               cpu: 100m
