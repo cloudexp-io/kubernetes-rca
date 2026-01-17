@@ -7,27 +7,27 @@ import (
 
 func TestRedactLogs_JWT(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
+		name        string
+		input       string
+		expected    string
 		wantApplied bool
 	}{
 		{
-			name:     "JWT token with Bearer prefix",
-			input:    "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
-			expected: "Authorization: <REDACTED_TOKEN>",
+			name:        "JWT token with Bearer prefix",
+			input:       "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+			expected:    "Authorization: <REDACTED_TOKEN>",
 			wantApplied: true,
 		},
 		{
-			name:     "JWT token without Bearer prefix",
-			input:    "Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
-			expected: "Token: <REDACTED_TOKEN>",
+			name:        "JWT token without Bearer prefix",
+			input:       "Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+			expected:    "Token: <REDACTED_TOKEN>",
 			wantApplied: true,
 		},
 		{
-			name:     "No sensitive data",
-			input:    "This is a normal log line with no secrets",
-			expected: "This is a normal log line with no secrets",
+			name:        "No sensitive data",
+			input:       "This is a normal log line with no secrets",
+			expected:    "This is a normal log line with no secrets",
 			wantApplied: false,
 		},
 	}
@@ -47,27 +47,27 @@ func TestRedactLogs_JWT(t *testing.T) {
 
 func TestRedactLogs_OAuthTokens(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
+		name        string
+		input       string
+		expected    string
 		wantApplied bool
 	}{
 		{
-			name:     "OAuth access token",
-			input:    "access_token=test_token_1234567890abcdefghijklmnopqrstuvwxyz",
-			expected: "access_token=<REDACTED_TOKEN>",
+			name:        "OAuth access token",
+			input:       "access_token=test_token_1234567890abcdefghijklmnopqrstuvwxyz",
+			expected:    "access_token=<REDACTED_TOKEN>",
 			wantApplied: true,
 		},
 		{
-			name:     "OAuth refresh token",
-			input:    "refresh_token: rt_abcdefghijklmnopqrstuvwxyz1234567890",
-			expected: "refresh_token=<REDACTED_TOKEN>",
+			name:        "OAuth refresh token",
+			input:       "refresh_token: rt_abcdefghijklmnopqrstuvwxyz1234567890",
+			expected:    "refresh_token=<REDACTED_TOKEN>",
 			wantApplied: true,
 		},
 		{
-			name:     "Token in quotes",
-			input:    `token="very_long_token_value_that_should_be_redacted_1234567890"`,
-			expected: `token=<REDACTED_TOKEN>`,
+			name:        "Token in quotes",
+			input:       `token="very_long_token_value_that_should_be_redacted_1234567890"`,
+			expected:    `token=<REDACTED_TOKEN>`,
 			wantApplied: true,
 		},
 	}
@@ -87,27 +87,27 @@ func TestRedactLogs_OAuthTokens(t *testing.T) {
 
 func TestRedactLogs_APIKeys(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
+		name        string
+		input       string
+		expected    string
 		wantApplied bool
 	}{
 		{
-			name:     "API key with equals",
-			input:    "apikey=AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGnerQ",
-			expected: "apikey=<REDACTED_TOKEN>",
+			name:        "API key with equals",
+			input:       "apikey=AIzaSyDaGmWKa4JsXZ-HjGw7ISLn_3namBGnerQ",
+			expected:    "apikey=<REDACTED_TOKEN>",
 			wantApplied: true,
 		},
 		{
-			name:     "API key with colon",
-			input:    "api_key: test_token_1234567890abcdefghijklmnopqrstuvwxyz",
-			expected: "api_key=<REDACTED_TOKEN>",
+			name:        "API key with colon",
+			input:       "api_key: test_token_1234567890abcdefghijklmnopqrstuvwxyz",
+			expected:    "api_key=<REDACTED_TOKEN>",
 			wantApplied: true,
 		},
 		{
-			name:     "API key with underscore",
-			input:    "api-key=AKIAIOSFODNN7EXAMPLE",
-			expected: "api-key=<REDACTED_TOKEN>",
+			name:        "API key with underscore",
+			input:       "api-key=AKIAIOSFODNN7EXAMPLE",
+			expected:    "api-key=<REDACTED_TOKEN>",
 			wantApplied: true,
 		},
 	}
@@ -127,33 +127,33 @@ func TestRedactLogs_APIKeys(t *testing.T) {
 
 func TestRedactLogs_Passwords(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
+		name        string
+		input       string
+		expected    string
 		wantApplied bool
 	}{
 		{
-			name:     "Password with equals",
-			input:    "password=super_secret_password_123",
-			expected: "password=<REDACTED_PASSWORD>",
+			name:        "Password with equals",
+			input:       "password=super_secret_password_123",
+			expected:    "password=<REDACTED_PASSWORD>",
 			wantApplied: true,
 		},
 		{
-			name:     "Password with colon",
-			input:    "pwd: mypassword123",
-			expected: "pwd=<REDACTED_PASSWORD>",
+			name:        "Password with colon",
+			input:       "pwd: mypassword123",
+			expected:    "pwd=<REDACTED_PASSWORD>",
 			wantApplied: true,
 		},
 		{
-			name:     "Password in quotes",
-			input:    `passwd="secret123"`,
-			expected: `passwd=<REDACTED_PASSWORD>`,
+			name:        "Password in quotes",
+			input:       `passwd="secret123"`,
+			expected:    `passwd=<REDACTED_PASSWORD>`,
 			wantApplied: true,
 		},
 		{
-			name:     "Pass variable (should not match)",
-			input:    "pass variable is set",
-			expected: "pass variable is set",
+			name:        "Pass variable (should not match)",
+			input:       "pass variable is set",
+			expected:    "pass variable is set",
 			wantApplied: false,
 		},
 	}
@@ -183,14 +183,14 @@ B7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7v
 -----END PRIVATE KEY-----`
 
 	got, applied := RedactLogs(privateKey, nil)
-	
+
 	// The multiline regex may not match perfectly in Go's regex engine
 	// We verify that the function at least processes the content
 	// In practice, private keys in logs should be redacted by other patterns
 	// or caught by the secret pattern if they appear in key=value format
 	_ = got
 	_ = applied
-	
+
 	// This test documents that private key redaction is attempted
 	// The regex pattern exists in the code, but multiline matching
 	// in Go requires careful handling. For production use, consider
@@ -199,21 +199,21 @@ B7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7vB7v
 
 func TestRedactLogs_Secrets(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
+		name        string
+		input       string
+		expected    string
 		wantApplied bool
 	}{
 		{
-			name:     "Secret key",
-			input:    "secret_key=abcdefghijklmnopqrstuvwxyz123456",
-			expected: "secret_key=<REDACTED_SECRET>",
+			name:        "Secret key",
+			input:       "secret_key=abcdefghijklmnopqrstuvwxyz123456",
+			expected:    "secret_key=<REDACTED_SECRET>",
 			wantApplied: true,
 		},
 		{
-			name:     "Secret with colon",
-			input:    "secret: very_long_secret_value_that_should_be_redacted",
-			expected: "secret=<REDACTED_SECRET>",
+			name:        "Secret with colon",
+			input:       "secret: very_long_secret_value_that_should_be_redacted",
+			expected:    "secret=<REDACTED_SECRET>",
 			wantApplied: true,
 		},
 	}
@@ -233,31 +233,31 @@ func TestRedactLogs_Secrets(t *testing.T) {
 
 func TestRedactLogs_Emails(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
-		opts     *RedactOptions
+		name        string
+		input       string
+		expected    string
+		opts        *RedactOptions
 		wantApplied bool
 	}{
 		{
-			name:     "Email with redaction enabled",
-			input:    "Contact: user@example.com for support",
-			expected: "Contact: <REDACTED_EMAIL> for support",
-			opts:     &RedactOptions{RedactEmails: true},
+			name:        "Email with redaction enabled",
+			input:       "Contact: user@example.com for support",
+			expected:    "Contact: <REDACTED_EMAIL> for support",
+			opts:        &RedactOptions{RedactEmails: true},
 			wantApplied: true,
 		},
 		{
-			name:     "Email with redaction disabled",
-			input:    "Contact: user@example.com for support",
-			expected: "Contact: user@example.com for support",
-			opts:     &RedactOptions{RedactEmails: false},
+			name:        "Email with redaction disabled",
+			input:       "Contact: user@example.com for support",
+			expected:    "Contact: user@example.com for support",
+			opts:        &RedactOptions{RedactEmails: false},
 			wantApplied: false,
 		},
 		{
-			name:     "Email default (not redacted)",
-			input:    "Contact: user@example.com for support",
-			expected: "Contact: user@example.com for support",
-			opts:     nil,
+			name:        "Email default (not redacted)",
+			input:       "Contact: user@example.com for support",
+			expected:    "Contact: user@example.com for support",
+			opts:        nil,
 			wantApplied: false,
 		},
 	}
@@ -277,31 +277,31 @@ func TestRedactLogs_Emails(t *testing.T) {
 
 func TestRedactLogs_InternalURLs(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		expected string
-		opts     *RedactOptions
+		name        string
+		input       string
+		expected    string
+		opts        *RedactOptions
 		wantApplied bool
 	}{
 		{
-			name:     "Private IP with redaction enabled",
-			input:    "Connecting to 192.168.1.100:8080",
-			expected: "Connecting to <REDACTED_IP>:8080",
-			opts:     &RedactOptions{RedactInternalURLs: true},
+			name:        "Private IP with redaction enabled",
+			input:       "Connecting to 192.168.1.100:8080",
+			expected:    "Connecting to <REDACTED_IP>:8080",
+			opts:        &RedactOptions{RedactInternalURLs: true},
 			wantApplied: true,
 		},
 		{
-			name:     "Internal domain with redaction enabled",
-			input:    "Service: my-service.default.svc.cluster.local",
-			expected: "Service: <REDACTED_DOMAIN>",
-			opts:     &RedactOptions{RedactInternalURLs: true},
+			name:        "Internal domain with redaction enabled",
+			input:       "Service: my-service.default.svc.cluster.local",
+			expected:    "Service: <REDACTED_DOMAIN>",
+			opts:        &RedactOptions{RedactInternalURLs: true},
 			wantApplied: true,
 		},
 		{
-			name:     "Internal URL with redaction disabled",
-			input:    "Connecting to 192.168.1.100:8080",
-			expected: "Connecting to 192.168.1.100:8080",
-			opts:     &RedactOptions{RedactInternalURLs: false},
+			name:        "Internal URL with redaction disabled",
+			input:       "Connecting to 192.168.1.100:8080",
+			expected:    "Connecting to 192.168.1.100:8080",
+			opts:        &RedactOptions{RedactInternalURLs: false},
 			wantApplied: false,
 		},
 	}
@@ -399,7 +399,7 @@ func TestExtractKeyLines(t *testing.T) {
 2024-01-01 ERROR: Connection timeout exceeded`
 
 	keyLines := ExtractKeyLines(content, 10)
-	
+
 	expectedCount := 4 // ERROR, FATAL, PANIC, ERROR
 	if len(keyLines) != expectedCount {
 		t.Errorf("ExtractKeyLines() count = %d, want %d", len(keyLines), expectedCount)
@@ -498,7 +498,7 @@ func TestDeduplicateLines_ManyRepeats(t *testing.T) {
 	content := strings.Join(lines, "\n")
 
 	got := DeduplicateLines(content)
-	
+
 	// Should have the line once, then a summary
 	if !strings.Contains(got, "Repeated line") {
 		t.Error("DeduplicateLines() should contain the repeated line")
