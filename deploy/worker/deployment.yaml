@@ -16,7 +16,19 @@ spec:
       serviceAccountName: kubernetes-rca
       containers:
         - name: worker
-          image: kubernetes-rca/worker:dev
+          image: ghcr.io/aimarjs/kubernetes-rca-worker:latest
           imagePullPolicy: IfNotPresent
-          args: []
+          env:
+            - name: AI_API_KEY_SECRET_NAME
+              value: "openai-api-key"
+            - name: AI_API_KEY_SECRET_NAMESPACE
+              value: "default"
 
+          args: []
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi

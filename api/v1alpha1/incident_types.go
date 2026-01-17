@@ -126,7 +126,6 @@ type NotificationRouting struct {
 	SeverityThreshold string `json:"severityThreshold,omitempty"`
 
 	// Notifiers is a list of notifier types to use for this incident.
-	// +kubebuilder:validation:UniqueItems=true
 	// +listType=set
 	// +optional
 	Notifiers []string `json:"notifiers,omitempty"`
