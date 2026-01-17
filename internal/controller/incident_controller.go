@@ -29,6 +29,7 @@ type PodReconciler struct {
 
 // +kubebuilder:rbac:groups=core,resources=pods,verbs=get;list;watch
 // +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;create;update;patch
+// +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents/status,verbs=get;update;patch
 
 // Reconcile processes a Pod and creates/updates an Incident if needed.
 func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -88,6 +89,13 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	incident := r.newIncident(&pod, workloadRef, containerName, triggerType, incidentKey, now)
 	if err := r.Create(ctx, incident); err != nil {
 		logger.Error(err, "failed to create incident", "pod", pod.Name)
+		return ctrl.Result{}, err
+	}
+
+	// Update status separately since the CRD uses status subresource
+	// The status field in the Create() call is ignored when status subresource is enabled
+	if err := r.Status().Update(ctx, incident); err != nil {
+		logger.Error(err, "failed to update incident status", "incident", incident.Name, "pod", pod.Name)
 		return ctrl.Result{}, err
 	}
 
@@ -358,7 +366,9 @@ func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.I
 		incident.Status.Summary.State = v1alpha1.IncidentStatePending
 	}
 
-	return r.Update(ctx, incident)
+	// Use Status().Update() since we're only updating status fields
+	// The CRD uses status subresource, so status updates must go through Status() client
+	return r.Status().Update(ctx, incident)
 }
 
 // SetupWithManager sets up the controller with the Manager.
