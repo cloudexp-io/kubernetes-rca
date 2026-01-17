@@ -49,15 +49,27 @@ func NewProviderFromConfig(ctx context.Context, k8sClient client.Client, config 
 		if config.APIKey == "" {
 			return nil, fmt.Errorf("API key is required for openai provider")
 		}
-		// TODO: Implement OpenAI provider
-		return nil, fmt.Errorf("openai provider not yet implemented")
+		openaiConfig := &OpenAIProviderConfig{
+			APIKey:     config.APIKey,
+			Model:      config.Model,
+			Timeout:    config.Timeout,
+			MaxRetries: config.MaxRetries,
+			RetryDelay: config.RetryDelay,
+		}
+		return NewOpenAIProvider(openaiConfig)
 
 	case "anthropic":
 		if config.APIKey == "" {
 			return nil, fmt.Errorf("API key is required for anthropic provider")
 		}
-		// TODO: Implement Anthropic provider
-		return nil, fmt.Errorf("anthropic provider not yet implemented")
+		anthropicConfig := &AnthropicProviderConfig{
+			APIKey:     config.APIKey,
+			Model:      config.Model,
+			Timeout:    config.Timeout,
+			MaxRetries: config.MaxRetries,
+			RetryDelay: config.RetryDelay,
+		}
+		return NewAnthropicProvider(anthropicConfig)
 
 	default:
 		return nil, fmt.Errorf("unknown AI provider: %s (supported: vertex, openai, anthropic)", config.Provider)
