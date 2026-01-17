@@ -92,8 +92,25 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 		return ctrl.Result{}, err
 	}
 
+	// Refresh the incident from API server to get resourceVersion
+	// The status field in Create() is ignored when status subresource is enabled
+	incidentKeyForGet := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
+	if err := r.Get(ctx, incidentKeyForGet, incident); err != nil {
+		logger.Error(err, "failed to get incident after create", "incident", incident.Name)
+		return ctrl.Result{}, err
+	}
+
+	// Set status - status was ignored during Create()
+	incident.Status = v1alpha1.IncidentStatus{
+		Summary: v1alpha1.IncidentSummary{
+			State:          v1alpha1.IncidentStatePending,
+			LastUpdatedAt:  now,
+			LastObservedAt: &now,
+			AffectedPods:   []string{pod.Name},
+		},
+	}
+
 	// Update status separately since the CRD uses status subresource
-	// The status field in the Create() call is ignored when status subresource is enabled
 	if err := r.Status().Update(ctx, incident); err != nil {
 		logger.Error(err, "failed to update incident status", "incident", incident.Name, "pod", pod.Name)
 		return ctrl.Result{}, err
@@ -359,6 +376,11 @@ func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.I
 			}
 			break
 		}
+	}
+
+	// Ensure state is set - initialize to Pending if empty
+	if incident.Status.Summary.State == "" {
+		incident.Status.Summary.State = v1alpha1.IncidentStatePending
 	}
 
 	// Reset state to Pending if it was Resolved (incident reoccurred)
