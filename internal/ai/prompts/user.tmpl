@@ -1,0 +1,54 @@
+Analyze the following Kubernetes incident.
+
+You are given a structured evidence packet describing:
+
+- pod lifecycle and termination details
+- Kubernetes events
+- bounded log excerpts
+- resource configuration and usage
+- recent change context (if available)
+
+Your task:
+
+1. Determine the most likely root cause category.
+2. Provide up to three hypotheses with confidence scores.
+3. Cite specific evidence for each conclusion.
+4. Provide concrete verification steps and suggested fixes.
+5. If evidence is insufficient, choose "Unknown" and explain why.
+
+Constraints:
+
+- Use only the evidence provided.
+- Do not reference information outside this packet.
+- Keep all fields within their defined limits.
+- Output JSON only. No markdown.
+
+Required JSON schema:
+
+{
+  "summary": "1-3 sentences explaining what happened and why.",
+  "primary_category": "OOMKilled | ProbeFailure | ConfigError | ImagePullError | DependencyUnavailable | StorageMountError | PermissionDenied | NodePressure | ApplicationCrash | Unknown",
+  "severity": "Info | Warning | Critical",
+  "confidence": 0.0,
+  "top_evidence": [
+    {
+      "source": "podStatus | events | logs | resources | changeContext",
+      "reference": "path-or-identifier",
+      "detail": "short evidence description"
+    }
+  ],
+  "hypotheses": [
+    {
+      "title": "short title",
+      "description": "evidence-based explanation",
+      "confidence": 0.0,
+      "evidence_refs": ["reference"],
+      "verification_steps": ["step"],
+      "suggested_fixes": ["fix"]
+    }
+  ],
+  "limitations": ["explicit uncertainties or missing evidence"],
+  "follow_up_questions": ["only if absolutely required"]
+}
+
+Now analyze this evidence packet:
