@@ -97,6 +97,12 @@ One incident → one explanation → updates over time.
 
 Alert fatigue is a failure.
 
+### Enterprise-Ready by Design
+
+- **Bring-Your-Own-Model Access**: Support multiple AI backends (Vertex, OpenAI, Anthropic) and allow customers to use their own API keys.
+
+- **Pluggable Notifications**: Alerts must be routable to user-chosen destinations (Slack, PagerDuty, Alertmanager, etc.) via a consistent interface.
+
 ⸻
 
 ## Who This Is For
@@ -138,6 +144,8 @@ It complements existing tooling — it does not replace it.
 - Deployment and StatefulSet workloads
 - Kubernetes events, pod status, and logs
 - AI-generated RCA summaries
+- Configurable AI provider + credentials (BYO key)
+- Configurable notification provider(s)
 - Slack / Alertmanager integrations
 - All findings stored as Kubernetes resources
 

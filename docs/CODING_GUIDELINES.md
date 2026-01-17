@@ -31,7 +31,7 @@ Reconcilers must be fast and deterministic.
 
 They must not:
 
-- call Vertex AI / external APIs
+- call AI Provider / external APIs
 - fetch large logs
 - do expensive list queries across the cluster
 - sleep/wait
@@ -65,8 +65,11 @@ internal/
   worker/ # queue processing and analyzers
   evidence/ # evidence collection + redaction
   rca/ # deterministic classification + AI integration
-  ai/ # Vertex client, prompt builder, response parsing
-  notify/ # Slack/Alertmanager notifiers
+  ai/
+    provider/ # AI Provider interface and implementations (Vertex, Anthropic, OpenAI)
+    prompt/ # prompt builder, response parsing (provider-agnostic)
+  notify/
+    notifier/ # Notifier interface and implementations (Slack, PagerDuty, Alertmanager)
   config/ # config structs + env parsing
   metrics/ # Prometheus metrics definitions
   util/ # small helpers (no god package)
@@ -169,9 +172,27 @@ Only call AI when deterministic confidence < threshold.
 
 ## AI Integration Rules
 
+### Provider Interface
+
+AI providers are abstracted through a common interface in `internal/ai/provider`:
+
+```go
+type Provider interface {
+    Analyze(ctx context.Context, packet EvidencePacket) (RCAResult, error)
+}
+```
+
+Implementations:
+- `VertexClaudeProvider` (Vertex AI with Claude)
+- `AnthropicProvider` (Anthropic API)
+- `OpenAIProvider` (OpenAI API)
+
+**No direct SDK calls outside provider packages.** All AI SDK interactions must go through the Provider interface.
+
 ### Prompt Construction
 
 - Prompt building must be centralized in one place (internal/ai/prompt)
+- Prompts must be provider-agnostic
 - Do not create prompt variants scattered across the codebase
 - Prompts must enforce:
   - JSON-only output
@@ -214,6 +235,25 @@ Guidelines:
 
 ## Notifications
 
+### Notifier Interface
+
+Notifiers are abstracted through a common interface in `internal/notify/notifier`:
+
+```go
+type Notifier interface {
+    Notify(ctx context.Context, incident Incident, rca RCAResult) error
+}
+```
+
+Implementations:
+- `SlackNotifier` (Slack webhooks)
+- `PagerDutyNotifier` (PagerDuty incidents)
+- `AlertmanagerNotifier` (Alertmanager alerts)
+
+**No direct SDK calls outside notifier packages.** All notification SDK interactions must go through the Notifier interface.
+
+### Notification Behavior
+
 - Notifications must be deduplicated per incident
 - Send on meaningful state transitions:
   - Analyzed (first time)
@@ -238,6 +278,33 @@ Guidelines:
   - AI model + token caps
   - notification settings
   - concurrency
+
+### AI Provider Configuration
+
+Required environment variables:
+
+- `AI_PROVIDER`: Provider type (`vertex`, `anthropic`, or `openai`)
+- `AI_API_KEY_SECRET_NAME`: Name of Kubernetes Secret containing API key (if not using Workload Identity)
+- `AI_API_KEY_SECRET_NAMESPACE`: Namespace containing the Secret (optional, defaults to operator namespace)
+- `AI_API_KEY_SECRET_KEY`: Key within the Secret (optional, defaults to `api-key`)
+- `AI_MODEL`: Model identifier (e.g., `claude-3-5-sonnet`, `gpt-4`, provider-specific)
+
+For Vertex AI with Workload Identity:
+- `GCP_PROJECT_ID`: GCP project ID
+- `GCP_REGION`: GCP region (optional)
+
+### Notifier Configuration
+
+Required environment variables:
+
+- `NOTIFIER_SLACK_ENABLED`: Enable Slack notifier (`true`/`false`)
+- `NOTIFIER_SLACK_WEBHOOK_SECRET_NAME`: Secret name containing Slack webhook URL
+- `NOTIFIER_PAGERDUTY_ENABLED`: Enable PagerDuty notifier (`true`/`false`)
+- `NOTIFIER_PAGERDUTY_API_KEY_SECRET_NAME`: Secret name containing PagerDuty API key
+- `NOTIFIER_ALERTMANAGER_ENABLED`: Enable Alertmanager notifier (`true`/`false`)
+- `NOTIFIER_ALERTMANAGER_URL`: Alertmanager endpoint URL (optional if using service discovery)
+
+Secret keys default to `webhook-url`, `api-key`, etc., but can be configured via additional env vars.
 
 ⸻
 
@@ -303,6 +370,7 @@ To keep Cursor generating good code:
 ## Non-Negotiables
 
 - No AI calls in reconcilers
+- No direct SDK calls outside provider/notifier packages
 - No unredacted evidence leaving the cluster
 - No unbounded data stored in CRDs
 - Deterministic classification before AI

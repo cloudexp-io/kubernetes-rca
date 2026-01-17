@@ -33,7 +33,7 @@ Does:
 Does NOT:
 
 - Fetch large log blobs
-- Call AI / Vertex
+- Call AI Provider
 - Perform heavy correlation work
 
 ⸻
@@ -45,15 +45,15 @@ Responsibility: Gather evidence, run RCA logic, call AI if needed, and update th
 Does:
 
 - Pull evidence for the incident:
-- Pod description/status (exit code, termination reason)
-- Recent Events
-- Relevant logs (bounded window)
-- Resource limits/requests
-- Optional: metrics snapshot (Prometheus / Metrics Server)
-- Optional: workload spec diff / rollout context
+  - Pod description/status (exit code, termination reason)
+  - Recent Events
+  - Relevant logs (bounded window)
+  - Resource limits/requests
+  - Optional: metrics snapshot (Prometheus / Metrics Server)
+  - Optional: workload spec diff / rollout context
 - Run deterministic RCA classification first
-- If still ambiguous: call Claude on Vertex AI with a structured evidence packet
-- Write results back into Incident.status and emit notifications
+- If still ambiguous: call configured AI Provider with a structured evidence packet
+- Write results back into Incident.status and emit notifications via configured Notifiers
 
 Scaling:
 
@@ -62,37 +62,67 @@ Scaling:
 
 ⸻
 
-### 3) AI Client (Vertex AI: Claude)
+### 3) AI Provider Interface
 
-Responsibility: Provide structured RCA reasoning and recommended actions.
+Responsibility: Provide structured RCA reasoning and recommended actions via a pluggable provider abstraction.
 
-Inputs:
+The worker calls an AI Provider interface that abstracts over multiple backends. Implementations include:
 
-- Strictly bounded evidence packet (never “all logs”)
-- Redacted sensitive values
+- **VertexClaudeProvider**: Google Cloud Vertex AI with Claude
+- **AnthropicProvider**: Direct Anthropic API (Claude)
+- **OpenAIProvider**: OpenAI API (GPT models)
 
-Outputs:
+**Provider Abstraction:**
 
-- JSON (preferred) or structured text that includes:
-- root cause category
-- hypotheses + confidence
-- evidence references
-- verification steps
-- remediation suggestions
+All providers implement a common interface:
+
+- Accept bounded, redacted evidence packet (never "all logs")
+- Return structured JSON with:
+  - root cause category
+  - hypotheses + confidence
+  - evidence references
+  - verification steps
+  - remediation suggestions
+
+**Credentials Source:**
+
+Providers support multiple credential sourcing strategies:
+
+- **WorkloadIdentity**: For Vertex AI on GCP (preferred when available)
+- **Kubernetes Secret**: API keys stored as Kubernetes secrets (BYO key model)
+- **External Secret Manager**: Optional integration for enterprise secret management (future)
+
+The system must allow customers to configure which provider and credential source to use per-namespace or globally.
 
 ⸻
 
-### 4) Notification Integrations
+### 4) Notifier Interface
 
-Responsibility: Send incident summaries to systems engineers already use.
+Responsibility: Send incident summaries to user-chosen destinations via a pluggable notifier interface.
 
-Examples:
+The worker calls one or more Notifier implementations. Each notifier implements a common interface:
 
-- Slack webhook
-- Alertmanager annotations / alerts
-- PagerDuty (later)
+- **SlackNotifier**: Send to Slack webhooks or channels
+- **PagerDutyNotifier**: Create PagerDuty incidents
+- **AlertmanagerNotifier**: Create/update Alertmanager alerts
 
-Notifications must be deduplicated and linked to the Incident resource.
+**Multiple Notifiers:**
+
+Multiple notifiers can be enabled simultaneously. Each notification is:
+
+- deduplicated per incident
+- linked to the Incident resource
+- sent independently (failures in one don't block others)
+
+**Routing Rules:**
+
+Notifications support routing configuration:
+
+- per namespace (e.g., production → PagerDuty, dev → Slack)
+- per workload (e.g., critical workloads → multiple channels)
+- per team (via labels/annotations)
+
+Routing rules allow teams to choose their own notification destinations.
 
 ⸻
 
@@ -228,7 +258,9 @@ A queue provides:
 - operator-controller Deployment
 - incident-worker Deployment
 - RBAC scoped to watched namespaces (prefer least privilege)
-- Optional: Config via ConfigMap + Secret for Vertex credentials (or Workload Identity)
+- Config via ConfigMap + Secret for:
+  - AI provider selection and credentials (Workload Identity, API keys, or external secret manager)
+  - Notifier configuration (routing rules, webhook URLs, etc.)
 
 ⸻
 
@@ -253,10 +285,11 @@ The system should expose:
 
 ## Security Model (High Level)
 
-- Prefer Workload Identity to access Vertex AI
-- Redaction happens before AI call
+- Credential management via multiple strategies (Workload Identity preferred for GCP, Kubernetes Secrets for BYO keys)
+- Redaction happens before AI call (all providers)
 - Namespace isolation respected (incident visibility follows RBAC)
 - No cluster-admin permissions unless absolutely necessary
+- Notifier credentials stored securely (Secrets or external secret manager)
 
 ⸻
 

@@ -106,6 +106,16 @@ Do NOT call AI if:
 
 ⸻
 
+## Provider Neutrality
+
+The system supports multiple AI providers (Vertex, OpenAI, Anthropic) through a provider interface. To maintain consistency and maintainability:
+
+- Output schema must be identical across providers.
+- Prompts live in one place and are provider-agnostic.
+- Provider selection is config-driven (no branching logic scattered around).
+
+⸻
+
 ## Output Requirements
 
 ### AI Output Must Be Machine-Readable
@@ -234,6 +244,14 @@ If AI call fails (timeout, quota, invalid JSON):
   - extract JSON substring
   - validate schema
   - if still invalid: NeedsReview
+
+⸻
+
+## Credential Handling Rules
+
+- API keys must come from Secrets (never CRDs, never logs).
+- For Vertex, prefer Workload Identity.
+- If credentials missing/invalid → NeedsReview, don't spam retries.
 
 ⸻
 

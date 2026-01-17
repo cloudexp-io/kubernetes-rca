@@ -111,7 +111,11 @@ This section describes the intended structure. The exact OpenAPI schema can be g
   - firstObservedAt
 - incidentKey (string)
 - dedupeWindowSeconds (optional override)
-- routing (optional; which channels/teams should be notified)
+- routing (optional)
+  - team (team identifier or label)
+  - channel (notification channel identifier)
+  - severityThreshold (minimum severity to notify: Info | Warning | Critical)
+  - notifiers[] (list of notifier types to use: slack | pagerduty | alertmanager)
 
 Principle: spec describes what the incident is about. It should not contain volatile evidence blobs.
 
@@ -219,10 +223,12 @@ Principle: AI output must be structured and attributable to evidence.
 ### status.notifications
 
 - list of deliveries (bounded):
-  - channel (Slack, Alertmanager)
-  - sentAt
-  - result (success/failure)
-  - external reference (message ID / fingerprint)
+  - notifierType (slack | pagerduty | alertmanager)
+  - target (channel/service identifier, e.g., Slack channel name, PagerDuty service ID)
+  - externalId (message ID / incident ID / fingerprint from the external system)
+  - sentAt (timestamp)
+  - status (success | failure | pending)
+  - error (error message if status is failure)
 
 ⸻
 
