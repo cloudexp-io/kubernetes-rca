@@ -1,8 +1,369 @@
 package controller
 
-// TODO: implement controller-runtime reconciler:
-// - watch Pods (restart count increments / CrashLoopBackOff)
-// - watch Events relevant to failing pods
-// - optionally watch workloads for context / config changes
-// - compute incident key (dedupe window)
-// - create/update Incident CR (state: Pending)
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/config"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/log"
+)
+
+// PodReconciler reconciles Pod objects and creates/updates Incident resources.
+type PodReconciler struct {
+	client.Client
+	Scheme *runtime.Scheme
+	Config *config.Config
+}
+
+// +kubebuilder:rbac:groups=core,resources=pods,verbs=get;list;watch
+// +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;create;update;patch
+
+// Reconcile processes a Pod and creates/updates an Incident if needed.
+func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	logger := log.FromContext(ctx)
+
+	var pod corev1.Pod
+	if err := r.Get(ctx, req.NamespacedName, &pod); err != nil {
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+
+	// Check if pod has restarted or is in CrashLoopBackOff
+	shouldProcess, triggerType, containerName := r.shouldProcessPod(&pod)
+	if !shouldProcess {
+		return ctrl.Result{}, nil
+	}
+
+	// Find the workload owner
+	workloadRef, err := r.findWorkloadOwner(ctx, &pod)
+	if err != nil {
+		logger.Error(err, "failed to find workload owner", "pod", pod.Name)
+		return ctrl.Result{}, err
+	}
+
+	// Compute incident key
+	incidentKey, err := r.computeIncidentKey(&pod, workloadRef, containerName, triggerType)
+	if err != nil {
+		logger.Error(err, "failed to compute incident key", "pod", pod.Name)
+		return ctrl.Result{}, err
+	}
+
+	// Check for existing incident within dedupe window
+	existingIncident, err := r.findExistingIncident(ctx, pod.Namespace, incidentKey)
+	if err != nil {
+		logger.Error(err, "failed to find existing incident", "incidentKey", incidentKey)
+		return ctrl.Result{}, err
+	}
+
+	// For restart triggers, only create/update if restart count has increased
+	if triggerType == "Restart" {
+		if !r.hasRestartIncrement(&pod, containerName, existingIncident) {
+			return ctrl.Result{}, nil
+		}
+	}
+
+	now := metav1.Now()
+	if existingIncident != nil {
+		// Update existing incident
+		if err := r.updateIncident(ctx, existingIncident, &pod, containerName, triggerType, now); err != nil {
+			logger.Error(err, "failed to update incident", "incident", existingIncident.Name)
+			return ctrl.Result{}, err
+		}
+		logger.Info("updated existing incident", "incident", existingIncident.Name, "pod", pod.Name)
+		return ctrl.Result{}, nil
+	}
+
+	// Create new incident
+	incident := r.newIncident(&pod, workloadRef, containerName, triggerType, incidentKey, now)
+	if err := r.Create(ctx, incident); err != nil {
+		logger.Error(err, "failed to create incident", "pod", pod.Name)
+		return ctrl.Result{}, err
+	}
+
+	logger.Info("created new incident", "incident", incident.Name, "pod", pod.Name, "incidentKey", incidentKey)
+	return ctrl.Result{}, nil
+}
+
+// shouldProcessPod checks if a pod should be processed for incident creation.
+// Returns: shouldProcess, triggerType, containerName
+// This is a lightweight check that identifies potential incidents.
+// Further validation (e.g., restart count increment) happens after finding existing incidents.
+func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (bool, string, string) {
+	// Check container statuses for CrashLoopBackOff or restarts
+	for _, containerStatus := range pod.Status.ContainerStatuses {
+		// Check for CrashLoopBackOff (always trigger immediately)
+		if containerStatus.State.Waiting != nil {
+			if containerStatus.State.Waiting.Reason == "CrashLoopBackOff" {
+				return true, "CrashLoopBackOff", containerStatus.Name
+			}
+		}
+
+		// Check for any restarts (restart count increment validation happens later)
+		if containerStatus.RestartCount > 0 {
+			return true, "Restart", containerStatus.Name
+		}
+	}
+
+	return false, "", ""
+}
+
+// hasRestartIncrement checks if the pod's restart count has increased compared to the existing incident.
+// Returns true if:
+//   - No existing incident exists (first time seeing this restart)
+//   - Existing incident's RestartCountDelta is less than current pod restart count
+func (r *PodReconciler) hasRestartIncrement(pod *corev1.Pod, containerName string, existingIncident *v1alpha1.Incident) bool {
+	// Find current restart count for the container
+	var currentRestartCount int32
+	for _, containerStatus := range pod.Status.ContainerStatuses {
+		if containerStatus.Name == containerName {
+			currentRestartCount = containerStatus.RestartCount
+			break
+		}
+	}
+
+	if currentRestartCount == 0 {
+		return false // No restarts
+	}
+
+	// If no existing incident, any restart count > 0 is an increment
+	if existingIncident == nil {
+		return true
+	}
+
+	// If incident exists, check if restart count has increased
+	if existingIncident.Status.Summary.RestartCountDelta == nil {
+		// Incident exists but no restart count recorded yet, so this is new
+		return true
+	}
+
+	// Restart count has increased if current > recorded
+	return currentRestartCount > *existingIncident.Status.Summary.RestartCountDelta
+}
+
+// findWorkloadOwner finds the owner workload (Deployment, StatefulSet, etc.) for a pod.
+func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) (v1alpha1.WorkloadReference, error) {
+	ref := v1alpha1.WorkloadReference{}
+
+	// Try to find owner through owner references
+	for _, ownerRef := range pod.OwnerReferences {
+		switch ownerRef.Kind {
+		case "ReplicaSet":
+			// ReplicaSet is owned by Deployment
+			var rs appsv1.ReplicaSet
+			if err := r.Get(ctx, types.NamespacedName{Namespace: pod.Namespace, Name: ownerRef.Name}, &rs); err == nil {
+				for _, rsOwnerRef := range rs.OwnerReferences {
+					if rsOwnerRef.Kind == "Deployment" {
+						ref.Kind = "Deployment"
+						ref.Name = rsOwnerRef.Name
+						ref.UID = string(rsOwnerRef.UID)
+						return ref, nil
+					}
+				}
+			}
+			// If no Deployment owner, use ReplicaSet itself
+			ref.Kind = "ReplicaSet"
+			ref.Name = ownerRef.Name
+			ref.UID = string(ownerRef.UID)
+			return ref, nil
+
+		case "StatefulSet":
+			ref.Kind = "StatefulSet"
+			ref.Name = ownerRef.Name
+			ref.UID = string(ownerRef.UID)
+			return ref, nil
+
+		case "DaemonSet":
+			ref.Kind = "DaemonSet"
+			ref.Name = ownerRef.Name
+			ref.UID = string(ownerRef.UID)
+			return ref, nil
+
+		case "Job":
+			ref.Kind = "Job"
+			ref.Name = ownerRef.Name
+			ref.UID = string(ownerRef.UID)
+			return ref, nil
+		}
+	}
+
+	// If no owner found, check pod labels for common workload selectors
+	// Fallback: try to infer from labels
+	if appName := pod.Labels["app"]; appName != "" {
+		ref.Kind = "Deployment" // Best guess
+		ref.Name = appName
+		return ref, nil
+	}
+
+	// Last resort: use pod name (not ideal but better than nothing)
+	ref.Kind = "Deployment"
+	ref.Name = pod.Name
+	return ref, nil
+}
+
+// computeIncidentKey computes a stable incident key from pod, workload, container, and trigger.
+func (r *PodReconciler) computeIncidentKey(pod *corev1.Pod, workloadRef v1alpha1.WorkloadReference, containerName, triggerType string) (string, error) {
+	// Base key components
+	keyParts := []string{
+		pod.Namespace,
+		workloadRef.Kind,
+		workloadRef.Name,
+		containerName,
+		triggerType,
+	}
+
+	// Add failure signature from container status if available
+	for _, containerStatus := range pod.Status.ContainerStatuses {
+		if containerStatus.Name == containerName {
+			// Include termination reason and exit code if available
+			if containerStatus.LastTerminationState.Terminated != nil {
+				if reason := containerStatus.LastTerminationState.Terminated.Reason; reason != "" {
+					keyParts = append(keyParts, reason)
+				}
+				if exitCode := containerStatus.LastTerminationState.Terminated.ExitCode; exitCode != 0 {
+					keyParts = append(keyParts, strconv.Itoa(int(exitCode)))
+				}
+			}
+			break
+		}
+	}
+
+	// Create a stable key by hashing if too long, otherwise join
+	keyStr := fmt.Sprintf("%s/%s/%s/%s:%s", keyParts[0], keyParts[1], keyParts[2], keyParts[3], keyParts[4])
+	if len(keyStr) > 450 { // Leave room for hash prefix
+		// Hash the key to keep it within 512 char limit
+		hash := sha256.Sum256([]byte(keyStr))
+		hashStr := hex.EncodeToString(hash[:])[:16]
+		keyStr = fmt.Sprintf("%s/%s/%s/%s:%s:%s", keyParts[0], keyParts[1], keyParts[2], keyParts[3], keyParts[4], hashStr)
+	}
+
+	return keyStr, nil
+}
+
+// findExistingIncident finds an existing incident with the same key within the dedupe window.
+func (r *PodReconciler) findExistingIncident(ctx context.Context, namespace, incidentKey string) (*v1alpha1.Incident, error) {
+	var incidentList v1alpha1.IncidentList
+	if err := r.List(ctx, &incidentList, client.InNamespace(namespace)); err != nil {
+		return nil, err
+	}
+
+	window := r.Config.DedupeWindow()
+	now := time.Now()
+
+	for i := range incidentList.Items {
+		incident := &incidentList.Items[i]
+		if incident.Spec.IncidentKey != incidentKey {
+			continue
+		}
+
+		// Check if incident is within dedupe window
+		dedupeWindow := window
+		if incident.Spec.DedupeWindowSeconds != nil {
+			dedupeWindow = time.Duration(*incident.Spec.DedupeWindowSeconds) * time.Second
+		}
+
+		// Check if the incident was created or last observed within the window
+		incidentTime := incident.CreationTimestamp.Time
+		if incident.Status.Summary.LastObservedAt != nil {
+			incidentTime = incident.Status.Summary.LastObservedAt.Time
+		}
+
+		if now.Sub(incidentTime) <= dedupeWindow {
+			return incident, nil
+		}
+	}
+
+	return nil, nil
+}
+
+// newIncident creates a new Incident resource.
+func (r *PodReconciler) newIncident(pod *corev1.Pod, workloadRef v1alpha1.WorkloadReference, containerName, triggerType, incidentKey string, now metav1.Time) *v1alpha1.Incident {
+	incident := &v1alpha1.Incident{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      fmt.Sprintf("%s-%s-%d", pod.Name, containerName, now.Unix()),
+			Namespace: pod.Namespace,
+		},
+		Spec: v1alpha1.IncidentSpec{
+			WorkloadRef: workloadRef,
+			Scope: v1alpha1.IncidentScope{
+				Namespace:     pod.Namespace,
+				ContainerName: containerName,
+			},
+			Trigger: v1alpha1.IncidentTrigger{
+				Type:            triggerType,
+				FirstObservedAt: now,
+			},
+			IncidentKey: incidentKey,
+		},
+		Status: v1alpha1.IncidentStatus{
+			Summary: v1alpha1.IncidentSummary{
+				State:          v1alpha1.IncidentStatePending,
+				LastUpdatedAt:  now,
+				LastObservedAt: &now,
+				AffectedPods:   []string{pod.Name},
+			},
+		},
+	}
+
+	return incident
+}
+
+// updateIncident updates an existing incident with new information.
+func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.Incident, pod *corev1.Pod, containerName, triggerType string, now metav1.Time) error {
+	// Update last observed time
+	incident.Status.Summary.LastObservedAt = &now
+	incident.Status.Summary.LastUpdatedAt = now
+
+	// Add pod to affected pods list if not already present
+	podFound := false
+	for _, affectedPod := range incident.Status.Summary.AffectedPods {
+		if affectedPod == pod.Name {
+			podFound = true
+			break
+		}
+	}
+	if !podFound && len(incident.Status.Summary.AffectedPods) < 20 {
+		incident.Status.Summary.AffectedPods = append(incident.Status.Summary.AffectedPods, pod.Name)
+	}
+
+	// Update restart count delta from container status
+	// Track the maximum restart count seen (delta represents total restarts during this incident)
+	for _, containerStatus := range pod.Status.ContainerStatuses {
+		if containerStatus.Name == containerName {
+			if incident.Status.Summary.RestartCountDelta == nil {
+				delta := containerStatus.RestartCount
+				incident.Status.Summary.RestartCountDelta = &delta
+			} else {
+				// Keep the maximum restart count seen
+				if containerStatus.RestartCount > *incident.Status.Summary.RestartCountDelta {
+					*incident.Status.Summary.RestartCountDelta = containerStatus.RestartCount
+				}
+			}
+			break
+		}
+	}
+
+	// Reset state to Pending if it was Resolved (incident reoccurred)
+	if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {
+		incident.Status.Summary.State = v1alpha1.IncidentStatePending
+	}
+
+	return r.Update(ctx, incident)
+}
+
+// SetupWithManager sets up the controller with the Manager.
+func (r *PodReconciler) SetupWithManager(mgr ctrl.Manager) error {
+	return ctrl.NewControllerManagedBy(mgr).
+		For(&corev1.Pod{}).
+		Complete(r)
+}
