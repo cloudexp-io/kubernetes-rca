@@ -26,6 +26,7 @@ type Incident struct {
 	Status IncidentStatus `json:"status,omitempty"`
 }
 
+// +kubebuilder:object:root=true
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
 
 // IncidentList contains a list of Incident
