@@ -8,6 +8,7 @@ import (
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
+	"github.com/go-logr/logr"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -54,17 +55,8 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	logger = logfields.WithIncident(logger, &incident)
 
 	// Filter by namespace if target namespaces are configured
-	if len(r.TargetNamespaces) > 0 {
-		namespaceMatched := false
-		for _, targetNS := range r.TargetNamespaces {
-			if incident.Namespace == targetNS {
-				namespaceMatched = true
-				break
-			}
-		}
-		if !namespaceMatched {
-			return ctrl.Result{}, nil
-		}
+	if !r.shouldProcessNamespace(incident.Namespace) {
+		return ctrl.Result{}, nil
 	}
 
 	// Only process incidents in Pending state
@@ -72,32 +64,12 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		return ctrl.Result{}, nil
 	}
 
-	// Filter out stale incidents: only process incidents created or last observed within configured time window
-	// This prevents analyzing very old incidents where pods/evidence may no longer exist
-	// Default is 24 hours (86400 seconds), configurable via WORKER_MAX_INCIDENT_AGE_SECONDS
-	maxAge := r.MaxIncidentAge
-	if maxAge == 0 {
-		maxAge = 24 * time.Hour // Fallback default if not configured
-	}
-
-	now := time.Now()
-	incidentTime := incident.CreationTimestamp.Time
-
-	// Use LastObservedAt if available (more recent than creation)
-	if incident.Status.Summary.LastObservedAt != nil {
-		incidentTime = incident.Status.Summary.LastObservedAt.Time
-	}
-
-	age := now.Sub(incidentTime)
-	if age > maxAge {
-		logger.Info("skipping stale pending incident",
-			"incident", incident.Name,
-			"age", age.String(),
-			"maxAge", maxAge.String())
+	// Filter out stale incidents
+	if !r.shouldProcessIncident(&incident, logger) {
 		return ctrl.Result{}, nil
 	}
 
-	logger.Info("processing pending incident", "incident", incident.Name, "age", age.String())
+	logger.Info("processing pending incident", "incident", incident.Name)
 
 	// Get current retry count from annotations
 	retryCount := r.getRetryCount(&incident)
@@ -265,6 +237,49 @@ func (r *IncidentReconciler) patchIncidentToNeedsReview(ctx context.Context, inc
 
 		return r.Status().Patch(ctx, &current, client.MergeFrom(base))
 	})
+}
+
+// shouldProcessNamespace checks if the namespace should be processed.
+func (r *IncidentReconciler) shouldProcessNamespace(namespace string) bool {
+	if len(r.TargetNamespaces) == 0 {
+		return true
+	}
+	for _, targetNS := range r.TargetNamespaces {
+		if namespace == targetNS {
+			return true
+		}
+	}
+	return false
+}
+
+// shouldProcessIncident checks if an incident should be processed based on its age.
+func (r *IncidentReconciler) shouldProcessIncident(incident *v1alpha1.Incident, logger logr.Logger) bool {
+	// Filter out stale incidents: only process incidents created or last observed within configured time window
+	// This prevents analyzing very old incidents where pods/evidence may no longer exist
+	// Default is 24 hours (86400 seconds), configurable via WORKER_MAX_INCIDENT_AGE_SECONDS
+	maxAge := r.MaxIncidentAge
+	if maxAge == 0 {
+		maxAge = 24 * time.Hour // Fallback default if not configured
+	}
+
+	now := time.Now()
+	incidentTime := incident.CreationTimestamp.Time
+
+	// Use LastObservedAt if available (more recent than creation)
+	if incident.Status.Summary.LastObservedAt != nil {
+		incidentTime = incident.Status.Summary.LastObservedAt.Time
+	}
+
+	age := now.Sub(incidentTime)
+	if age > maxAge {
+		logger.Info("skipping stale pending incident",
+			"incident", incident.Name,
+			"age", age.String(),
+			"maxAge", maxAge.String())
+		return false
+	}
+
+	return true
 }
 
 // SetupWithManager sets up the controller with the Manager.

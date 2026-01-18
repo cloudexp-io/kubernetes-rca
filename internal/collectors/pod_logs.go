@@ -317,6 +317,14 @@ func splitIntoExcerptsWithTimestamps(content string, parsedLines []logLineWithTi
 	}
 
 	// Build a map of content to timestamp for quick lookup
+	contentToTimestamp := buildContentToTimestampMap(parsedLines)
+
+	// Group lines into excerpts (max ~10KB per excerpt)
+	return buildExcerptsFromLines(lines, contentToTimestamp)
+}
+
+// buildContentToTimestampMap builds a map of content to timestamp for quick lookup.
+func buildContentToTimestampMap(parsedLines []logLineWithTimestamp) map[string]time.Time {
 	contentToTimestamp := make(map[string]time.Time)
 	for _, parsed := range parsedLines {
 		contentKey := strings.TrimSpace(parsed.content)
@@ -327,8 +335,11 @@ func splitIntoExcerptsWithTimestamps(content string, parsedLines []logLineWithTi
 			}
 		}
 	}
+	return contentToTimestamp
+}
 
-	// Group lines into excerpts (max ~10KB per excerpt)
+// buildExcerptsFromLines builds excerpts from lines using content-to-timestamp mapping.
+func buildExcerptsFromLines(lines []string, contentToTimestamp map[string]time.Time) []v1alpha1.LogExcerpt {
 	const maxExcerptSize = 10 * 1024 // 10KB per excerpt
 	excerpts := []v1alpha1.LogExcerpt{}
 	currentExcerpt := strings.Builder{}
@@ -343,10 +354,7 @@ func splitIntoExcerptsWithTimestamps(content string, parsedLines []logLineWithTi
 		lineSize := len(line) + 1 // +1 for newline
 		if currentSize+lineSize > maxExcerptSize && currentSize > 0 {
 			// Finalize current excerpt
-			excerptTime := excerptStartTime
-			if excerptTime.IsZero() {
-				excerptTime = time.Now() // Fallback
-			}
+			excerptTime := getExcerptTime(excerptStartTime)
 			excerpts = append(excerpts, v1alpha1.LogExcerpt{
 				Timestamp: &metav1.Time{Time: excerptTime},
 				Content:   strings.TrimSuffix(currentExcerpt.String(), "\n"),
@@ -373,10 +381,7 @@ func splitIntoExcerptsWithTimestamps(content string, parsedLines []logLineWithTi
 
 	// Add final excerpt if there's content
 	if currentSize > 0 {
-		excerptTime := excerptStartTime
-		if excerptTime.IsZero() {
-			excerptTime = time.Now() // Fallback
-		}
+		excerptTime := getExcerptTime(excerptStartTime)
 		excerpts = append(excerpts, v1alpha1.LogExcerpt{
 			Timestamp: &metav1.Time{Time: excerptTime},
 			Content:   strings.TrimSuffix(currentExcerpt.String(), "\n"),
@@ -384,6 +389,14 @@ func splitIntoExcerptsWithTimestamps(content string, parsedLines []logLineWithTi
 	}
 
 	return excerpts
+}
+
+// getExcerptTime returns the excerpt time or a fallback if zero.
+func getExcerptTime(excerptStartTime time.Time) time.Time {
+	if excerptStartTime.IsZero() {
+		return time.Now() // Fallback
+	}
+	return excerptStartTime
 }
 
 // truncateToSize truncates content to fit within the specified size limit.
@@ -592,6 +605,42 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 	})
 
 	// Select lines within byte cap, prioritizing errors
+	selectedLines, _ := selectLogLines(redactedLines, maxBytes)
+
+	// Re-sort selected lines by timestamp to preserve chronological order
+	sort.Slice(selectedLines, func(i, j int) bool {
+		return selectedLines[i].timestamp.Before(selectedLines[j].timestamp)
+	})
+
+	// Build output with deduplication markers
+	// Track which lines we've already output to avoid showing the same line multiple times
+	outputted := make(map[string]bool)
+	var result strings.Builder
+	for _, line := range selectedLines {
+		contentKey := strings.TrimSpace(line.content)
+		if contentKey == "" {
+			continue
+		}
+
+		count := duplicateCounts[contentKey]
+
+		if !outputted[contentKey] {
+			result.WriteString(line.content)
+			result.WriteString("\n")
+			if count > 1 {
+				result.WriteString("... (repeated ")
+				result.WriteString(fmt.Sprintf("%d", count))
+				result.WriteString(" times)\n")
+			}
+			outputted[contentKey] = true
+		}
+	}
+
+	return result.String(), selectedLines, nil
+}
+
+// selectLogLines selects log lines within byte cap, prioritizing errors.
+func selectLogLines(redactedLines []logLineWithTimestamp, maxBytes int) ([]logLineWithTimestamp, int) {
 	selectedLines := make([]logLineWithTimestamp, 0)
 	currentSize := 0
 	errorCount := 0
@@ -633,34 +682,5 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 		currentSize += lineSize
 	}
 
-	// Re-sort selected lines by timestamp to preserve chronological order
-	sort.Slice(selectedLines, func(i, j int) bool {
-		return selectedLines[i].timestamp.Before(selectedLines[j].timestamp)
-	})
-
-	// Build output with deduplication markers
-	// Track which lines we've already output to avoid showing the same line multiple times
-	outputted := make(map[string]bool)
-	var result strings.Builder
-	for _, line := range selectedLines {
-		contentKey := strings.TrimSpace(line.content)
-		if contentKey == "" {
-			continue
-		}
-
-		count := duplicateCounts[contentKey]
-
-		if !outputted[contentKey] {
-			result.WriteString(line.content)
-			result.WriteString("\n")
-			if count > 1 {
-				result.WriteString("... (repeated ")
-				result.WriteString(fmt.Sprintf("%d", count))
-				result.WriteString(" times)\n")
-			}
-			outputted[contentKey] = true
-		}
-	}
-
-	return result.String(), selectedLines, nil
+	return selectedLines, currentSize
 }

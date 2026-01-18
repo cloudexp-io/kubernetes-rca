@@ -68,6 +68,24 @@ func CollectEvents(ctx context.Context, k8sClient client.Client, namespace strin
 	}
 
 	// Sort by timestamp (most recent first)
+	sortEventsByTimestamp(relevantEvents)
+
+	// Limit to maxEvents
+	if len(relevantEvents) > maxEvents {
+		relevantEvents = relevantEvents[:maxEvents]
+	}
+
+	// Convert to EventEntry and collect normalized reasons
+	eventEntries, normalizedReasons := convertEventsToEntries(relevantEvents)
+
+	return &v1alpha1.EventSummary{
+		Events:            eventEntries,
+		NormalizedReasons: normalizedReasons,
+	}, nil
+}
+
+// sortEventsByTimestamp sorts events by timestamp (most recent first).
+func sortEventsByTimestamp(relevantEvents []corev1.Event) {
 	sort.Slice(relevantEvents, func(i, j int) bool {
 		var timeI, timeJ metav1.Time
 		if !relevantEvents[i].FirstTimestamp.IsZero() {
@@ -88,13 +106,10 @@ func CollectEvents(ctx context.Context, k8sClient client.Client, namespace strin
 
 		return timeI.After(timeJ.Time)
 	})
+}
 
-	// Limit to maxEvents
-	if len(relevantEvents) > maxEvents {
-		relevantEvents = relevantEvents[:maxEvents]
-	}
-
-	// Convert to EventEntry and collect normalized reasons
+// convertEventsToEntries converts events to EventEntry and collects normalized reasons.
+func convertEventsToEntries(relevantEvents []corev1.Event) ([]v1alpha1.EventEntry, []string) {
 	eventEntries := make([]v1alpha1.EventEntry, 0, len(relevantEvents))
 	reasonsSet := make(map[string]bool)
 
@@ -135,8 +150,5 @@ func CollectEvents(ctx context.Context, k8sClient client.Client, namespace strin
 	}
 	sort.Strings(normalizedReasons)
 
-	return &v1alpha1.EventSummary{
-		Events:            eventEntries,
-		NormalizedReasons: normalizedReasons,
-	}, nil
+	return eventEntries, normalizedReasons
 }

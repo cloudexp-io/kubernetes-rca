@@ -12,6 +12,7 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/config"
 	"github.com/aimarjs/kubernetes-rca/internal/metrics"
 	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
+	"github.com/go-logr/logr"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -105,62 +106,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	// Create new incident
 	incident := r.newIncident(&pod, workloadRef, containerName, triggerType, incidentKey, now)
 	logger = logfields.WithPodAndIncidentKey(logger, &pod, incidentKey, workloadRef, containerName)
-	if err := r.Create(ctx, incident); err != nil {
-		logger.Error(err, "failed to create incident", "pod", pod.Name, "incident", incident.Name)
-		return ctrl.Result{}, err
-	}
-
-	// Refresh the incident from API server to get resourceVersion
-	// The status field in Create() is ignored when status subresource is enabled
-	// Retry Get() with exponential backoff to handle eventual consistency
-	incidentKeyForGet := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
-	var getErr error
-	maxRetries := 3
-	for attempt := 0; attempt < maxRetries; attempt++ {
-		if attempt > 0 {
-			// Exponential backoff: 100ms, 200ms, 400ms
-			backoff := time.Duration(100*attempt) * time.Millisecond
-			select {
-			case <-ctx.Done():
-				return ctrl.Result{}, ctx.Err()
-			case <-time.After(backoff):
-			}
-		}
-
-		getErr = r.Get(ctx, incidentKeyForGet, incident)
-		if getErr == nil {
-			break
-		}
-
-		if client.IgnoreNotFound(getErr) == nil {
-			// NotFound error - retry
-			logger.V(1).Info("incident not found after create, retrying", "attempt", attempt+1, "incident", incident.Name)
-		} else {
-			// Other error - don't retry
-			break
-		}
-	}
-
-	if getErr != nil {
-		logger.Error(getErr, "failed to get incident after create", "incident", incident.Name, "attempts", maxRetries)
-		return ctrl.Result{}, getErr
-	}
-
-	// Set status - status was ignored during Create()
-	incident.Status = v1alpha1.IncidentStatus{
-		Summary: v1alpha1.IncidentSummary{
-			State:          v1alpha1.IncidentStatePending,
-			LastUpdatedAt:  now,
-			LastObservedAt: &now,
-			AffectedPods:   []string{pod.Name},
-		},
-	}
-
-	// Update status separately since the CRD uses status subresource
-	// Use incident logger now that we have the full incident
-	logger = logfields.WithIncident(logger, incident)
-	if err := r.Status().Update(ctx, incident); err != nil {
-		logger.Error(err, "failed to update incident status", "pod", pod.Name)
+	if err := r.createIncidentWithStatus(ctx, logger, incident, &pod, now); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -492,6 +438,70 @@ func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.I
 
 		return r.Status().Patch(ctx, incident, client.MergeFrom(base))
 	})
+}
+
+// createIncidentWithStatus creates an incident and sets its status after creation.
+func (r *PodReconciler) createIncidentWithStatus(ctx context.Context, logger logr.Logger, incident *v1alpha1.Incident, pod *corev1.Pod, now metav1.Time) error {
+	if err := r.Create(ctx, incident); err != nil {
+		logger.Error(err, "failed to create incident", "pod", pod.Name, "incident", incident.Name)
+		return err
+	}
+
+	// Refresh the incident from API server to get resourceVersion
+	// The status field in Create() is ignored when status subresource is enabled
+	// Retry Get() with exponential backoff to handle eventual consistency
+	incidentKeyForGet := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
+	var getErr error
+	maxRetries := 3
+	for attempt := 0; attempt < maxRetries; attempt++ {
+		if attempt > 0 {
+			// Exponential backoff: 100ms, 200ms, 400ms
+			backoff := time.Duration(100*attempt) * time.Millisecond
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(backoff):
+			}
+		}
+
+		getErr = r.Get(ctx, incidentKeyForGet, incident)
+		if getErr == nil {
+			break
+		}
+
+		if client.IgnoreNotFound(getErr) == nil {
+			// NotFound error - retry
+			logger.V(1).Info("incident not found after create, retrying", "attempt", attempt+1, "incident", incident.Name)
+		} else {
+			// Other error - don't retry
+			break
+		}
+	}
+
+	if getErr != nil {
+		logger.Error(getErr, "failed to get incident after create", "incident", incident.Name, "attempts", maxRetries)
+		return getErr
+	}
+
+	// Set status - status was ignored during Create()
+	incident.Status = v1alpha1.IncidentStatus{
+		Summary: v1alpha1.IncidentSummary{
+			State:          v1alpha1.IncidentStatePending,
+			LastUpdatedAt:  now,
+			LastObservedAt: &now,
+			AffectedPods:   []string{pod.Name},
+		},
+	}
+
+	// Update status separately since the CRD uses status subresource
+	// Use incident logger now that we have the full incident
+	logger = logfields.WithIncident(logger, incident)
+	if err := r.Status().Update(ctx, incident); err != nil {
+		logger.Error(err, "failed to update incident status", "pod", pod.Name)
+		return err
+	}
+
+	return nil
 }
 
 // SetupWithManager sets up the controller with the Manager.

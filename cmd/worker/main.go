@@ -86,77 +86,7 @@ func main() {
 	}
 
 	// Initialize AI provider if enabled
-	var aiProvider ai.Provider
-	if cfg.AIEnabled {
-		// Determine secret namespace (default to POD_NAMESPACE if available)
-		secretNamespace := cfg.AIAPIKeySecretNamespace
-		if secretNamespace == "" {
-			secretNamespace = os.Getenv("POD_NAMESPACE")
-		}
-
-		// Validate provider-specific requirements
-		if cfg.AIProvider == providerVertex && cfg.GCPProjectID == "" {
-			setupLog.Error(nil, "GCP_PROJECT_ID is required for vertex provider")
-			os.Exit(1)
-		}
-
-		if (cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic) && cfg.AIAPIKeySecretName == "" {
-			setupLog.Error(nil, "AI_API_KEY_SECRET_NAME is required for openai/anthropic providers")
-			os.Exit(1)
-		}
-
-		if (cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic) && secretNamespace == "" {
-			setupLog.Error(nil, "AI_API_KEY_SECRET_NAMESPACE or POD_NAMESPACE is required for openai/anthropic providers")
-			os.Exit(1)
-		}
-
-		// Create registry with consistent timeout and retry configuration
-		registryConfig := &ai.RegistryConfig{
-			Timeout:    60 * time.Second, // TODO: make configurable
-			MaxRetries: 3,                // TODO: make configurable
-			RetryDelay: 1 * time.Second,  // TODO: make configurable
-		}
-		registry := ai.NewRegistry(mgr.GetClient(), registryConfig)
-
-		// Build provider request
-		providerRequest := &ai.ProviderRequest{
-			Provider:  cfg.AIProvider,
-			Model:     cfg.AIModel,
-			ProjectID: cfg.GCPProjectID,
-			Region:    cfg.GCPRegion,
-		}
-
-		// For API-key providers, set secret configuration
-		if cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic {
-			providerRequest.APIKeySecretName = cfg.AIAPIKeySecretName
-			providerRequest.APIKeySecretNamespace = secretNamespace
-			providerRequest.APIKeySecretKey = cfg.AIAPIKeySecretKey
-		}
-
-		// Initialize provider using registry (handles credential loading automatically)
-		initCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		aiProvider, err = registry.CreateProvider(initCtx, providerRequest)
-		cancel()
-		if err != nil {
-			setupLog.Error(err, "unable to create AI provider")
-			os.Exit(1)
-		}
-
-		// Determine auth method for logging
-		authMethod := "workload-identity"
-		if cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic {
-			authMethod = "api-key-from-secret"
-		}
-
-		setupLog.Info("AI provider initialized",
-			"provider", cfg.AIProvider,
-			"model", cfg.AIModel,
-			"threshold", cfg.AIConfidenceThreshold,
-			"auth_method", authMethod,
-		)
-	} else {
-		setupLog.Info("AI provider disabled")
-	}
+	aiProvider := setupAIProvider(mgr.GetClient(), cfg)
 
 	// Create analyzer with AI configuration
 	analyzerConfig := &worker.AnalyzerConfig{
@@ -198,15 +128,118 @@ func main() {
 	}
 
 	// Readiness check: verify required components are initialized
-	// This checks Kubernetes client connectivity and config, but NOT AI connectivity
-	readinessCheck := func(req *http.Request) error {
+	readinessCheck := createReadinessCheck(mgr.GetClient(), clientset, cfg)
+	if err := mgr.AddReadyzCheck("readyz", readinessCheck); err != nil {
+		setupLog.Error(err, "unable to set up ready check")
+		os.Exit(1)
+	}
+
+	setupLog.Info("starting worker manager")
+	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
+		setupLog.Error(err, "problem running manager")
+		os.Exit(1)
+	}
+}
+
+// setupAIProvider initializes the AI provider if enabled in the configuration.
+func setupAIProvider(k8sClient client.Client, cfg *config.Config) ai.Provider {
+	if !cfg.AIEnabled {
+		setupLog.Info("AI provider disabled")
+		return nil
+	}
+
+	// Determine secret namespace (default to POD_NAMESPACE if available)
+	secretNamespace := cfg.AIAPIKeySecretNamespace
+	if secretNamespace == "" {
+		secretNamespace = os.Getenv("POD_NAMESPACE")
+	}
+
+	// Validate provider-specific requirements
+	validateProviderRequirements(cfg, secretNamespace)
+
+	// Create registry with consistent timeout and retry configuration
+	registryConfig := &ai.RegistryConfig{
+		Timeout:    60 * time.Second, // TODO: make configurable
+		MaxRetries: 3,                // TODO: make configurable
+		RetryDelay: 1 * time.Second,  // TODO: make configurable
+	}
+	registry := ai.NewRegistry(k8sClient, registryConfig)
+
+	// Build provider request
+	providerRequest := buildProviderRequest(cfg, secretNamespace)
+
+	// Initialize provider using registry (handles credential loading automatically)
+	initCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	aiProvider, err := registry.CreateProvider(initCtx, providerRequest)
+	cancel()
+	if err != nil {
+		setupLog.Error(err, "unable to create AI provider")
+		os.Exit(1)
+	}
+
+	// Determine auth method for logging
+	authMethod := "workload-identity"
+	if cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic {
+		authMethod = "api-key-from-secret"
+	}
+
+	setupLog.Info("AI provider initialized",
+		"provider", cfg.AIProvider,
+		"model", cfg.AIModel,
+		"threshold", cfg.AIConfidenceThreshold,
+		"auth_method", authMethod,
+	)
+
+	return aiProvider
+}
+
+// validateProviderRequirements validates provider-specific configuration requirements.
+func validateProviderRequirements(cfg *config.Config, secretNamespace string) {
+	if cfg.AIProvider == providerVertex && cfg.GCPProjectID == "" {
+		setupLog.Error(nil, "GCP_PROJECT_ID is required for vertex provider")
+		os.Exit(1)
+	}
+
+	if (cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic) && cfg.AIAPIKeySecretName == "" {
+		setupLog.Error(nil, "AI_API_KEY_SECRET_NAME is required for openai/anthropic providers")
+		os.Exit(1)
+	}
+
+	if (cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic) && secretNamespace == "" {
+		setupLog.Error(nil, "AI_API_KEY_SECRET_NAMESPACE or POD_NAMESPACE is required for openai/anthropic providers")
+		os.Exit(1)
+	}
+}
+
+// buildProviderRequest creates a ProviderRequest from the configuration.
+func buildProviderRequest(cfg *config.Config, secretNamespace string) *ai.ProviderRequest {
+	providerRequest := &ai.ProviderRequest{
+		Provider:  cfg.AIProvider,
+		Model:     cfg.AIModel,
+		ProjectID: cfg.GCPProjectID,
+		Region:    cfg.GCPRegion,
+	}
+
+	// For API-key providers, set secret configuration
+	if cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic {
+		providerRequest.APIKeySecretName = cfg.AIAPIKeySecretName
+		providerRequest.APIKeySecretNamespace = secretNamespace
+		providerRequest.APIKeySecretKey = cfg.AIAPIKeySecretKey
+	}
+
+	return providerRequest
+}
+
+// createReadinessCheck returns a readiness check function that verifies required components are initialized.
+func createReadinessCheck(k8sClient client.Client, clientset *kubernetes.Clientset, cfg *config.Config) healthz.Checker {
+	return func(req *http.Request) error {
 		// Check 1: Verify controller-runtime client is working
 		// Use Incident CRs which the worker definitely needs access to
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
 		var incidentList v1alpha1.IncidentList
-		if err := mgr.GetClient().List(ctx, &incidentList, client.Limit(1)); err != nil {
+		if err := k8sClient.List(ctx, &incidentList, client.Limit(1)); err != nil {
 			return fmt.Errorf("kubernetes client not ready: %w", err)
 		}
 
@@ -228,31 +261,5 @@ func main() {
 		// The worker can still process incidents with deterministic classification
 
 		return nil
-	}
-
-	if err := mgr.AddReadyzCheck("readyz", readinessCheck); err != nil {
-		setupLog.Error(err, "unable to set up ready check")
-		os.Exit(1)
-	}
-
-	setupLog.Info("starting worker manager")
-	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
-		setupLog.Error(err, "problem running manager")
-		os.Exit(1)
-	}
-}
-
-// getAuthMethod returns a human-readable description of the authentication method used.
-func getAuthMethod(provider string, hasAPIKey bool) string {
-	switch provider {
-	case providerVertex:
-		return "workload-identity"
-	case providerOpenAI, providerAnthropic:
-		if hasAPIKey {
-			return "api-key-from-secret"
-		}
-		return "unknown"
-	default:
-		return "unknown"
 	}
 }

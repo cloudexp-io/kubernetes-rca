@@ -45,8 +45,47 @@ func validateRCAResult(result *RCAResult) error {
 		return fmt.Errorf("required field 'summary' is empty")
 	}
 
-	// Validate required field: primary_category
-	if result.PrimaryCategory == "" {
+	// Validate primary category
+	if err := validatePrimaryCategory(result.PrimaryCategory); err != nil {
+		return err
+	}
+
+	// Validate severity
+	if err := validateSeverity(result.Severity); err != nil {
+		return err
+	}
+
+	// Validate confidence
+	if err := validateConfidence(result.Confidence); err != nil {
+		return err
+	}
+
+	// Validate top evidence
+	if err := validateTopEvidence(result.TopEvidence); err != nil {
+		return err
+	}
+
+	// Validate hypotheses
+	if err := validateHypotheses(result.Hypotheses); err != nil {
+		return err
+	}
+
+	// Validate limitations (max 5 per AI_GUIDELINES.md)
+	if len(result.Limitations) > 5 {
+		return fmt.Errorf("limitations exceeds maximum of 5 items, got %d", len(result.Limitations))
+	}
+
+	// Validate follow_up_questions (max 3 per AI_GUIDELINES.md)
+	if len(result.FollowUpQuestions) > 3 {
+		return fmt.Errorf("follow_up_questions exceeds maximum of 3 items, got %d", len(result.FollowUpQuestions))
+	}
+
+	return nil
+}
+
+// validatePrimaryCategory validates the primary category field.
+func validatePrimaryCategory(category string) error {
+	if category == "" {
 		return fmt.Errorf("required field 'primary_category' is empty")
 	}
 	validCategories := map[string]bool{
@@ -61,12 +100,15 @@ func validateRCAResult(result *RCAResult) error {
 		"ApplicationCrash":      true,
 		"Unknown":               true,
 	}
-	if !validCategories[result.PrimaryCategory] {
-		return fmt.Errorf("invalid primary_category: %s (must be one of: OOMKilled, ProbeFailure, ConfigError, ImagePullError, DependencyUnavailable, StorageMountError, PermissionDenied, NodePressure, ApplicationCrash, Unknown)", result.PrimaryCategory)
+	if !validCategories[category] {
+		return fmt.Errorf("invalid primary_category: %s (must be one of: OOMKilled, ProbeFailure, ConfigError, ImagePullError, DependencyUnavailable, StorageMountError, PermissionDenied, NodePressure, ApplicationCrash, Unknown)", category)
 	}
+	return nil
+}
 
-	// Validate required field: severity
-	if result.Severity == "" {
+// validateSeverity validates the severity field.
+func validateSeverity(severity string) error {
+	if severity == "" {
 		return fmt.Errorf("required field 'severity' is empty")
 	}
 	validSeverities := map[string]bool{
@@ -74,22 +116,29 @@ func validateRCAResult(result *RCAResult) error {
 		"Warning":  true,
 		"Critical": true,
 	}
-	if !validSeverities[result.Severity] {
-		return fmt.Errorf("invalid severity: %s (must be one of: Info, Warning, Critical)", result.Severity)
+	if !validSeverities[severity] {
+		return fmt.Errorf("invalid severity: %s (must be one of: Info, Warning, Critical)", severity)
 	}
+	return nil
+}
 
-	// Validate required field: confidence (must be in valid range)
-	if result.Confidence < 0.0 || result.Confidence > 1.0 {
-		return fmt.Errorf("confidence must be between 0.0 and 1.0, got %f", result.Confidence)
+// validateConfidence validates the confidence field.
+func validateConfidence(confidence float64) error {
+	if confidence < 0.0 || confidence > 1.0 {
+		return fmt.Errorf("confidence must be between 0.0 and 1.0, got %f", confidence)
 	}
+	return nil
+}
 
+// validateTopEvidence validates top evidence items.
+func validateTopEvidence(evidence []EvidenceItem) error {
 	// Validate top_evidence limits (max 6 per AI_GUIDELINES.md)
-	if len(result.TopEvidence) > 6 {
-		return fmt.Errorf("top_evidence exceeds maximum of 6 items, got %d", len(result.TopEvidence))
+	if len(evidence) > 6 {
+		return fmt.Errorf("top_evidence exceeds maximum of 6 items, got %d", len(evidence))
 	}
 
 	// Validate each evidence item structure
-	for i, ev := range result.TopEvidence {
+	for i, ev := range evidence {
 		if strings.TrimSpace(ev.Source) == "" {
 			return fmt.Errorf("top_evidence[%d].source is required", i)
 		}
@@ -111,13 +160,18 @@ func validateRCAResult(result *RCAResult) error {
 		}
 	}
 
+	return nil
+}
+
+// validateHypotheses validates hypotheses items.
+func validateHypotheses(hypotheses []Hypothesis) error {
 	// Validate hypotheses limits (max 3 per AI_GUIDELINES.md)
-	if len(result.Hypotheses) > 3 {
-		return fmt.Errorf("hypotheses exceeds maximum of 3 items, got %d", len(result.Hypotheses))
+	if len(hypotheses) > 3 {
+		return fmt.Errorf("hypotheses exceeds maximum of 3 items, got %d", len(hypotheses))
 	}
 
 	// Validate each hypothesis structure
-	for i, hyp := range result.Hypotheses {
+	for i, hyp := range hypotheses {
 		if strings.TrimSpace(hyp.Title) == "" {
 			return fmt.Errorf("hypothesis[%d].title is required", i)
 		}
@@ -133,16 +187,6 @@ func validateRCAResult(result *RCAResult) error {
 		if len(hyp.SuggestedFixes) > 6 {
 			return fmt.Errorf("hypothesis[%d].suggested_fixes exceeds maximum of 6 items, got %d", i, len(hyp.SuggestedFixes))
 		}
-	}
-
-	// Validate limitations (max 5 per AI_GUIDELINES.md)
-	if len(result.Limitations) > 5 {
-		return fmt.Errorf("limitations exceeds maximum of 5 items, got %d", len(result.Limitations))
-	}
-
-	// Validate follow_up_questions (max 3 per AI_GUIDELINES.md)
-	if len(result.FollowUpQuestions) > 3 {
-		return fmt.Errorf("follow_up_questions exceeds maximum of 3 items, got %d", len(result.FollowUpQuestions))
 	}
 
 	return nil

@@ -305,46 +305,67 @@ func RedactEvidenceSnapshot(evidence *v1alpha1.EvidenceSnapshot, opts *RedactOpt
 	redacted := evidence.DeepCopy()
 	applied := false
 
-	// Redact log excerpts
+	// Redact log excerpts and key lines
 	if redacted.LogSummary != nil {
-		if len(redacted.LogSummary.Excerpts) > 0 {
-			for i := range redacted.LogSummary.Excerpts {
-				if redacted.LogSummary.Excerpts[i].Content != "" {
-					redactedContent, wasApplied := RedactLogs(redacted.LogSummary.Excerpts[i].Content, opts)
-					if wasApplied {
-						applied = true
-						redacted.LogSummary.Excerpts[i].Content = redactedContent
-					}
-				}
-			}
-		}
-
-		// Redact key lines
-		if len(redacted.LogSummary.KeyLines) > 0 {
-			for i := range redacted.LogSummary.KeyLines {
-				if redacted.LogSummary.KeyLines[i] != "" {
-					redactedContent, wasApplied := RedactLogs(redacted.LogSummary.KeyLines[i], opts)
-					if wasApplied {
-						applied = true
-						redacted.LogSummary.KeyLines[i] = redactedContent
-					}
-				}
-			}
+		if wasApplied := redactLogSummary(redacted.LogSummary, opts); wasApplied {
+			applied = true
 		}
 	}
 
 	// Redact event messages
 	if redacted.EventSummary != nil && len(redacted.EventSummary.Events) > 0 {
-		for i := range redacted.EventSummary.Events {
-			if redacted.EventSummary.Events[i].Message != "" {
-				redactedMessage, wasApplied := RedactLogs(redacted.EventSummary.Events[i].Message, opts)
+		if wasApplied := redactEventSummary(redacted.EventSummary, opts); wasApplied {
+			applied = true
+		}
+	}
+
+	return redacted, applied
+}
+
+// redactLogSummary redacts log excerpts and key lines in a LogSummary.
+func redactLogSummary(logSummary *v1alpha1.LogSummary, opts *RedactOptions) bool {
+	applied := false
+
+	// Redact log excerpts
+	if len(logSummary.Excerpts) > 0 {
+		for i := range logSummary.Excerpts {
+			if logSummary.Excerpts[i].Content != "" {
+				redactedContent, wasApplied := RedactLogs(logSummary.Excerpts[i].Content, opts)
 				if wasApplied {
 					applied = true
-					redacted.EventSummary.Events[i].Message = redactedMessage
+					logSummary.Excerpts[i].Content = redactedContent
 				}
 			}
 		}
 	}
 
-	return redacted, applied
+	// Redact key lines
+	if len(logSummary.KeyLines) > 0 {
+		for i := range logSummary.KeyLines {
+			if logSummary.KeyLines[i] != "" {
+				redactedContent, wasApplied := RedactLogs(logSummary.KeyLines[i], opts)
+				if wasApplied {
+					applied = true
+					logSummary.KeyLines[i] = redactedContent
+				}
+			}
+		}
+	}
+
+	return applied
+}
+
+// redactEventSummary redacts event messages in an EventSummary.
+func redactEventSummary(eventSummary *v1alpha1.EventSummary, opts *RedactOptions) bool {
+	applied := false
+	for i := range eventSummary.Events {
+		if eventSummary.Events[i].Message != "" {
+			redactedMessage, wasApplied := RedactLogs(eventSummary.Events[i].Message, opts)
+			if wasApplied {
+				applied = true
+				eventSummary.Events[i].Message = redactedMessage
+			}
+		}
+	}
+	return applied
 }
