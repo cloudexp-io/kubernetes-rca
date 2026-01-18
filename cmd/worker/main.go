@@ -24,17 +24,24 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 )
 
+const (
+	providerAnthropic = "anthropic"
+	providerOpenAI    = "openai"
+	providerVertex    = "vertex"
+)
+
 var (
 	scheme   = runtime.NewScheme()
 	setupLog = ctrl.Log.WithName("setup")
 )
 
-func init() {
+func setupScheme() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(v1alpha1.AddToScheme(scheme))
 }
 
 func main() {
+	setupScheme()
 	var metricsAddr string
 	var enableLeaderElection bool
 	var probeAddr string
@@ -88,17 +95,17 @@ func main() {
 		}
 
 		// Validate provider-specific requirements
-		if cfg.AIProvider == "vertex" && cfg.GCPProjectID == "" {
+		if cfg.AIProvider == providerVertex && cfg.GCPProjectID == "" {
 			setupLog.Error(nil, "GCP_PROJECT_ID is required for vertex provider")
 			os.Exit(1)
 		}
 
-		if (cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic") && cfg.AIAPIKeySecretName == "" {
+		if (cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic) && cfg.AIAPIKeySecretName == "" {
 			setupLog.Error(nil, "AI_API_KEY_SECRET_NAME is required for openai/anthropic providers")
 			os.Exit(1)
 		}
 
-		if (cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic") && secretNamespace == "" {
+		if (cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic) && secretNamespace == "" {
 			setupLog.Error(nil, "AI_API_KEY_SECRET_NAMESPACE or POD_NAMESPACE is required for openai/anthropic providers")
 			os.Exit(1)
 		}
@@ -120,7 +127,7 @@ func main() {
 		}
 
 		// For API-key providers, set secret configuration
-		if cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic" {
+		if cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic {
 			providerRequest.APIKeySecretName = cfg.AIAPIKeySecretName
 			providerRequest.APIKeySecretNamespace = secretNamespace
 			providerRequest.APIKeySecretKey = cfg.AIAPIKeySecretKey
@@ -137,7 +144,7 @@ func main() {
 
 		// Determine auth method for logging
 		authMethod := "workload-identity"
-		if cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic" {
+		if cfg.AIProvider == providerOpenAI || cfg.AIProvider == providerAnthropic {
 			authMethod = "api-key-from-secret"
 		}
 
@@ -238,9 +245,9 @@ func main() {
 // getAuthMethod returns a human-readable description of the authentication method used.
 func getAuthMethod(provider string, hasAPIKey bool) string {
 	switch provider {
-	case "vertex":
+	case providerVertex:
 		return "workload-identity"
-	case "openai", "anthropic":
+	case providerOpenAI, providerAnthropic:
 		if hasAPIKey {
 			return "api-key-from-secret"
 		}

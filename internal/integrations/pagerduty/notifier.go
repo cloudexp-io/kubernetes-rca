@@ -29,6 +29,8 @@ const (
 	// maxDetailsLength is a conservative limit for details JSON.
 	maxDetailsLength = 8000
 
+	severityWarning = "warning"
+
 	// defaultSecretKey is the default key name in the Secret for the service key.
 	defaultSecretKey = "service-key"
 )
@@ -60,7 +62,7 @@ type PagerDutyNotifier struct {
 
 // NewPagerDutyNotifier creates a new PagerDuty notifier with service key from Secret.
 // If secretName is empty, it falls back to using routingKey directly (legacy mode).
-func NewPagerDutyNotifier(k8sClient client.Client, secretName, secretNamespace, secretKey string, routingKey string) *PagerDutyNotifier {
+func NewPagerDutyNotifier(k8sClient client.Client, secretName, secretNamespace, secretKey, routingKey string) *PagerDutyNotifier {
 	if secretKey == "" {
 		secretKey = defaultSecretKey
 	}
@@ -349,7 +351,7 @@ func (n *PagerDutyNotifier) buildSource(incident *v1alpha1.Incident) string {
 // PagerDuty severity values: "critical", "error", "warning", "info"
 func (n *PagerDutyNotifier) mapSeverity(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
-		return "warning" // Default
+		return severityWarning // Default
 	}
 
 	switch incident.Status.Classification.Severity {

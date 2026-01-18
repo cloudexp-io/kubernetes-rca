@@ -46,7 +46,8 @@ func CollectEvents(ctx context.Context, k8sClient client.Client, namespace strin
 
 	// Filter events within time window and relevant to the incident
 	relevantEvents := make([]corev1.Event, 0)
-	for _, event := range events.Items {
+	for i := range events.Items {
+		event := &events.Items[i]
 		var eventTime metav1.Time
 		if !event.FirstTimestamp.IsZero() {
 			eventTime = event.FirstTimestamp
@@ -63,7 +64,7 @@ func CollectEvents(ctx context.Context, k8sClient client.Client, namespace strin
 			continue
 		}
 
-		relevantEvents = append(relevantEvents, event)
+		relevantEvents = append(relevantEvents, events.Items[i])
 	}
 
 	// Sort by timestamp (most recent first)
@@ -97,7 +98,8 @@ func CollectEvents(ctx context.Context, k8sClient client.Client, namespace strin
 	eventEntries := make([]v1alpha1.EventEntry, 0, len(relevantEvents))
 	reasonsSet := make(map[string]bool)
 
-	for _, event := range relevantEvents {
+	for i := range relevantEvents {
+		event := &relevantEvents[i]
 		entry := v1alpha1.EventEntry{
 			Type:   string(event.Type),
 			Reason: event.Reason,

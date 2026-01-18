@@ -152,7 +152,7 @@ func collectPreCrashLogs(
 	}
 
 	logContent := string(logBytes)
-	if len(logContent) == 0 {
+	if logContent == "" {
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
@@ -168,7 +168,7 @@ func collectPreCrashLogs(
 		return nil, fmt.Errorf("failed to process logs: %w", err)
 	}
 
-	if len(processedContent) == 0 {
+	if processedContent == "" {
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
@@ -228,7 +228,7 @@ func collectPostStartLogs(
 	}
 
 	logContent := string(logBytes)
-	if len(logContent) == 0 {
+	if logContent == "" {
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
@@ -244,7 +244,7 @@ func collectPostStartLogs(
 		return nil, fmt.Errorf("failed to process logs: %w", err)
 	}
 
-	if len(processedContent) == 0 {
+	if processedContent == "" {
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
@@ -530,7 +530,7 @@ func isErrorLine(line string) bool {
 // - Prioritizes error lines when applying size caps
 // - Enforces hard byte caps strictly
 func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.RedactOptions) (string, []logLineWithTimestamp, error) {
-	if len(content) == 0 {
+	if content == "" {
 		return "", []logLineWithTimestamp{}, nil
 	}
 

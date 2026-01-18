@@ -58,10 +58,10 @@ type Router struct {
 }
 
 // NewRouter creates a new router with the given configuration.
-func NewRouter(config RoutingConfig, client client.Client, scheme *runtime.Scheme) *Router {
+func NewRouter(config RoutingConfig, k8sClient client.Client, scheme *runtime.Scheme) *Router {
 	return &Router{
 		config: config,
-		client: client,
+		client: k8sClient,
 		scheme: scheme,
 	}
 }
@@ -286,7 +286,7 @@ func (r *Router) getWorkloadLabels(ctx context.Context, incident *v1alpha1.Incid
 
 // labelsMatch checks if workload labels match the label matcher.
 // All labels in the matcher must be present and match.
-func labelsMatch(workloadLabels map[string]string, matcher map[string]string) bool {
+func labelsMatch(workloadLabels, matcher map[string]string) bool {
 	for key, value := range matcher {
 		if workloadValue, ok := workloadLabels[key]; !ok || workloadValue != value {
 			return false

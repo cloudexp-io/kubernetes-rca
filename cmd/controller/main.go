@@ -21,12 +21,13 @@ var (
 	setupLog = ctrl.Log.WithName("setup")
 )
 
-func init() {
+func setupScheme() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(v1alpha1.AddToScheme(scheme))
 }
 
 func main() {
+	setupScheme()
 	var metricsAddr string
 	var enableLeaderElection bool
 	var probeAddr string

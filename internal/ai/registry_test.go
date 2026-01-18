@@ -80,7 +80,9 @@ func (f *mockProviderFactory) createProvider(name string) (Provider, error) {
 func TestRegistry_CreateProvider_Vertex(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 	k8sClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
 	registry := NewRegistry(k8sClient, &RegistryConfig{
@@ -115,7 +117,9 @@ func TestRegistry_CreateProvider_Vertex(t *testing.T) {
 func TestRegistry_CreateProvider_OpenAI_WithSecret(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 
 	// Create a secret with API key
 	secret := &corev1.Secret{
@@ -163,7 +167,9 @@ func TestRegistry_CreateProvider_OpenAI_WithSecret(t *testing.T) {
 func TestRegistry_CreateProvider_Anthropic_WithSecret(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 
 	// Create a secret with API key
 	secret := &corev1.Secret{
@@ -211,7 +217,9 @@ func TestRegistry_CreateProvider_Anthropic_WithSecret(t *testing.T) {
 func TestRegistry_CreateProvider_MissingSecret(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 	k8sClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
 	registry := NewRegistry(k8sClient, nil)
@@ -238,7 +246,9 @@ func TestRegistry_CreateProvider_MissingSecret(t *testing.T) {
 func TestRegistry_CreateProvider_InvalidProvider(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 	k8sClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
 	registry := NewRegistry(k8sClient, nil)
@@ -261,7 +271,9 @@ func TestRegistry_CreateProvider_InvalidProvider(t *testing.T) {
 func TestRegistry_CreateProvider_Vertex_MissingProjectID(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 	k8sClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
 	registry := NewRegistry(k8sClient, nil)
@@ -285,89 +297,98 @@ func TestRegistry_CreateProvider_Vertex_MissingProjectID(t *testing.T) {
 func TestRegistry_ConsistentTimeouts(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 	k8sClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
 	timeout := 45 * time.Second
 	maxRetries := 5
 	retryDelay := 2 * time.Second
-
-	registry := NewRegistry(k8sClient, &RegistryConfig{
+	config := &RegistryConfig{
 		Timeout:    timeout,
 		MaxRetries: maxRetries,
 		RetryDelay: retryDelay,
-	})
+	}
+
+	registry := NewRegistry(k8sClient, config)
 
 	// Test Vertex provider gets consistent timeout
-	vertexReq := &ProviderRequest{
-		Provider:  "vertex",
-		Model:     "claude-3-5-sonnet@20241022",
-		ProjectID: "test-project",
-		Region:    "us-central1",
-	}
+	t.Run("Vertex provider", func(t *testing.T) {
+		vertexReq := &ProviderRequest{
+			Provider:  "vertex",
+			Model:     "claude-3-5-sonnet@20241022",
+			ProjectID: "test-project",
+			Region:    "us-central1",
+		}
 
-	vertexProvider, err := registry.CreateProvider(ctx, vertexReq)
-	if err != nil {
-		t.Fatalf("failed to create vertex provider: %v", err)
-	}
+		vertexProvider, err := registry.CreateProvider(ctx, vertexReq)
+		if err != nil {
+			t.Fatalf("failed to create vertex provider: %v", err)
+		}
 
-	vp := vertexProvider.(*VertexClaudeProvider)
-	if vp.timeout != timeout {
-		t.Errorf("vertex provider timeout mismatch: expected %v, got %v", timeout, vp.timeout)
-	}
-	if vp.maxRetries != maxRetries {
-		t.Errorf("vertex provider maxRetries mismatch: expected %d, got %d", maxRetries, vp.maxRetries)
-	}
-	if vp.retryDelay != retryDelay {
-		t.Errorf("vertex provider retryDelay mismatch: expected %v, got %v", retryDelay, vp.retryDelay)
-	}
-
-	// Test OpenAI provider gets consistent timeout (with secret)
-	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "openai-api-key",
-			Namespace: "default",
-		},
-		Data: map[string][]byte{
-			"api-key": []byte("sk-test-key"),
-		},
-	}
-	k8sClientWithSecret := fake.NewClientBuilder().WithScheme(scheme).WithObjects(secret).Build()
-	registryWithSecret := NewRegistry(k8sClientWithSecret, &RegistryConfig{
-		Timeout:    timeout,
-		MaxRetries: maxRetries,
-		RetryDelay: retryDelay,
+		vp, ok := vertexProvider.(*VertexClaudeProvider)
+		if !ok {
+			t.Fatal("vertexProvider is not a *VertexClaudeProvider")
+		}
+		verifyProviderConfig(t, vp.timeout, timeout, vp.maxRetries, maxRetries, vp.retryDelay, retryDelay)
 	})
 
-	openaiReq := &ProviderRequest{
-		Provider:              "openai",
-		Model:                 "gpt-4",
-		APIKeySecretName:      "openai-api-key",
-		APIKeySecretNamespace: "default",
-		APIKeySecretKey:       "api-key",
-	}
+	// Test OpenAI provider gets consistent timeout (with secret)
+	t.Run("OpenAI provider", func(t *testing.T) {
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "openai-api-key",
+				Namespace: "default",
+			},
+			Data: map[string][]byte{
+				"api-key": []byte("sk-test-key"),
+			},
+		}
+		k8sClientWithSecret := fake.NewClientBuilder().WithScheme(scheme).WithObjects(secret).Build()
+		registryWithSecret := NewRegistry(k8sClientWithSecret, config)
 
-	openaiProvider, err := registryWithSecret.CreateProvider(ctx, openaiReq)
-	if err != nil {
-		t.Fatalf("failed to create OpenAI provider: %v", err)
-	}
+		openaiReq := &ProviderRequest{
+			Provider:              "openai",
+			Model:                 "gpt-4",
+			APIKeySecretName:      "openai-api-key",
+			APIKeySecretNamespace: "default",
+			APIKeySecretKey:       "api-key",
+		}
 
-	op := openaiProvider.(*OpenAIProvider)
-	if op.timeout != timeout {
-		t.Errorf("openai provider timeout mismatch: expected %v, got %v", timeout, op.timeout)
+		openaiProvider, err := registryWithSecret.CreateProvider(ctx, openaiReq)
+		if err != nil {
+			t.Fatalf("failed to create OpenAI provider: %v", err)
+		}
+
+		op, ok := openaiProvider.(*OpenAIProvider)
+		if !ok {
+			t.Fatal("openaiProvider is not an *OpenAIProvider")
+		}
+		verifyProviderConfig(t, op.timeout, timeout, op.maxRetries, maxRetries, op.retryDelay, retryDelay)
+	})
+}
+
+// verifyProviderConfig verifies that provider config matches expected values.
+func verifyProviderConfig(t *testing.T, timeout, expectedTimeout time.Duration, maxRetries, expectedMaxRetries int, retryDelay, expectedRetryDelay time.Duration) {
+	t.Helper()
+	if timeout != expectedTimeout {
+		t.Errorf("timeout mismatch: expected %v, got %v", expectedTimeout, timeout)
 	}
-	if op.maxRetries != maxRetries {
-		t.Errorf("openai provider maxRetries mismatch: expected %d, got %d", maxRetries, op.maxRetries)
+	if maxRetries != expectedMaxRetries {
+		t.Errorf("maxRetries mismatch: expected %d, got %d", expectedMaxRetries, maxRetries)
 	}
-	if op.retryDelay != retryDelay {
-		t.Errorf("openai provider retryDelay mismatch: expected %v, got %v", retryDelay, op.retryDelay)
+	if retryDelay != expectedRetryDelay {
+		t.Errorf("retryDelay mismatch: expected %v, got %v", expectedRetryDelay, retryDelay)
 	}
 }
 
 func TestRegistry_DefaultConfig(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 	k8sClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 
 	// Test with nil config (should use defaults)
@@ -384,7 +405,10 @@ func TestRegistry_DefaultConfig(t *testing.T) {
 		t.Fatalf("failed to create provider: %v", err)
 	}
 
-	vp := provider.(*VertexClaudeProvider)
+	vp, ok := provider.(*VertexClaudeProvider)
+	if !ok {
+		t.Fatal("provider is not a *VertexClaudeProvider")
+	}
 	defaultConfig := DefaultRegistryConfig()
 
 	if vp.timeout != defaultConfig.Timeout {
@@ -401,7 +425,9 @@ func TestRegistry_DefaultConfig(t *testing.T) {
 func TestRegistry_SecretKeyDefault(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 
 	// Create secret with default key name
 	secret := &corev1.Secret{
@@ -438,7 +464,9 @@ func TestRegistry_SecretKeyDefault(t *testing.T) {
 func TestRegistry_EmptySecretKey(t *testing.T) {
 	ctx := context.Background()
 	scheme := runtime.NewScheme()
-	_ = corev1.AddToScheme(scheme)
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatalf("failed to add corev1 to scheme: %v", err)
+	}
 
 	secret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{

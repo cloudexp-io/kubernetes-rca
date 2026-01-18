@@ -2,7 +2,13 @@ package deterministic
 
 import (
 	"fmt"
+
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+)
+
+const (
+	severityWarning = "Warning"
+	severityCritical = "Critical"
 )
 
 // ClassifyApplicationCrash determines if an incident is due to an application crash.
@@ -29,8 +35,9 @@ func ClassifyApplicationCrash(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 			} else {
 				// If termination reason exists but exit code is non-zero, medium confidence
 				confidence = 0.7
-				evidence = append(evidence, fmt.Sprintf("podSnapshot.exitCode=%d", exitCode))
-				evidence = append(evidence, "podSnapshot.terminationReason="+podSnapshot.TerminationReason)
+				evidence = append(evidence,
+					fmt.Sprintf("podSnapshot.exitCode=%d", exitCode),
+					"podSnapshot.terminationReason="+podSnapshot.TerminationReason)
 			}
 		}
 	}
@@ -96,9 +103,9 @@ func ClassifyApplicationCrash(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 
 	// Return classification if we have sufficient evidence
 	if confidence >= 0.7 {
-		severity := "Warning"
+		severity := severityWarning
 		if confidence >= 0.9 {
-			severity = "Critical"
+			severity = severityCritical
 		}
 
 		// Limit evidence to top 10 items

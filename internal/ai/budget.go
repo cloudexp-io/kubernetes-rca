@@ -62,7 +62,7 @@ func TruncateEvidenceForBudget(evidence *v1alpha1.EvidenceSnapshot, config *Toke
 	}
 
 	if evidence == nil {
-		return evidence, false, nil
+		return nil, false, nil
 	}
 
 	// Make a deep copy to avoid modifying the original
@@ -266,7 +266,7 @@ func truncateExcerptToFit(excerpt v1alpha1.LogExcerpt, maxBytes int) *v1alpha1.L
 	// Estimate base size (metadata fields)
 	baseSize := 100 // JSON overhead + metadata fields estimate
 
-	if len(excerpt.Content) == 0 {
+	if excerpt.Content == "" {
 		return nil
 	}
 
@@ -352,7 +352,11 @@ func truncateEventSummary(eventSummary *v1alpha1.EventSummary, targetBytes int, 
 		}
 		testEvidence := evidence.DeepCopy()
 		testEvidence.EventSummary = testSummary
-		testSize, _ := estimateSizeBytes(testEvidence)
+		testSize, err := estimateSizeBytes(testEvidence)
+		if err != nil {
+			// If we can't estimate size, skip this event
+			continue
+		}
 
 		if testSize <= targetBytes {
 			// Prepend to keep most recent first

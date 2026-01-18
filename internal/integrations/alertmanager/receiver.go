@@ -22,6 +22,8 @@ const (
 
 	// alertmanagerWebhookTimeout is the timeout for HTTP requests to Alertmanager.
 	alertmanagerWebhookTimeout = 10 * time.Second
+
+	severityWarning = "warning"
 )
 
 // AlertmanagerNotifier implements the notify.Notifier interface for Alertmanager.
@@ -240,7 +242,7 @@ func (n *AlertmanagerNotifier) buildSummary(incident *v1alpha1.Incident) string 
 	parts = append(parts, fmt.Sprintf("%s/%s in %s",
 		workload.Kind, workload.Name, incident.Spec.Scope.Namespace))
 
-	return fmt.Sprintf("%s", parts[0])
+	return parts[0]
 }
 
 // buildDescription creates a detailed description for the alert.
@@ -248,15 +250,17 @@ func (n *AlertmanagerNotifier) buildDescription(incident *v1alpha1.Incident) str
 	var parts []string
 
 	workload := incident.Spec.WorkloadRef
-	parts = append(parts, fmt.Sprintf("Workload: %s/%s", workload.Kind, workload.Name))
-	parts = append(parts, fmt.Sprintf("Namespace: %s", incident.Spec.Scope.Namespace))
-	parts = append(parts, fmt.Sprintf("Container: %s", incident.Spec.Scope.ContainerName))
-	parts = append(parts, fmt.Sprintf("State: %s", incident.Status.Summary.State))
+	parts = append(parts,
+		fmt.Sprintf("Workload: %s/%s", workload.Kind, workload.Name),
+		fmt.Sprintf("Namespace: %s", incident.Spec.Scope.Namespace),
+		fmt.Sprintf("Container: %s", incident.Spec.Scope.ContainerName),
+		fmt.Sprintf("State: %s", incident.Status.Summary.State))
 
 	if incident.Status.Classification != nil {
-		parts = append(parts, fmt.Sprintf("Category: %s", incident.Status.Classification.Category))
-		parts = append(parts, fmt.Sprintf("Severity: %s", incident.Status.Classification.Severity))
-		parts = append(parts, fmt.Sprintf("Confidence: %.0f%%", incident.Status.Classification.Confidence*100))
+		parts = append(parts,
+			fmt.Sprintf("Category: %s", incident.Status.Classification.Category),
+			fmt.Sprintf("Severity: %s", incident.Status.Classification.Severity),
+			fmt.Sprintf("Confidence: %.0f%%", incident.Status.Classification.Confidence*100))
 	}
 
 	if incident.Status.Summary.RestartCountDelta != nil {
@@ -279,7 +283,7 @@ func (n *AlertmanagerNotifier) buildDescription(incident *v1alpha1.Incident) str
 // Alertmanager uses lowercase severity values: "critical", "warning", "info"
 func (n *AlertmanagerNotifier) mapSeverityToAlertmanager(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
-		return "warning" // Default
+		return severityWarning // Default
 	}
 
 	switch incident.Status.Classification.Severity {
@@ -304,7 +308,7 @@ func (n *AlertmanagerNotifier) buildGroupKey(incident *v1alpha1.Incident) string
 	}
 
 	// Group by category and severity
-	return fmt.Sprintf("{}:{category=\"%s\",severity=\"%s\"}", category, severity)
+	return fmt.Sprintf("{}:{category=%q,severity=%q}", category, severity)
 }
 
 // sendWebhook sends the payload to Alertmanager via HTTP POST.

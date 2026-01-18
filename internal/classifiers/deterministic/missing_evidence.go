@@ -33,11 +33,9 @@ func DetectMissingEvidence(evidence *v1alpha1.EvidenceSnapshot) MissingEvidenceS
 	if evidence.PodSnapshot == nil {
 		summary.MissingPodInfo = true
 		summary.Limitations = append(summary.Limitations, "pod snapshot not available - cannot determine termination reason or exit code")
-	} else {
+	} else if evidence.PodSnapshot.TerminationReason == "" && evidence.PodSnapshot.ExitCode == nil {
 		// Check if pod snapshot has minimal information
-		if evidence.PodSnapshot.TerminationReason == "" && evidence.PodSnapshot.ExitCode == nil {
-			summary.Limitations = append(summary.Limitations, "pod snapshot missing termination reason and exit code")
-		}
+		summary.Limitations = append(summary.Limitations, "pod snapshot missing termination reason and exit code")
 	}
 
 	// Check for missing events

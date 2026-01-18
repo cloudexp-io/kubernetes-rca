@@ -24,6 +24,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
+const (
+	kindDeployment = "Deployment"
+)
+
 // PodReconciler reconciles Pod objects and creates/updates Incident resources.
 type PodReconciler struct {
 	client.Client
@@ -171,7 +175,8 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 // Further validation (e.g., restart count increment) happens after finding existing incidents.
 func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (bool, string, string) {
 	// Check container statuses for CrashLoopBackOff or restarts
-	for _, containerStatus := range pod.Status.ContainerStatuses {
+	for i := range pod.Status.ContainerStatuses {
+		containerStatus := &pod.Status.ContainerStatuses[i]
 		// Check for CrashLoopBackOff (always trigger immediately)
 		if containerStatus.State.Waiting != nil {
 			if containerStatus.State.Waiting.Reason == "CrashLoopBackOff" {
@@ -214,7 +219,8 @@ func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (bool, string, string)
 func (r *PodReconciler) hasRestartIncrement(pod *corev1.Pod, containerName string, existingIncident *v1alpha1.Incident) bool {
 	// Find current restart count for the container
 	var currentRestartCount int32
-	for _, containerStatus := range pod.Status.ContainerStatuses {
+	for i := range pod.Status.ContainerStatuses {
+		containerStatus := &pod.Status.ContainerStatuses[i]
 		if containerStatus.Name == containerName {
 			currentRestartCount = containerStatus.RestartCount
 			break
@@ -252,8 +258,8 @@ func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) 
 			var rs appsv1.ReplicaSet
 			if err := r.Get(ctx, types.NamespacedName{Namespace: pod.Namespace, Name: ownerRef.Name}, &rs); err == nil {
 				for _, rsOwnerRef := range rs.OwnerReferences {
-					if rsOwnerRef.Kind == "Deployment" {
-						ref.Kind = "Deployment"
+					if rsOwnerRef.Kind == kindDeployment {
+						ref.Kind = kindDeployment
 						ref.Name = rsOwnerRef.Name
 						ref.UID = string(rsOwnerRef.UID)
 						return ref, nil
@@ -312,7 +318,8 @@ func (r *PodReconciler) computeIncidentKey(pod *corev1.Pod, workloadRef v1alpha1
 	}
 
 	// Add failure signature from container status if available
-	for _, containerStatus := range pod.Status.ContainerStatuses {
+	for i := range pod.Status.ContainerStatuses {
+		containerStatus := &pod.Status.ContainerStatuses[i]
 		if containerStatus.Name == containerName {
 			// Include termination reason and exit code if available
 			if containerStatus.LastTerminationState.Terminated != nil {
@@ -459,16 +466,15 @@ func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.I
 
 		// Update restart count delta from container status
 		// Track the maximum restart count seen (delta represents total restarts during this incident)
-		for _, containerStatus := range pod.Status.ContainerStatuses {
+		for i := range pod.Status.ContainerStatuses {
+			containerStatus := &pod.Status.ContainerStatuses[i]
 			if containerStatus.Name == containerName {
 				if incident.Status.Summary.RestartCountDelta == nil {
 					delta := containerStatus.RestartCount
 					incident.Status.Summary.RestartCountDelta = &delta
-				} else {
+				} else if containerStatus.RestartCount > *incident.Status.Summary.RestartCountDelta {
 					// Keep the maximum restart count seen
-					if containerStatus.RestartCount > *incident.Status.Summary.RestartCountDelta {
-						*incident.Status.Summary.RestartCountDelta = containerStatus.RestartCount
-					}
+					*incident.Status.Summary.RestartCountDelta = containerStatus.RestartCount
 				}
 				break
 			}

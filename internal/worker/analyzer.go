@@ -21,6 +21,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
+const (
+	categoryUnknown = "Unknown"
+)
+
 // Analyzer orchestrates evidence collection and deterministic classification for incidents.
 type Analyzer struct {
 	client                client.Client
@@ -190,7 +194,7 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	// Check if AI should be called based on confidence threshold
 	// Per AI_GUIDELINES.md: "Call AI if: deterministic classification yields Unknown, or confidence < threshold"
 	shouldCallAI := a.aiEnabled && a.aiProvider != nil &&
-		(classification.Category == "Unknown" || classification.Confidence < a.aiConfidenceThreshold)
+		(classification.Category == categoryUnknown || classification.Confidence < a.aiConfidenceThreshold)
 
 	var aiMeta *v1alpha1.AIMetadata
 

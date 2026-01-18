@@ -33,282 +33,54 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 		checkFingerprint bool
 	}{
 		{
-			name: "successful notification with secret",
-			incident: &v1alpha1.Incident{
-				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-incident",
-					Namespace: "default",
-				},
-				Spec: v1alpha1.IncidentSpec{
-					IncidentKey: "test-key-123",
-					WorkloadRef: v1alpha1.WorkloadReference{
-						Kind: "Deployment",
-						Name: "test-deployment",
-					},
-					Scope: v1alpha1.IncidentScope{
-						Namespace:     "default",
-						ContainerName: "test-container",
-					},
-				},
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
+			name:             "successful notification with secret",
+			incident:         createPagerDutyTestIncident("test-key-123", v1alpha1.IncidentStateAnalyzed, "OOMKilled", "Critical", 0.95),
 			secretName:       "pagerduty-key",
 			secretKey:        "service-key",
 			secretValue:      "test-routing-key-123",
 			checkFingerprint: true,
-			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
-				// Verify request
-				assert.Equal(t, "POST", r.Method)
-				assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
-
-				// Decode payload
-				var event pagerDutyEvent
-				err := json.NewDecoder(r.Body).Decode(&event)
-				require.NoError(t, err)
-
-				// Verify payload
-				assert.Equal(t, "test-routing-key-123", event.RoutingKey)
-				assert.Equal(t, "trigger", event.EventAction)
-				assert.NotEmpty(t, event.DedupKey) // Should have fingerprint as dedup key
-				assert.Equal(t, "critical", event.Payload.Severity)
-				assert.Contains(t, event.Payload.Summary, "test-deployment")
-
-				// Send response
-				response := pagerDutyResponse{
-					Status:   "success",
-					Message:  "Event processed",
-					DedupKey: event.DedupKey,
-				}
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusAccepted)
-				json.NewEncoder(w).Encode(response)
-			},
-			wantSuccess: true,
+			handlerFunc:      createSuccessHandler("test-routing-key-123", "trigger", "critical", "test-deployment"),
+			wantSuccess:      true,
 		},
 		{
-			name: "resolved incident sends resolve action",
-			incident: &v1alpha1.Incident{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-incident",
-				},
-				Spec: v1alpha1.IncidentSpec{
-					IncidentKey: "test-key-123",
-					WorkloadRef: v1alpha1.WorkloadReference{
-						Kind: "Deployment",
-						Name: "test-deployment",
-					},
-					Scope: v1alpha1.IncidentScope{
-						Namespace:     "default",
-						ContainerName: "test-container",
-					},
-				},
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateResolved,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
+			name:        "resolved incident sends resolve action",
+			incident:    createPagerDutyTestIncident("test-key-123", v1alpha1.IncidentStateResolved, "OOMKilled", "Critical", 0.95),
 			secretName:  "pagerduty-key",
 			secretKey:   "service-key",
 			secretValue: "test-routing-key-123",
-			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
-				var event pagerDutyEvent
-				err := json.NewDecoder(r.Body).Decode(&event)
-				require.NoError(t, err)
-
-				assert.Equal(t, "resolve", event.EventAction)
-
-				response := pagerDutyResponse{
-					Status:   "success",
-					Message:  "Event processed",
-					DedupKey: event.DedupKey,
-				}
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusAccepted)
-				json.NewEncoder(w).Encode(response)
-			},
+			handlerFunc: createResolveHandler(),
 			wantSuccess: true,
 		},
 		{
-			name: "fingerprint includes incidentKey, category, and severity",
-			incident: &v1alpha1.Incident{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-incident",
-				},
-				Spec: v1alpha1.IncidentSpec{
-					IncidentKey: "my-incident-key",
-					WorkloadRef: v1alpha1.WorkloadReference{
-						Kind: "Deployment",
-						Name: "test-deployment",
-					},
-					Scope: v1alpha1.IncidentScope{
-						Namespace:     "default",
-						ContainerName: "test-container",
-					},
-				},
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "ProbeFailure",
-						Severity:   "Warning",
-						Confidence: 0.85,
-					},
-				},
-			},
+			name:             "fingerprint includes incidentKey, category, and severity",
+			incident:         createPagerDutyTestIncident("my-incident-key", v1alpha1.IncidentStateAnalyzed, "ProbeFailure", "Warning", 0.85),
 			secretName:       "pagerduty-key",
 			secretKey:        "service-key",
 			secretValue:      "test-routing-key-123",
 			checkFingerprint: true,
-			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
-				var event pagerDutyEvent
-				err := json.NewDecoder(r.Body).Decode(&event)
-				require.NoError(t, err)
-
-				// Verify dedup key (fingerprint) is present
-				assert.NotEmpty(t, event.DedupKey)
-				assert.Len(t, event.DedupKey, 16) // SHA256 first 16 hex chars
-
-				response := pagerDutyResponse{
-					Status:   "success",
-					Message:  "Event processed",
-					DedupKey: event.DedupKey,
-				}
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusAccepted)
-				json.NewEncoder(w).Encode(response)
-			},
+			handlerFunc:      createFingerprintHandler(),
+			wantSuccess:      true,
+		},
+		{
+			name:        "no secret configured uses fallback routing key",
+			incident:    createPagerDutyTestIncident("test-key-123", v1alpha1.IncidentStateAnalyzed, "OOMKilled", "Critical", 0.95),
+			routingKey:  "fallback-key-456",
+			handlerFunc: createFallbackHandler("fallback-key-456"),
 			wantSuccess: true,
 		},
 		{
-			name: "no secret configured uses fallback routing key",
-			incident: &v1alpha1.Incident{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-incident",
-				},
-				Spec: v1alpha1.IncidentSpec{
-					IncidentKey: "test-key-123",
-					WorkloadRef: v1alpha1.WorkloadReference{
-						Kind: "Deployment",
-						Name: "test-deployment",
-					},
-					Scope: v1alpha1.IncidentScope{
-						Namespace:     "default",
-						ContainerName: "test-container",
-					},
-				},
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
-			routingKey: "fallback-key-456",
-			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
-				var event pagerDutyEvent
-				err := json.NewDecoder(r.Body).Decode(&event)
-				require.NoError(t, err)
-
-				assert.Equal(t, "fallback-key-456", event.RoutingKey)
-
-				response := pagerDutyResponse{
-					Status:   "success",
-					Message:  "Event processed",
-					DedupKey: event.DedupKey,
-				}
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusAccepted)
-				json.NewEncoder(w).Encode(response)
-			},
-			wantSuccess: true,
-		},
-		{
-			name: "API error returns failure",
-			incident: &v1alpha1.Incident{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-incident",
-				},
-				Spec: v1alpha1.IncidentSpec{
-					IncidentKey: "test-key-123",
-					WorkloadRef: v1alpha1.WorkloadReference{
-						Kind: "Deployment",
-						Name: "test-deployment",
-					},
-					Scope: v1alpha1.IncidentScope{
-						Namespace:     "default",
-						ContainerName: "test-container",
-					},
-				},
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
+			name:        "API error returns failure",
+			incident:    createPagerDutyTestIncident("test-key-123", v1alpha1.IncidentStateAnalyzed, "OOMKilled", "Critical", 0.95),
 			secretName:  "pagerduty-key",
 			secretKey:   "service-key",
 			secretValue: "test-routing-key-123",
-			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
-				w.WriteHeader(http.StatusInternalServerError)
-				//nolint:errcheck // Test helper - Write errors can be ignored in test handlers
-				w.Write([]byte("Internal Server Error"))
-			},
+			handlerFunc: createErrorHandler(),
 			wantSuccess: false,
 			wantError:   "failed to send event",
 		},
 		{
-			name: "secret not found returns error",
-			incident: &v1alpha1.Incident{
-				ObjectMeta: metav1.ObjectMeta{
-					Name: "test-incident",
-				},
-				Spec: v1alpha1.IncidentSpec{
-					IncidentKey: "test-key-123",
-					WorkloadRef: v1alpha1.WorkloadReference{
-						Kind: "Deployment",
-						Name: "test-deployment",
-					},
-					Scope: v1alpha1.IncidentScope{
-						Namespace:     "default",
-						ContainerName: "test-container",
-					},
-				},
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
+			name:        "secret not found returns error",
+			incident:    createPagerDutyTestIncident("test-key-123", v1alpha1.IncidentStateAnalyzed, "OOMKilled", "Critical", 0.95),
 			secretName:  "nonexistent-secret",
 			secretKey:   "service-key",
 			wantSuccess: false,
@@ -318,76 +90,56 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Create fake HTTP server
 			server := httptest.NewServer(http.HandlerFunc(tt.handlerFunc))
-			defer server.Close()
-
-			// Create fake Kubernetes client
-			var k8sClient client.Client
-			scheme := runtime.NewScheme()
-			//nolint:errcheck // Test helper - scheme registration errors are acceptable in tests
-			corev1.AddToScheme(scheme)
-
-			var objects []client.Object
-			if tt.secretName != "" && tt.secretValue != "" {
-				secret := &corev1.Secret{
-					ObjectMeta: metav1.ObjectMeta{
-						Name:      tt.secretName,
-						Namespace: "default",
-					},
-					Data: map[string][]byte{
-						tt.secretKey: []byte(tt.secretValue),
-					},
-				}
-				objects = append(objects, secret)
-			}
-
-			k8sClient = fake.NewClientBuilder().
-				WithScheme(scheme).
-				WithObjects(objects...).
-				Build()
-
-			// Create notifier
-			notifier := NewPagerDutyNotifier(
-				k8sClient,
-				tt.secretName,
-				"default",
-				tt.secretKey,
-				tt.routingKey,
-			)
-			// Set test server URL for testing
+			t.Cleanup(server.Close)
+			k8sClient := createTestK8sClient(t, tt.secretName, tt.secretKey, tt.secretValue)
+			notifier := NewPagerDutyNotifier(k8sClient, tt.secretName, "default", tt.secretKey, tt.routingKey)
 			notifier.setAPIURL(server.URL)
-
-			// Send notification
-			deliveryContext := &notify.DeliveryContext{
-				Target: "test-target",
-			}
+			deliveryContext := &notify.DeliveryContext{Target: "test-target"}
 			result, err := notifier.Notify(context.Background(), tt.incident, deliveryContext)
-
-			// Verify results
-			if tt.wantSuccess {
-				require.NoError(t, err)
-				require.NotNil(t, result)
-				assert.True(t, result.Success)
-				assert.NotEmpty(t, result.ExternalID)
-
-				if tt.checkFingerprint {
-					// Verify fingerprint is computed correctly
-					expectedFingerprint := notifier.computeDedupeFingerprint(tt.incident)
-					assert.Equal(t, expectedFingerprint, result.ExternalID)
-				}
-			} else {
-				if err != nil {
-					assert.Contains(t, err.Error(), tt.wantError)
-				}
-				if result != nil {
-					assert.False(t, result.Success)
-					if tt.wantError != "" {
-						assert.Contains(t, result.Error, tt.wantError)
-					}
-				}
-			}
+			verifyPagerDutyResult(t, notifier, tt.incident, result, err, tt.wantSuccess, tt.wantError, tt.checkFingerprint)
 		})
+	}
+}
+
+// createTestK8sClient creates a fake Kubernetes client with optional secret.
+func createTestK8sClient(t *testing.T, secretName, secretKey, secretValue string) client.Client {
+	t.Helper()
+	scheme := runtime.NewScheme()
+	//nolint:errcheck // Test helper - scheme registration errors are acceptable in tests
+	corev1.AddToScheme(scheme)
+	var objects []client.Object
+	if secretName != "" && secretValue != "" {
+		objects = append(objects, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: secretName, Namespace: "default"},
+			Data:       map[string][]byte{secretKey: []byte(secretValue)},
+		})
+	}
+	return fake.NewClientBuilder().WithScheme(scheme).WithObjects(objects...).Build()
+}
+
+// verifyPagerDutyResult verifies the PagerDuty notification result.
+func verifyPagerDutyResult(t *testing.T, notifier *PagerDutyNotifier, incident *v1alpha1.Incident, result *notify.NotificationResult, err error, wantSuccess bool, wantError string, checkFingerprint bool) {
+	t.Helper()
+	if wantSuccess {
+		require.NoError(t, err)
+		require.NotNil(t, result)
+		assert.True(t, result.Success)
+		assert.NotEmpty(t, result.ExternalID)
+		if checkFingerprint {
+			expectedFingerprint := notifier.computeDedupeFingerprint(incident)
+			assert.Equal(t, expectedFingerprint, result.ExternalID)
+		}
+	} else {
+		if err != nil {
+			assert.Contains(t, err.Error(), wantError)
+		}
+		if result != nil {
+			assert.False(t, result.Success)
+			if wantError != "" {
+				assert.Contains(t, result.Error, wantError)
+			}
+		}
 	}
 }
 
@@ -447,5 +199,93 @@ func TestPagerDutyNotifier_computeDedupeFingerprint(t *testing.T) {
 				assert.NotEqual(t, fp1, fp3)
 			}
 		})
+	}
+}
+
+// Helper functions for PagerDuty tests
+
+// createPagerDutyTestIncident creates a test incident for PagerDuty tests.
+func createPagerDutyTestIncident(key string, state v1alpha1.IncidentState, category, severity string, confidence float64) *v1alpha1.Incident {
+	return &v1alpha1.Incident{
+		ObjectMeta: metav1.ObjectMeta{Name: "test-incident", Namespace: "default"},
+		Spec: v1alpha1.IncidentSpec{
+			IncidentKey: key,
+			WorkloadRef: v1alpha1.WorkloadReference{Kind: "Deployment", Name: "test-deployment"},
+			Scope:       v1alpha1.IncidentScope{Namespace: "default", ContainerName: "test-container"},
+		},
+		Status: v1alpha1.IncidentStatus{
+			Summary: v1alpha1.IncidentSummary{State: state},
+			Classification: &v1alpha1.IncidentClassification{
+				Category: category, Severity: severity, Confidence: confidence,
+			},
+		},
+	}
+}
+
+// createSuccessHandler creates a handler that verifies successful notification.
+func createSuccessHandler(routingKey, action, severity, deploymentName string) func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(nil, "POST", r.Method)
+		assert.Equal(nil, "application/json", r.Header.Get("Content-Type"))
+		var event pagerDutyEvent
+		require.NoError(nil, json.NewDecoder(r.Body).Decode(&event))
+		assert.Equal(nil, routingKey, event.RoutingKey)
+		assert.Equal(nil, action, event.EventAction)
+		assert.NotEmpty(nil, event.DedupKey)
+		assert.Equal(nil, severity, event.Payload.Severity)
+		assert.Contains(nil, event.Payload.Summary, deploymentName)
+		response := pagerDutyResponse{Status: "success", Message: "Event processed", DedupKey: event.DedupKey}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(response)
+	}
+}
+
+// createResolveHandler creates a handler that verifies resolve action.
+func createResolveHandler() func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var event pagerDutyEvent
+		require.NoError(nil, json.NewDecoder(r.Body).Decode(&event))
+		assert.Equal(nil, "resolve", event.EventAction)
+		response := pagerDutyResponse{Status: "success", Message: "Event processed", DedupKey: event.DedupKey}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(response)
+	}
+}
+
+// createFingerprintHandler creates a handler that verifies fingerprint.
+func createFingerprintHandler() func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var event pagerDutyEvent
+		require.NoError(nil, json.NewDecoder(r.Body).Decode(&event))
+		assert.NotEmpty(nil, event.DedupKey)
+		assert.Len(nil, event.DedupKey, 16)
+		response := pagerDutyResponse{Status: "success", Message: "Event processed", DedupKey: event.DedupKey}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(response)
+	}
+}
+
+// createFallbackHandler creates a handler that verifies fallback routing key.
+func createFallbackHandler(routingKey string) func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var event pagerDutyEvent
+		require.NoError(nil, json.NewDecoder(r.Body).Decode(&event))
+		assert.Equal(nil, routingKey, event.RoutingKey)
+		response := pagerDutyResponse{Status: "success", Message: "Event processed", DedupKey: event.DedupKey}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(response)
+	}
+}
+
+// createErrorHandler creates a handler that returns an error.
+func createErrorHandler() func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		//nolint:errcheck // Test helper - Write errors can be ignored in test handlers
+		w.Write([]byte("Internal Server Error"))
 	}
 }

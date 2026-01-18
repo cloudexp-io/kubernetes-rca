@@ -7,134 +7,65 @@ import (
 )
 
 func TestNotificationFingerprint(t *testing.T) {
-	tests := []struct {
-		name     string
-		incident *v1alpha1.Incident
-		wantSame bool // Whether fingerprints should be same
-	}{
-		{
-			name: "same state and classification produce same fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
-			wantSame: true,
-		},
-		{
-			name: "different state produces different fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStatePending,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
-			wantSame: false,
-		},
-		{
-			name: "different category produces different fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "ProbeFailure",
-						Severity:   "Critical",
-						Confidence: 0.95,
-					},
-				},
-			},
-			wantSame: false,
-		},
-		{
-			name: "different severity produces different fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: &v1alpha1.IncidentClassification{
-						Category:   "OOMKilled",
-						Severity:   "Warning",
-						Confidence: 0.95,
-					},
-				},
-			},
-			wantSame: false,
-		},
-		{
-			name: "nil classification produces fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
-					},
-					Classification: nil,
-				},
-			},
-			wantSame: false,
-		},
-	}
-
-	// Test that same inputs produce same fingerprint
-	baseIncident := &v1alpha1.Incident{
-		Status: v1alpha1.IncidentStatus{
-			Summary: v1alpha1.IncidentSummary{
-				State: v1alpha1.IncidentStateAnalyzed,
-			},
-			Classification: &v1alpha1.IncidentClassification{
-				Category:   "OOMKilled",
-				Severity:   "Critical",
-				Confidence: 0.95,
-			},
-		},
-	}
+	baseIncident := createTestIncidentForFingerprint(v1alpha1.IncidentStateAnalyzed, "OOMKilled", "Critical", 0.95)
 	baseFingerprint := NotificationFingerprint(baseIncident)
 
 	// Verify base fingerprint is stable
-	fp2 := NotificationFingerprint(baseIncident)
-	if baseFingerprint != fp2 {
+	if fp2 := NotificationFingerprint(baseIncident); baseFingerprint != fp2 {
 		t.Errorf("NotificationFingerprint is not deterministic: got %s, want %s", fp2, baseFingerprint)
 	}
 
-	// Test each case
+	tests := []struct {
+		name     string
+		incident *v1alpha1.Incident
+		wantSame bool
+	}{
+		{name: "same state and classification produce same fingerprint", incident: baseIncident, wantSame: true},
+		{name: "different state produces different fingerprint", incident: createTestIncidentForFingerprint(v1alpha1.IncidentStatePending, "OOMKilled", "Critical", 0.95), wantSame: false},
+		{name: "different category produces different fingerprint", incident: createTestIncidentForFingerprint(v1alpha1.IncidentStateAnalyzed, "ProbeFailure", "Critical", 0.95), wantSame: false},
+		{name: "different severity produces different fingerprint", incident: createTestIncidentForFingerprint(v1alpha1.IncidentStateAnalyzed, "OOMKilled", "Warning", 0.95), wantSame: false},
+		{name: "nil classification produces fingerprint", incident: &v1alpha1.Incident{Status: v1alpha1.IncidentStatus{Summary: v1alpha1.IncidentSummary{State: v1alpha1.IncidentStateAnalyzed}, Classification: nil}}, wantSame: false},
+	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fingerprint := NotificationFingerprint(tt.incident)
 			if fingerprint == "" {
 				t.Error("NotificationFingerprint returned empty string")
 			}
-
-			if tt.wantSame {
-				if fingerprint != baseFingerprint {
-					t.Errorf("NotificationFingerprint() = %s, want %s (same as base)", fingerprint, baseFingerprint)
-				}
-			} else {
-				if fingerprint == baseFingerprint {
-					t.Errorf("NotificationFingerprint() = %s, should differ from base %s", fingerprint, baseFingerprint)
-				}
-			}
+			verifyFingerprintMatch(t, fingerprint, baseFingerprint, tt.wantSame)
 		})
+	}
+}
+
+// createTestIncidentForFingerprint creates a test incident for fingerprint testing.
+func createTestIncidentForFingerprint(state v1alpha1.IncidentState, category, severity string, confidence float64) *v1alpha1.Incident {
+	return &v1alpha1.Incident{
+		Status: v1alpha1.IncidentStatus{
+			Summary: v1alpha1.IncidentSummary{State: state},
+			Classification: &v1alpha1.IncidentClassification{
+				Category: category, Severity: severity, Confidence: confidence,
+			},
+		},
+	}
+}
+
+// verifyFingerprintMatch verifies that fingerprint matches or differs from base.
+func verifyFingerprintMatch(t *testing.T, fingerprint, baseFingerprint string, wantSame bool) {
+	t.Helper()
+	if wantSame {
+		if fingerprint != baseFingerprint {
+			t.Errorf("NotificationFingerprint() = %s, want %s (same as base)", fingerprint, baseFingerprint)
+		}
+	} else {
+		if fingerprint == baseFingerprint {
+			t.Errorf("NotificationFingerprint() = %s, should differ from base %s", fingerprint, baseFingerprint)
+		}
 	}
 }
 
 func TestHasNotificationForFingerprint(t *testing.T) {
 	fingerprint := "abc123def456"
-
 	tests := []struct {
 		name      string
 		incident  *v1alpha1.Incident
@@ -143,151 +74,14 @@ func TestHasNotificationForFingerprint(t *testing.T) {
 		fp        string
 		wantFound bool
 	}{
-		{
-			name: "notification found with matching fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: []v1alpha1.NotificationDelivery{
-						{
-							NotifierType: "slack",
-							Target:       "#alerts",
-							ExternalID:   fingerprint,
-							Status:       v1alpha1.NotificationStatusSuccess,
-						},
-					},
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        fingerprint,
-			wantFound: true,
-		},
-		{
-			name: "notification found with fingerprint in combined ExternalID",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: []v1alpha1.NotificationDelivery{
-						{
-							NotifierType: "slack",
-							Target:       "#alerts",
-							ExternalID:   "thread-ts:123456|fp:" + fingerprint,
-							Status:       v1alpha1.NotificationStatusSuccess,
-						},
-					},
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        fingerprint,
-			wantFound: true,
-		},
-		{
-			name: "notification not found - wrong notifier",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: []v1alpha1.NotificationDelivery{
-						{
-							NotifierType: "pagerduty",
-							Target:       "#alerts",
-							ExternalID:   fingerprint,
-							Status:       v1alpha1.NotificationStatusSuccess,
-						},
-					},
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        fingerprint,
-			wantFound: false,
-		},
-		{
-			name: "notification not found - wrong target",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: []v1alpha1.NotificationDelivery{
-						{
-							NotifierType: "slack",
-							Target:       "#other",
-							ExternalID:   fingerprint,
-							Status:       v1alpha1.NotificationStatusSuccess,
-						},
-					},
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        fingerprint,
-			wantFound: false,
-		},
-		{
-			name: "notification not found - failed status",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: []v1alpha1.NotificationDelivery{
-						{
-							NotifierType: "slack",
-							Target:       "#alerts",
-							ExternalID:   fingerprint,
-							Status:       v1alpha1.NotificationStatusFailure,
-						},
-					},
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        fingerprint,
-			wantFound: false,
-		},
-		{
-			name: "notification not found - different fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: []v1alpha1.NotificationDelivery{
-						{
-							NotifierType: "slack",
-							Target:       "#alerts",
-							ExternalID:   "different-fingerprint",
-							Status:       v1alpha1.NotificationStatusSuccess,
-						},
-					},
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        fingerprint,
-			wantFound: false,
-		},
-		{
-			name: "notification not found - empty notifications",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: nil,
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        fingerprint,
-			wantFound: false,
-		},
-		{
-			name: "notification not found - empty fingerprint",
-			incident: &v1alpha1.Incident{
-				Status: v1alpha1.IncidentStatus{
-					Notifications: []v1alpha1.NotificationDelivery{
-						{
-							NotifierType: "slack",
-							Target:       "#alerts",
-							ExternalID:   fingerprint,
-							Status:       v1alpha1.NotificationStatusSuccess,
-						},
-					},
-				},
-			},
-			notifier:  "slack",
-			target:    "#alerts",
-			fp:        "",
-			wantFound: false,
-		},
+		{name: "notification found with matching fingerprint", incident: createTestIncidentWithNotification("slack", "#alerts", fingerprint, v1alpha1.NotificationStatusSuccess), notifier: "slack", target: "#alerts", fp: fingerprint, wantFound: true},
+		{name: "notification found with fingerprint in combined ExternalID", incident: createTestIncidentWithNotification("slack", "#alerts", "thread-ts:123456|fp:"+fingerprint, v1alpha1.NotificationStatusSuccess), notifier: "slack", target: "#alerts", fp: fingerprint, wantFound: true},
+		{name: "notification not found - wrong notifier", incident: createTestIncidentWithNotification("pagerduty", "#alerts", fingerprint, v1alpha1.NotificationStatusSuccess), notifier: "slack", target: "#alerts", fp: fingerprint, wantFound: false},
+		{name: "notification not found - wrong target", incident: createTestIncidentWithNotification("slack", "#other", fingerprint, v1alpha1.NotificationStatusSuccess), notifier: "slack", target: "#alerts", fp: fingerprint, wantFound: false},
+		{name: "notification not found - failed status", incident: createTestIncidentWithNotification("slack", "#alerts", fingerprint, v1alpha1.NotificationStatusFailure), notifier: "slack", target: "#alerts", fp: fingerprint, wantFound: false},
+		{name: "notification not found - different fingerprint", incident: createTestIncidentWithNotification("slack", "#alerts", "different-fingerprint", v1alpha1.NotificationStatusSuccess), notifier: "slack", target: "#alerts", fp: fingerprint, wantFound: false},
+		{name: "notification not found - empty notifications", incident: &v1alpha1.Incident{Status: v1alpha1.IncidentStatus{Notifications: nil}}, notifier: "slack", target: "#alerts", fp: fingerprint, wantFound: false},
+		{name: "notification not found - empty fingerprint", incident: createTestIncidentWithNotification("slack", "#alerts", fingerprint, v1alpha1.NotificationStatusSuccess), notifier: "slack", target: "#alerts", fp: "", wantFound: false},
 	}
 
 	for _, tt := range tests {
@@ -297,6 +91,17 @@ func TestHasNotificationForFingerprint(t *testing.T) {
 				t.Errorf("HasNotificationForFingerprint() = %v, want %v", got, tt.wantFound)
 			}
 		})
+	}
+}
+
+// createTestIncidentWithNotification creates a test incident with a notification.
+func createTestIncidentWithNotification(notifier, target, externalID string, status v1alpha1.NotificationDeliveryStatus) *v1alpha1.Incident {
+	return &v1alpha1.Incident{
+		Status: v1alpha1.IncidentStatus{
+			Notifications: []v1alpha1.NotificationDelivery{
+				{NotifierType: notifier, Target: target, ExternalID: externalID, Status: status},
+			},
+		},
 	}
 }
 

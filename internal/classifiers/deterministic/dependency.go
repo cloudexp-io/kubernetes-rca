@@ -2,6 +2,7 @@ package deterministic
 
 import (
 	"fmt"
+
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
@@ -97,9 +98,9 @@ func ClassifyDependencyUnavailable(eventSummary *v1alpha1.EventSummary, logSumma
 	// Return classification if we have sufficient evidence
 	// Lower threshold for dependency issues as they often need correlation
 	if confidence >= 0.7 {
-		severity := "Warning"
+		severity := severityWarning
 		if confidence >= 0.85 {
-			severity = "Critical"
+			severity = severityCritical
 		}
 
 		// Limit evidence to top 10 items

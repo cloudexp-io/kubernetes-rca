@@ -295,7 +295,7 @@ func DeduplicateAllRepeatedLines(content string) string {
 // Returns the redacted evidence and a flag indicating whether redaction was applied.
 func RedactEvidenceSnapshot(evidence *v1alpha1.EvidenceSnapshot, opts *RedactOptions) (*v1alpha1.EvidenceSnapshot, bool) {
 	if evidence == nil {
-		return evidence, false
+		return nil, false
 	}
 
 	if opts == nil {

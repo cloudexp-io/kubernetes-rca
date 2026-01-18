@@ -6,6 +6,10 @@ import (
 	"testing"
 )
 
+const (
+	categoryOOMKilled = "OOMKilled"
+)
+
 func TestValidateRCAResult_ValidResponse(t *testing.T) {
 	validResult := &RCAResult{
 		Summary:         "Pod crashed due to OOM",
@@ -454,8 +458,8 @@ func TestValidateAndRepairAIResponse_ValidJSON(t *testing.T) {
 	if result.Summary != "Pod crashed due to OOM" {
 		t.Errorf("ValidateAndRepairAIResponse() result.Summary = %q, want %q", result.Summary, "Pod crashed due to OOM")
 	}
-	if result.PrimaryCategory != "OOMKilled" {
-		t.Errorf("ValidateAndRepairAIResponse() result.PrimaryCategory = %q, want %q", result.PrimaryCategory, "OOMKilled")
+	if result.PrimaryCategory != categoryOOMKilled {
+		t.Errorf("ValidateAndRepairAIResponse() result.PrimaryCategory = %q, want %q", result.PrimaryCategory, categoryOOMKilled)
 	}
 }
 
@@ -480,8 +484,8 @@ func TestValidateAndRepairAIResponse_MarkdownWrapped(t *testing.T) {
 	if result == nil {
 		t.Fatal("ValidateAndRepairAIResponse() returned nil result")
 	}
-	if result.PrimaryCategory != "OOMKilled" {
-		t.Errorf("ValidateAndRepairAIResponse() result.PrimaryCategory = %q, want %q", result.PrimaryCategory, "OOMKilled")
+	if result.PrimaryCategory != categoryOOMKilled {
+		t.Errorf("ValidateAndRepairAIResponse() result.PrimaryCategory = %q, want %q", result.PrimaryCategory, categoryOOMKilled)
 	}
 }
 
@@ -508,8 +512,8 @@ That's the analysis.`
 	if result == nil {
 		t.Fatal("ValidateAndRepairAIResponse() returned nil result")
 	}
-	if result.PrimaryCategory != "OOMKilled" {
-		t.Errorf("ValidateAndRepairAIResponse() result.PrimaryCategory = %q, want %q", result.PrimaryCategory, "OOMKilled")
+	if result.PrimaryCategory != categoryOOMKilled {
+		t.Errorf("ValidateAndRepairAIResponse() result.PrimaryCategory = %q, want %q", result.PrimaryCategory, categoryOOMKilled)
 	}
 }
 

@@ -72,7 +72,7 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 	// so we generate a thread timestamp for the first message
 	resp, err := n.sendMessage(ctx, payload)
 	if resp != nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 	}
 	if err != nil {
 		metrics.RecordNotificationFailed("slack")
@@ -184,101 +184,101 @@ func (n *SlackNotifier) buildMessageText(incident *v1alpha1.Incident) string {
 
 // buildBlocks creates Slack block kit blocks for rich formatting.
 func (n *SlackNotifier) buildBlocks(incident *v1alpha1.Incident) []block {
-	var blocks []block
-
-	// Header block with severity
-	if incident.Status.Classification != nil {
-		severity := incident.Status.Classification.Severity
-		category := incident.Status.Classification.Category
-		emoji := n.getSeverityEmoji(incident)
-
-		headerText := fmt.Sprintf("%s *%s* - %s", emoji, severity, category)
-		blocks = append(blocks, block{
-			Type: "header",
-			Text: &textBlock{
-				Type: "plain_text",
-				Text: headerText,
-			},
-		})
-
-		// Summary section
-		summary := n.buildSummary(incident)
-		if summary != "" {
-			blocks = append(blocks, block{
-				Type: "section",
-				Text: &textBlock{
-					Type: "mrkdwn",
-					Text: summary,
-				},
-			})
-		}
-
-		// Evidence section (top 3 items)
-		evidenceText := n.buildEvidenceText(incident)
-		if evidenceText != "" {
-			blocks = append(blocks, block{
-				Type: "section",
-				Text: &textBlock{
-					Type: "mrkdwn",
-					Text: "*Top Evidence:*\n" + evidenceText,
-				},
-			})
-		}
-
-		// Suggested next step
-		nextStep := n.buildNextStep(incident)
-		if nextStep != "" {
-			blocks = append(blocks, block{
-				Type: "section",
-				Text: &textBlock{
-					Type: "mrkdwn",
-					Text: "*Suggested Next Step:*\n" + nextStep,
-				},
-			})
-		}
-
-		// Divider
-		blocks = append(blocks, block{
-			Type: "divider",
-		})
-
-		// Footer with incident reference
-		incidentRef := fmt.Sprintf("Incident: `%s` | Namespace: `%s`", incident.Name, incident.Spec.Scope.Namespace)
-		blocks = append(blocks, block{
-			Type: "context",
-			Elements: []textBlock{
-				{
-					Type: "mrkdwn",
-					Text: incidentRef,
-				},
-			},
-		})
-	}
+	blocks := n.buildClassificationBlocks(incident)
 
 	// Ensure total message size is bounded
+	if n.calculateBlocksSize(blocks) > maxMessageLength {
+		return n.buildSimpleTextBlock(incident)
+	}
+
+	return blocks
+}
+
+// buildClassificationBlocks builds blocks for incident classification details.
+func (n *SlackNotifier) buildClassificationBlocks(incident *v1alpha1.Incident) []block {
+	var blocks []block
+
+	if incident.Status.Classification == nil {
+		return blocks
+	}
+
+	severity := incident.Status.Classification.Severity
+	category := incident.Status.Classification.Category
+	emoji := n.getSeverityEmoji(incident)
+
+	headerText := fmt.Sprintf("%s *%s* - %s", emoji, severity, category)
+	blocks = append(blocks, block{
+		Type: "header",
+		Text: &textBlock{
+			Type: "plain_text",
+			Text: headerText,
+		},
+	})
+
+	// Summary section
+	if summary := n.buildSummary(incident); summary != "" {
+		blocks = append(blocks, n.createTextSectionBlock(summary))
+	}
+
+	// Evidence section (top 3 items)
+	if evidenceText := n.buildEvidenceText(incident); evidenceText != "" {
+		blocks = append(blocks, n.createTextSectionBlock("*Top Evidence:*\n"+evidenceText))
+	}
+
+	// Suggested next step
+	if nextStep := n.buildNextStep(incident); nextStep != "" {
+		blocks = append(blocks, n.createTextSectionBlock("*Suggested Next Step:*\n"+nextStep))
+	}
+
+	// Divider
+	blocks = append(blocks, block{Type: "divider"})
+
+	// Footer with incident reference
+	incidentRef := fmt.Sprintf("Incident: `%s` | Namespace: `%s`", incident.Name, incident.Spec.Scope.Namespace)
+	blocks = append(blocks, block{
+		Type: "context",
+		Elements: []textBlock{
+			{Type: "mrkdwn", Text: incidentRef},
+		},
+	})
+
+	return blocks
+}
+
+// createTextSectionBlock creates a section block with markdown text.
+func (n *SlackNotifier) createTextSectionBlock(text string) block {
+	return block{
+		Type: "section",
+		Text: &textBlock{
+			Type: "mrkdwn",
+			Text: text,
+		},
+	}
+}
+
+// calculateBlocksSize calculates the total size of blocks in bytes.
+func (n *SlackNotifier) calculateBlocksSize(blocks []block) int {
 	totalSize := 0
 	for _, b := range blocks {
 		//nolint:errcheck // json.Marshal can't fail for valid structs, size check is best-effort
 		blockJSON, _ := json.Marshal(b)
 		totalSize += len(blockJSON)
 	}
+	return totalSize
+}
 
-	// If blocks are too large, fall back to simple text
-	if totalSize > maxMessageLength {
-		// Return a single text block with the summary
-		simpleText := n.buildMessageText(incident)
-		return []block{
-			{
-				Type: "section",
-				Text: &textBlock{
-					Type: "mrkdwn",
-					Text: simpleText,
-				},
+// buildSimpleTextBlock returns a single text block with the summary.
+func (n *SlackNotifier) buildSimpleTextBlock(incident *v1alpha1.Incident) []block {
+	simpleText := n.buildMessageText(incident)
+	return []block{
+		{
+			Type: "section",
+			Text: &textBlock{
+				Type: "mrkdwn",
+				Text: simpleText,
 			},
-		}
+		},
 	}
-
-	return blocks
 }
 
 // buildSummary creates a 1-2 sentence summary of the incident.

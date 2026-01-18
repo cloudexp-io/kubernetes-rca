@@ -14,201 +14,103 @@ func TestDetectMissingEvidence(t *testing.T) {
 		checkLimits    bool
 		minLimitations int
 	}{
-		{
-			name:     "nil evidence",
-			evidence: nil,
-			wantMissing: MissingEvidenceSummary{
-				MissingPodInfo: true,
-				MissingEvents:  true,
-				MissingLogs:    true,
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1,
-		},
-		{
-			name: "missing pod snapshot",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				EventSummary: &v1alpha1.EventSummary{
-					Events: []v1alpha1.EventEntry{
-						{Reason: "Warning", Message: "test"},
-					},
-				},
-			},
-			wantMissing: MissingEvidenceSummary{
-				MissingPodInfo: true,
-				MissingLogs:    true,
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1,
-		},
-		{
-			name: "missing events",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				PodSnapshot: &v1alpha1.PodSnapshot{
-					TerminationReason: "Error",
-				},
-			},
-			wantMissing: MissingEvidenceSummary{
-				MissingEvents:  true,
-				MissingLogs:    true,
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1,
-		},
-		{
-			name: "empty events",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				PodSnapshot: &v1alpha1.PodSnapshot{
-					TerminationReason: "Error",
-				},
-				EventSummary: &v1alpha1.EventSummary{
-					Events: []v1alpha1.EventEntry{},
-				},
-			},
-			wantMissing: MissingEvidenceSummary{
-				MissingEvents:  true,
-				MissingLogs:    true,
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1,
-		},
-		{
-			name: "missing logs",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				PodSnapshot: &v1alpha1.PodSnapshot{
-					TerminationReason: "Error",
-				},
-				EventSummary: &v1alpha1.EventSummary{
-					Events: []v1alpha1.EventEntry{
-						{Reason: "Warning", Message: "test"},
-					},
-				},
-			},
-			wantMissing: MissingEvidenceSummary{
-				MissingLogs:    true,
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1,
-		},
-		{
-			name: "empty logs",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				PodSnapshot: &v1alpha1.PodSnapshot{
-					TerminationReason: "Error",
-				},
-				EventSummary: &v1alpha1.EventSummary{
-					Events: []v1alpha1.EventEntry{
-						{Reason: "Warning", Message: "test"},
-					},
-				},
-				LogSummary: &v1alpha1.LogSummary{
-					Excerpts: []v1alpha1.LogExcerpt{},
-					KeyLines: []string{},
-				},
-			},
-			wantMissing: MissingEvidenceSummary{
-				MissingLogs:    true,
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1,
-		},
-		{
-			name: "missing metrics only",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				PodSnapshot: &v1alpha1.PodSnapshot{
-					TerminationReason: "Error",
-				},
-				EventSummary: &v1alpha1.EventSummary{
-					Events: []v1alpha1.EventEntry{
-						{Reason: "Warning", Message: "test"},
-					},
-				},
-				LogSummary: &v1alpha1.LogSummary{
-					KeyLines: []string{"ERROR: something went wrong"},
-				},
-			},
-			wantMissing: MissingEvidenceSummary{
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1,
-		},
-		{
-			name: "pod snapshot without termination info",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				PodSnapshot: &v1alpha1.PodSnapshot{
-					// No TerminationReason or ExitCode
-				},
-				EventSummary: &v1alpha1.EventSummary{
-					Events: []v1alpha1.EventEntry{
-						{Reason: "Warning", Message: "test"},
-					},
-				},
-			},
-			wantMissing: MissingEvidenceSummary{
-				MissingLogs:    true,
-				MissingMetrics: true,
-			},
-			checkLimits:    true,
-			minLimitations: 1, // Should note missing termination info
-		},
-		{
-			name: "complete evidence",
-			evidence: &v1alpha1.EvidenceSnapshot{
-				PodSnapshot: &v1alpha1.PodSnapshot{
-					TerminationReason: "Error",
-					ExitCode:          func() *int32 { v := int32(1); return &v }(),
-				},
-				EventSummary: &v1alpha1.EventSummary{
-					Events: []v1alpha1.EventEntry{
-						{Reason: "Warning", Message: "test"},
-					},
-				},
-				LogSummary: &v1alpha1.LogSummary{
-					KeyLines: []string{"ERROR: something went wrong"},
-				},
-				ResourceSnapshot: &v1alpha1.ResourceSnapshot{},
-			},
-			wantMissing: MissingEvidenceSummary{
-				// All evidence present
-			},
-			checkLimits:    false,
-			minLimitations: 0,
-		},
+		{name: "nil evidence", evidence: nil, wantMissing: MissingEvidenceSummary{MissingPodInfo: true, MissingEvents: true, MissingLogs: true, MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "missing pod snapshot", evidence: createEvidenceWithEvents(), wantMissing: MissingEvidenceSummary{MissingPodInfo: true, MissingLogs: true, MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "missing events", evidence: createEvidenceWithPod(), wantMissing: MissingEvidenceSummary{MissingEvents: true, MissingLogs: true, MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "empty events", evidence: createEvidenceWithPodAndEmptyEvents(), wantMissing: MissingEvidenceSummary{MissingEvents: true, MissingLogs: true, MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "missing logs", evidence: createEvidenceWithPodAndEvents(), wantMissing: MissingEvidenceSummary{MissingLogs: true, MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "empty logs", evidence: createEvidenceWithPodEventsAndEmptyLogs(), wantMissing: MissingEvidenceSummary{MissingLogs: true, MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "missing metrics only", evidence: createEvidenceWithPodEventsAndLogs(), wantMissing: MissingEvidenceSummary{MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "pod snapshot without termination info", evidence: createEvidenceWithPodNoTermination(), wantMissing: MissingEvidenceSummary{MissingLogs: true, MissingMetrics: true}, checkLimits: true, minLimitations: 1},
+		{name: "complete evidence", evidence: createCompleteEvidence(), wantMissing: MissingEvidenceSummary{}, checkLimits: false, minLimitations: 0},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := DetectMissingEvidence(tt.evidence)
-
-			if got.MissingPodInfo != tt.wantMissing.MissingPodInfo {
-				t.Errorf("DetectMissingEvidence() MissingPodInfo = %v, want %v", got.MissingPodInfo, tt.wantMissing.MissingPodInfo)
-			}
-
-			if got.MissingEvents != tt.wantMissing.MissingEvents {
-				t.Errorf("DetectMissingEvidence() MissingEvents = %v, want %v", got.MissingEvents, tt.wantMissing.MissingEvents)
-			}
-
-			if got.MissingLogs != tt.wantMissing.MissingLogs {
-				t.Errorf("DetectMissingEvidence() MissingLogs = %v, want %v", got.MissingLogs, tt.wantMissing.MissingLogs)
-			}
-
-			if got.MissingMetrics != tt.wantMissing.MissingMetrics {
-				t.Errorf("DetectMissingEvidence() MissingMetrics = %v, want %v", got.MissingMetrics, tt.wantMissing.MissingMetrics)
-			}
-
-			if tt.checkLimits {
-				if len(got.Limitations) < tt.minLimitations {
-					t.Errorf("DetectMissingEvidence() Limitations count = %d, want >= %d", len(got.Limitations), tt.minLimitations)
-				}
-			}
+			verifyMissingEvidence(t, got, tt.wantMissing, tt.checkLimits, tt.minLimitations)
 		})
+	}
+}
+
+// Helper functions to create test evidence
+
+func createEvidenceWithEvents() *v1alpha1.EvidenceSnapshot {
+	return &v1alpha1.EvidenceSnapshot{
+		EventSummary: &v1alpha1.EventSummary{Events: []v1alpha1.EventEntry{{Reason: "Warning", Message: "test"}}},
+	}
+}
+
+func createEvidenceWithPod() *v1alpha1.EvidenceSnapshot {
+	return &v1alpha1.EvidenceSnapshot{
+		PodSnapshot: &v1alpha1.PodSnapshot{TerminationReason: "Error"},
+	}
+}
+
+func createEvidenceWithPodAndEmptyEvents() *v1alpha1.EvidenceSnapshot {
+	return &v1alpha1.EvidenceSnapshot{
+		PodSnapshot:  &v1alpha1.PodSnapshot{TerminationReason: "Error"},
+		EventSummary: &v1alpha1.EventSummary{Events: []v1alpha1.EventEntry{}},
+	}
+}
+
+func createEvidenceWithPodAndEvents() *v1alpha1.EvidenceSnapshot {
+	return &v1alpha1.EvidenceSnapshot{
+		PodSnapshot:  &v1alpha1.PodSnapshot{TerminationReason: "Error"},
+		EventSummary: &v1alpha1.EventSummary{Events: []v1alpha1.EventEntry{{Reason: "Warning", Message: "test"}}},
+	}
+}
+
+func createEvidenceWithPodEventsAndEmptyLogs() *v1alpha1.EvidenceSnapshot {
+	return &v1alpha1.EvidenceSnapshot{
+		PodSnapshot:  &v1alpha1.PodSnapshot{TerminationReason: "Error"},
+		EventSummary: &v1alpha1.EventSummary{Events: []v1alpha1.EventEntry{{Reason: "Warning", Message: "test"}}},
+		LogSummary:   &v1alpha1.LogSummary{Excerpts: []v1alpha1.LogExcerpt{}, KeyLines: []string{}},
+	}
+}
+
+func createEvidenceWithPodEventsAndLogs() *v1alpha1.EvidenceSnapshot {
+	return &v1alpha1.EvidenceSnapshot{
+		PodSnapshot:  &v1alpha1.PodSnapshot{TerminationReason: "Error"},
+		EventSummary: &v1alpha1.EventSummary{Events: []v1alpha1.EventEntry{{Reason: "Warning", Message: "test"}}},
+		LogSummary:   &v1alpha1.LogSummary{KeyLines: []string{"ERROR: something went wrong"}},
+	}
+}
+
+func createEvidenceWithPodNoTermination() *v1alpha1.EvidenceSnapshot {
+	return &v1alpha1.EvidenceSnapshot{
+		PodSnapshot:  &v1alpha1.PodSnapshot{},
+		EventSummary: &v1alpha1.EventSummary{Events: []v1alpha1.EventEntry{{Reason: "Warning", Message: "test"}}},
+	}
+}
+
+func createCompleteEvidence() *v1alpha1.EvidenceSnapshot {
+	exitCode := int32(1)
+	return &v1alpha1.EvidenceSnapshot{
+		PodSnapshot:      &v1alpha1.PodSnapshot{TerminationReason: "Error", ExitCode: &exitCode},
+		EventSummary:     &v1alpha1.EventSummary{Events: []v1alpha1.EventEntry{{Reason: "Warning", Message: "test"}}},
+		LogSummary:       &v1alpha1.LogSummary{KeyLines: []string{"ERROR: something went wrong"}},
+		ResourceSnapshot: &v1alpha1.ResourceSnapshot{},
+	}
+}
+
+// verifyMissingEvidence verifies that missing evidence matches expectations.
+func verifyMissingEvidence(t *testing.T, got, want MissingEvidenceSummary, checkLimits bool, minLimitations int) {
+	t.Helper()
+	if got.MissingPodInfo != want.MissingPodInfo {
+		t.Errorf("DetectMissingEvidence() MissingPodInfo = %v, want %v", got.MissingPodInfo, want.MissingPodInfo)
+	}
+	if got.MissingEvents != want.MissingEvents {
+		t.Errorf("DetectMissingEvidence() MissingEvents = %v, want %v", got.MissingEvents, want.MissingEvents)
+	}
+	if got.MissingLogs != want.MissingLogs {
+		t.Errorf("DetectMissingEvidence() MissingLogs = %v, want %v", got.MissingLogs, want.MissingLogs)
+	}
+	if got.MissingMetrics != want.MissingMetrics {
+		t.Errorf("DetectMissingEvidence() MissingMetrics = %v, want %v", got.MissingMetrics, want.MissingMetrics)
+	}
+	if checkLimits && len(got.Limitations) < minLimitations {
+		t.Errorf("DetectMissingEvidence() Limitations count = %d, want >= %d", len(got.Limitations), minLimitations)
 	}
 }
 

@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+const (
+	providerVertex = "vertex"
+)
+
 // Config holds the controller configuration.
 type Config struct {
 	// DefaultDedupeWindowSeconds is the default deduplication window in seconds.
@@ -177,7 +181,7 @@ func Load() (*Config, error) {
 	if val := os.Getenv("AI_PROVIDER"); val != "" {
 		cfg.AIProvider = val
 	} else {
-		cfg.AIProvider = "vertex" // Default
+		cfg.AIProvider = providerVertex // Default
 	}
 
 	cfg.AIAPIKeySecretName = os.Getenv("AI_API_KEY_SECRET_NAME")
@@ -200,7 +204,7 @@ func Load() (*Config, error) {
 	} else {
 		// Default model per provider
 		switch cfg.AIProvider {
-		case "vertex":
+		case providerVertex:
 			cfg.AIModel = "claude-3-5-sonnet@20241022"
 		case "openai":
 			cfg.AIModel = "gpt-4"
@@ -373,9 +377,9 @@ func (c *Config) Validate() error {
 
 	// Validate AI provider
 	validProviders := map[string]bool{
-		"vertex":    true,
-		"openai":    true,
-		"anthropic": true,
+		providerVertex: true,
+		"openai":       true,
+		"anthropic":    true,
 	}
 	if c.AIProvider != "" && !validProviders[c.AIProvider] {
 		return fmt.Errorf("AIProvider must be one of [vertex, openai, anthropic], got %q", c.AIProvider)
@@ -383,7 +387,7 @@ func (c *Config) Validate() error {
 
 	// Validate AI provider requirements
 	if c.AIEnabled {
-		if c.AIProvider == "vertex" && c.GCPProjectID == "" {
+		if c.AIProvider == providerVertex && c.GCPProjectID == "" {
 			return fmt.Errorf("GCP_PROJECT_ID is required when AI_ENABLED=true and AI_PROVIDER=vertex")
 		}
 		if (c.AIProvider == "openai" || c.AIProvider == "anthropic") && c.AIAPIKeySecretName == "" {

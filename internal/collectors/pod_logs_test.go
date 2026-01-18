@@ -70,7 +70,7 @@ func TestTruncateToSize(t *testing.T) {
 			maxSize: 5,
 			validate: func(t *testing.T, result string) {
 				// Should handle very small limits gracefully
-				if len(result) == 0 {
+				if result == "" {
 					t.Error("truncateToSize() should return something for non-empty content")
 				}
 			},
@@ -286,7 +286,7 @@ func TestBoundingLogic_LineLimits(t *testing.T) {
 	totalLines := 0
 	for _, excerpt := range excerpts {
 		excerptLines := strings.Count(excerpt.Content, "\n")
-		if len(excerpt.Content) > 0 {
+		if excerpt.Content != "" {
 			excerptLines++ // Add 1 if content is non-empty (last line may not have newline)
 		}
 		totalLines += excerptLines

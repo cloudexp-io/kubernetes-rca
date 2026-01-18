@@ -77,7 +77,7 @@ func toLower(s string) string {
 }
 
 func contains(s, substr string) bool {
-	if len(substr) == 0 {
+	if substr == "" {
 		return true
 	}
 	if len(substr) > len(s) {

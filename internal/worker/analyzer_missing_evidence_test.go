@@ -239,7 +239,7 @@ func TestMissingEvidenceClassification(t *testing.T) {
 
 // Helper function to check if string contains substring (similar to deterministic package)
 func contains(s, substr string) bool {
-	if len(substr) == 0 {
+	if substr == "" {
 		return true
 	}
 	if len(substr) > len(s) {

@@ -24,7 +24,7 @@ func TestLoad_Defaults(t *testing.T) {
 	if cfg.AIConfidenceThreshold != 0.8 {
 		t.Errorf("AIConfidenceThreshold = %f, want 0.8", cfg.AIConfidenceThreshold)
 	}
-	if cfg.AIProvider != "vertex" {
+	if cfg.AIProvider != providerVertex {
 		t.Errorf("AIProvider = %q, want vertex", cfg.AIProvider)
 	}
 	if cfg.MaxIncidentAgeSeconds != 86400 {

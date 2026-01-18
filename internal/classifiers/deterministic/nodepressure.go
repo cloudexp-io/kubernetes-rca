@@ -2,6 +2,7 @@ package deterministic
 
 import (
 	"fmt"
+
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 

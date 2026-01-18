@@ -8,6 +8,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+const (
+	providerAnthropic = "anthropic"
+	providerOpenAI    = "openai"
+)
+
 // ProviderConfig holds configuration for initializing an AI provider.
 // This is kept for backward compatibility but is deprecated in favor of Registry.
 // Deprecated: Use Registry.CreateProvider instead.
@@ -49,12 +54,12 @@ func NewProviderFromConfig(ctx context.Context, k8sClient client.Client, config 
 	// For API-key providers, we need to handle the API key
 	// If APIKey is provided directly (legacy), we can't use the registry's secret loading
 	// In this case, we fall back to the old behavior
-	if config.Provider == "openai" || config.Provider == "anthropic" {
+	if config.Provider == providerOpenAI || config.Provider == providerAnthropic {
 		if config.APIKey != "" {
 			// Legacy path: API key provided directly
 			// Create provider directly without using registry
 			switch config.Provider {
-			case "openai":
+			case providerOpenAI:
 				openaiConfig := &OpenAIProviderConfig{
 					APIKey:     config.APIKey,
 					Model:      config.Model,
