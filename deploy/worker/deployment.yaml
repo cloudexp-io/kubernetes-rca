@@ -13,7 +13,7 @@ spec:
       labels:
         app: kubernetes-rca-worker
     spec:
-      serviceAccountName: kubernetes-rca
+      serviceAccountName: kubernetes-rca-worker
       containers:
         - name: worker
           image: ghcr.io/aimarjs/kubernetes-rca-worker:latest

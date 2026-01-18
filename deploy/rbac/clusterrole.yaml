@@ -2,7 +2,11 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: kubernetes-rca
+  annotations:
+    deprecated: "true"
+    note: "This file is deprecated. Use clusterrole-controller.yaml and clusterrole-worker.yaml instead."
 rules:
+  # DEPRECATED: This file is deprecated. Use clusterrole-controller.yaml and clusterrole-worker.yaml instead.
   # TODO: narrow permissions to least privilege (namespaced where possible)
   - apiGroups: [""]
     resources: ["pods", "pods/log", "events", "secrets"]

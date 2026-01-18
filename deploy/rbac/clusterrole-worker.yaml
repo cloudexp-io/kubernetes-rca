@@ -1,0 +1,46 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubernetes-rca-worker
+  labels:
+    app: kubernetes-rca-worker
+rules:
+  # Cluster-scoped permissions (required for watching incidents across multiple namespaces)
+  # Worker watches incidents in TARGET_NAMESPACES (can be multiple namespaces)
+  # Controller-runtime requires cluster-scoped permissions when watching resources across namespaces
+  - apiGroups: ["rca.aimarjs.io"]
+    resources: ["incidents"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+
+  # Update Incident status (separate subresource)
+  - apiGroups: ["rca.aimarjs.io"]
+    resources: ["incidents/status"]
+    verbs: ["get", "update", "patch"]
+
+  # Read pods for evidence collection (pod status, logs)
+  # Worker needs cluster-scoped permissions because incidents can be in any namespace
+  # that the controller processes (TARGET_NAMESPACES)
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+
+  # Read pod logs for evidence collection
+  # Required for collecting log excerpts in incident analysis
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+
+  # Read events for evidence collection
+  # Required for collecting relevant events during incident time window
+  # Worker needs cluster-scoped permissions because incidents can be in any namespace
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch"]
+
+  # Read secrets for AI API keys
+  # Worker loads API keys from Kubernetes Secrets for OpenAI/Anthropic providers
+  # Note: This requires the secret to be accessible in the target namespace
+  # (typically the same namespace where the worker is deployed)
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get"]

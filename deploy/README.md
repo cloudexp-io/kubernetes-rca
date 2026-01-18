@@ -149,16 +149,26 @@ kubectl apply -f rbac/
 
 This creates:
 
-- **ServiceAccount**: `kubernetes-rca` in the `default` namespace
-- **ClusterRole**: `kubernetes-rca` with permissions to watch pods, events, and manage Incident CRs
-- **ClusterRoleBinding**: binds the ServiceAccount to the ClusterRole
+- **Controller ServiceAccount**: `kubernetes-rca-controller` in the `default` namespace
+- **Worker ServiceAccount**: `kubernetes-rca-worker` in the `default` namespace
+- **Controller ClusterRole**: `kubernetes-rca-controller` with minimal permissions for pod monitoring and incident creation
+- **Worker ClusterRole**: `kubernetes-rca-worker` with minimal permissions for incident analysis and evidence collection
+- **ClusterRoleBindings**: bind each ServiceAccount to its respective ClusterRole
+
+See [RBAC documentation](rbac/RBAC.md) for detailed explanation of permissions and why cluster-scoped permissions are required.
 
 **Verify RBAC:**
 
 ```bash
-kubectl get serviceaccount kubernetes-rca -n default
-kubectl get clusterrole kubernetes-rca
-kubectl get clusterrolebinding kubernetes-rca
+# Controller RBAC
+kubectl get serviceaccount kubernetes-rca-controller -n default
+kubectl get clusterrole kubernetes-rca-controller
+kubectl get clusterrolebinding kubernetes-rca-controller
+
+# Worker RBAC
+kubectl get serviceaccount kubernetes-rca-worker -n default
+kubectl get clusterrole kubernetes-rca-worker
+kubectl get clusterrolebinding kubernetes-rca-worker
 ```
 
 ---
@@ -426,8 +436,13 @@ kubectl logs -l app=kubernetes-rca-controller
 **Verify RBAC permissions:**
 
 ```bash
-kubectl auth can-i watch pods --as=system:serviceaccount:default:kubernetes-rca
-kubectl auth can-i create incidents --as=system:serviceaccount:default:kubernetes-rca
+# Controller permissions
+kubectl auth can-i watch pods --as=system:serviceaccount:default:kubernetes-rca-controller
+kubectl auth can-i create incidents --as=system:serviceaccount:default:kubernetes-rca-controller
+
+# Worker permissions
+kubectl auth can-i get secrets --as=system:serviceaccount:default:kubernetes-rca-worker
+kubectl auth can-i get pods/log --as=system:serviceaccount:default:kubernetes-rca-worker
 ```
 
 **Verify controller is watching the right namespaces:**

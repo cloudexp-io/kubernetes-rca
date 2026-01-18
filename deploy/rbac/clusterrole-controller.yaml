@@ -1,0 +1,32 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubernetes-rca-controller
+  labels:
+    app: kubernetes-rca-controller
+rules:
+  # Cluster-scoped permissions (required for watching pods across multiple namespaces)
+  # Controller watches pods in TARGET_NAMESPACES (can be multiple namespaces)
+  # Controller-runtime requires cluster-scoped permissions when watching resources across namespaces
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+
+  # Read ReplicaSets to resolve workload owner (Deployment -> ReplicaSet -> Pod chain)
+  # Only need 'get' for specific ReplicaSet lookups, not list/watch
+  # Note: This could be namespaced, but using cluster-scoped for simplicity
+  # since pods can be in any namespace
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get"]
+
+  # Manage Incident CRs (namespaced resource, but cluster-scoped permission needed
+  # because controller processes pods across multiple TARGET_NAMESPACES)
+  - apiGroups: ["rca.aimarjs.io"]
+    resources: ["incidents"]
+    verbs: ["get", "list", "watch", "create", "update", "patch"]
+
+  # Update Incident status (separate subresource)
+  - apiGroups: ["rca.aimarjs.io"]
+    resources: ["incidents/status"]
+    verbs: ["get", "update", "patch"]

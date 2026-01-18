@@ -13,7 +13,7 @@ spec:
       labels:
         app: kubernetes-rca-controller
     spec:
-      serviceAccountName: kubernetes-rca
+      serviceAccountName: kubernetes-rca-controller
       containers:
         - name: controller
           image: ghcr.io/aimarjs/kubernetes-rca-controller:latest
