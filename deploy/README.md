@@ -380,7 +380,7 @@ kubectl get incidents --all-namespaces
 | `EVIDENCE_LOG_MAX_BYTES`      | Maximum log bytes to collect                 | `131072` (128KB)              |
 | `AI_ENABLED`                  | Enable AI-assisted analysis                  | `false`                       |
 | `AI_PROVIDER`                 | AI provider: `vertex`, `openai`, `anthropic` | `vertex`                      |
-| `AI_CONFIDENCE_THRESHOLD`     | Minimum confidence to skip AI (0.0-1.0)      | `0.8`                         |
+| `AI_CONFIDENCE_THRESHOLD`     | Confidence threshold for calling AI (0.0-1.0) | `0.8`                         |
 | `AI_MODEL`                    | Model identifier (provider-specific)         | See defaults below            |
 | `GCP_PROJECT_ID`              | GCP project for Vertex AI                    | Required for Vertex           |
 | `GCP_REGION`                  | GCP region for Vertex AI                     | `us-central1`                 |
@@ -393,6 +393,19 @@ kubectl get incidents --all-namespaces
 - **Vertex AI**: `claude-3-5-sonnet@20241022`
 - **OpenAI**: `gpt-4`
 - **Anthropic**: `claude-3-5-sonnet-20241022`
+
+#### Tuning `AI_CONFIDENCE_THRESHOLD`
+
+The worker uses deterministic classifiers first. It will call AI when:
+
+- deterministic classification is `Unknown`, **or**
+- deterministic confidence is **below** `AI_CONFIDENCE_THRESHOLD`
+
+Practical guidance:
+
+- `0.9`–`0.95`: minimize AI spend; AI mainly runs for truly `Unknown` cases
+- `0.8` (default): balanced
+- `0.6`–`0.7`: more aggressive AI usage (higher cost), useful during early rollout when you want more coverage
 
 ### Notification Configuration
 

@@ -106,6 +106,23 @@ Do NOT call AI if:
 
 ⸻
 
+## Configuration: Confidence Threshold
+
+The confidence threshold is configurable via environment variable:
+
+- `AI_CONFIDENCE_THRESHOLD` (float, 0.0–1.0, default `0.8`)
+
+Behavior:
+
+- If deterministic classification is `Unknown` → AI is called (when enabled), regardless of threshold.
+- Otherwise → AI is called only when deterministic confidence < threshold.
+
+Suggested starting points:
+
+- `0.9`–`0.95`: cost-sensitive production rollout (fewer AI calls)
+- `0.8`: balanced default
+- `0.6`–`0.7`: aggressive AI usage during early tuning / evaluation
+
 ## Provider Neutrality
 
 The system supports multiple AI providers (Vertex, OpenAI, Anthropic) through a provider interface. To maintain consistency and maintainability:

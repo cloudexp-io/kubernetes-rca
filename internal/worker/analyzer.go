@@ -166,6 +166,14 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 
 	var aiMeta *v1alpha1.AIMetadata
 
+	if a.aiEnabled && a.aiProvider != nil && !shouldCallAI {
+		logger.V(1).Info("skipping AI analysis: deterministic classification meets confidence threshold",
+			"category", classification.Category,
+			"confidence", classification.Confidence,
+			"threshold", a.aiConfidenceThreshold,
+		)
+	}
+
 	if shouldCallAI {
 		// Verify redaction was applied before calling AI
 		// Per AI_GUIDELINES.md: "do not call AI if redaction not applied / cannot be confirmed"
