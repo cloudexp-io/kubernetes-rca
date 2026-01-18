@@ -13,7 +13,7 @@ import (
 // This ensures all prompts come from the canonical source.
 func buildPromptsFromTemplates(evidence *v1alpha1.EvidenceSnapshot) (systemPrompt, userPrompt string, err error) {
 	// System prompt from PROMPT_TEMPLATES.md - RCA_ANALYZER
-	systemPrompt := `You are an SRE assistant performing root cause analysis for Kubernetes incidents.
+	systemPrompt = `You are an SRE assistant performing root cause analysis for Kubernetes incidents.
 
 Rules you must follow:
 
@@ -25,7 +25,7 @@ Rules you must follow:
 - Be concise, precise, and operational.`
 
 	// User prompt from PROMPT_TEMPLATES.md - RCA_REQUEST
-	userPrompt := `Analyze the following Kubernetes incident.
+	userPrompt = `Analyze the following Kubernetes incident.
 
 You are given a structured evidence packet describing:
 
