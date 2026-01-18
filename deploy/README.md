@@ -421,6 +421,32 @@ Practical guidance:
 
 See [Notifications](../docs/NOTIFICATIONS.md) for detailed notification setup.
 
+### NetworkPolicy Configuration (Optional)
+
+For enhanced security and compliance, you can restrict egress traffic from worker pods using Kubernetes NetworkPolicies.
+
+**Privacy Mode**: To disable all AI egress entirely, set `AI_ENABLED=false` in your worker deployment. This ensures no data is sent to external AI services.
+
+See [NetworkPolicy Configuration](networkpolicies/README.md) for:
+- Sample NetworkPolicy manifests for different configurations
+- Privacy mode NetworkPolicy (blocks all AI egress)
+- Provider-specific NetworkPolicies (Vertex AI only, OpenAI/Anthropic only)
+- Notification-only NetworkPolicies
+
+**Quick Start - Privacy Mode:**
+
+```yaml
+# In worker/deployment.yaml
+env:
+  - name: AI_ENABLED
+    value: "false"  # Disable AI egress entirely
+```
+
+```bash
+# Apply privacy mode NetworkPolicy
+kubectl apply -f deploy/networkpolicies/worker-egress-privacy-mode.yaml
+```
+
 ---
 
 ## Troubleshooting

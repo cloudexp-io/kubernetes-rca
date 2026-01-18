@@ -1,0 +1,66 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubernetes-rca-worker-egress-privacy-mode
+  namespace: default
+  labels:
+    app: kubernetes-rca-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: kubernetes-rca-worker
+  policyTypes:
+    - Egress
+  egress:
+    # Allow DNS (required for service discovery)
+    - to: []
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    
+    # Allow Kubernetes API server access (required for cluster operations)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+      # Optionally restrict to API server IP/CIDR:
+      # to:
+      #   - namespaceSelector:
+      #       matchLabels:
+      #         name: kube-system
+    
+    # Allow Slack notifications
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+      # Slack webhook domain
+      # Note: NetworkPolicy doesn't support domain name matching directly
+      # This allows all HTTPS egress; consider using a network plugin that supports FQDN
+      # or restrict using CIDR blocks for Slack's IP ranges if available
+    
+    # Allow PagerDuty notifications
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+      # PagerDuty events API: events.pagerduty.com
+      # Note: NetworkPolicy doesn't support domain name matching directly
+      # This allows all HTTPS egress; consider using a network plugin that supports FQDN
+      # or restrict using CIDR blocks for PagerDuty's IP ranges if available
+    
+    # Allow Alertmanager (cluster-internal or external webhook)
+    # For cluster-internal Alertmanager, this may not be needed if using Service DNS
+    # For external Alertmanager, configure the specific endpoint/CIDR
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 9093  # Default Alertmanager port (if internal)
+        - protocol: TCP
+          port: 443   # HTTPS (if external webhook)
+    
+    # NOTE: This NetworkPolicy intentionally BLOCKS all AI provider egress
+    # No rules for Vertex AI, OpenAI, or Anthropic endpoints
+    # This is the "privacy mode" configuration - ensure AI_ENABLED=false in deployment

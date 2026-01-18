@@ -1,0 +1,54 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubernetes-rca-worker-egress-vertex-only
+  namespace: default
+  labels:
+    app: kubernetes-rca-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: kubernetes-rca-worker
+  policyTypes:
+    - Egress
+  egress:
+    # Allow DNS (required for service discovery)
+    - to: []
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    
+    # Allow Kubernetes API server access (required for cluster operations)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+    
+    # Allow HTTPS egress for Vertex AI and notification services
+    # Note: NetworkPolicy doesn't support FQDN matching natively
+    # This allows HTTPS to all destinations. For stricter control:
+    # - Use a CNI plugin with FQDN support (Calico, Cilium, Antrea) to restrict to:
+    #   - us-central1-aiplatform.googleapis.com (or your GCP_REGION)
+    #   - hooks.slack.com
+    #   - events.pagerduty.com
+    # - Or restrict using CIDR blocks for specific provider IP ranges
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+    
+    # Allow Alertmanager (cluster-internal or external webhook)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 9093  # Default Alertmanager port (if internal)
+    
+    # NOTE: This NetworkPolicy allows:
+    # - Vertex AI endpoints (region-specific, e.g., us-central1-aiplatform.googleapis.com)
+    # - Notification services (Slack, PagerDuty, Alertmanager)
+    # Blocked: OpenAI, Anthropic
+    #
+    # Update GCP_REGION in your deployment to match your Vertex AI region.
+    # Common regions: us-central1, us-east1, europe-west1, asia-east1

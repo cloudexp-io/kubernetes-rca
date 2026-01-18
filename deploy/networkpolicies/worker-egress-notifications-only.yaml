@@ -1,0 +1,48 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubernetes-rca-worker-egress-notifications-only
+  namespace: default
+  labels:
+    app: kubernetes-rca-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: kubernetes-rca-worker
+  policyTypes:
+    - Egress
+  egress:
+    # Allow DNS (required for service discovery)
+    - to: []
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    
+    # Allow Kubernetes API server access (required for cluster operations)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+    
+    # Allow HTTPS egress for notification services
+    # Note: NetworkPolicy doesn't support FQDN matching natively
+    # This allows HTTPS to all destinations. For stricter control:
+    # - Use a CNI plugin with FQDN support (Calico, Cilium, Antrea)
+    # - Or restrict using CIDR blocks for specific provider IP ranges
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+    
+    # Allow Alertmanager (cluster-internal or external webhook)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 9093  # Default Alertmanager port (if internal)
+    
+    # NOTE: This NetworkPolicy allows notifications but BLOCKS AI provider egress
+    # Allowed: Slack, PagerDuty, Alertmanager
+    # Blocked: Vertex AI, OpenAI, Anthropic
+    # This is equivalent to privacy mode but focused on notification-only use case

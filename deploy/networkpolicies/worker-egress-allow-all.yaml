@@ -1,0 +1,60 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kubernetes-rca-worker-egress-allow-all
+  namespace: default
+  labels:
+    app: kubernetes-rca-worker
+spec:
+  podSelector:
+    matchLabels:
+      app: kubernetes-rca-worker
+  policyTypes:
+    - Egress
+  egress:
+    # Allow DNS (required for service discovery)
+    - to: []
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    
+    # Allow Kubernetes API server access (required for cluster operations)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+    
+    # Allow HTTPS egress for external services
+    # Note: Kubernetes NetworkPolicy doesn't support FQDN matching natively
+    # This allows HTTPS to all destinations. For stricter control, use a CNI plugin
+    # that supports FQDN matching (e.g., Calico with FQDN support, Cilium)
+    # or restrict using CIDR blocks for specific provider IP ranges
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 443
+    
+    # Allow HTTP egress (if any services use HTTP instead of HTTPS)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 80
+    
+    # Allow Alertmanager (if using HTTP internally)
+    - to: []
+      ports:
+        - protocol: TCP
+          port: 9093
+    
+    # NOTE: This policy allows egress to:
+    # - Vertex AI endpoints (us-central1-aiplatform.googleapis.com, etc.)
+    # - OpenAI (api.openai.com)
+    # - Anthropic (api.anthropic.com)
+    # - Slack (hooks.slack.com)
+    # - PagerDuty (events.pagerduty.com)
+    # - Alertmanager (internal or external)
+    #
+    # For stricter control, use provider-specific NetworkPolicies or a CNI plugin
+    # that supports FQDN-based policies (e.g., Calico, Cilium, Antrea)
