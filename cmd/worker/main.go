@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
+	"net/http"
 	"os"
 	"time"
 
@@ -10,12 +12,14 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/ai"
 	"github.com/aimarjs/kubernetes-rca/internal/config"
 	"github.com/aimarjs/kubernetes-rca/internal/worker"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	"k8s.io/client-go/kubernetes"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -189,11 +193,50 @@ func main() {
 		setupLog.Info("processing incidents from all namespaces (no filter configured)")
 	}
 
+	// Health check: basic liveness probe
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "unable to set up health check")
 		os.Exit(1)
 	}
-	if err := mgr.AddReadyzCheck("readyz", healthz.Ping); err != nil {
+
+	// Readiness check: verify required components are initialized
+	// This checks Kubernetes client connectivity and config, but NOT AI connectivity
+	readinessCheck := func(req *http.Request) error {
+		// Check 1: Verify controller-runtime client is working
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		// Try to list namespaces as a connectivity test (lightweight operation)
+		var nsList corev1.NamespaceList
+		if err := mgr.GetClient().List(ctx, &nsList, client.Limit(1)); err != nil {
+			return fmt.Errorf("kubernetes client not ready: %w", err)
+		}
+
+		// Check 2: Verify clientset is working
+		// Try to get a namespace as a connectivity test
+		_, err := clientset.CoreV1().Namespaces().Get(ctx, "default", metav1.GetOptions{})
+		if err != nil {
+			// If we can't access default namespace, that's okay - just verify we can make API calls
+			// Try listing pods in a namespace that might exist
+			_, listErr := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{Limit: 1})
+			if listErr != nil {
+				return fmt.Errorf("kubernetes clientset not ready: %w", listErr)
+			}
+		}
+
+		// Check 3: Verify config is loaded (config.Load() already succeeded, but verify it's not nil)
+		if cfg == nil {
+			return fmt.Errorf("config not loaded")
+		}
+
+		// Note: We intentionally do NOT check AI connectivity here
+		// AI provider initialization failures should not block worker readiness
+		// The worker can still process incidents with deterministic classification
+
+		return nil
+	}
+
+	if err := mgr.AddReadyzCheck("readyz", readinessCheck); err != nil {
 		setupLog.Error(err, "unable to set up ready check")
 		os.Exit(1)
 	}
