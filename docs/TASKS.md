@@ -4,11 +4,11 @@ This file tracks implementation work derived from `docs/incident_analysis_report
 
 ## Immediate fixes (critical)
 
-- [ ] **Fix AI metadata provider name**: Remove the hardcoded provider `"vertex"` in `internal/worker/analyzer.go` and populate it from the configured provider (`openai` / `vertex` / `anthropic`).
-- [ ] **Add retry logic for status updates (AI metadata)**: When saving `Incident.status` (especially after AI analysis), retry on optimistic-lock conflicts (`the object has been modified`).
-- [ ] **Add logging for AI metadata persistence**: Emit a log when AI metadata is successfully written to `Incident.status` (provider, model, confidence, incident name).
-- [ ] **Implement optimistic-lock handling for status updates**: Add a reusable helper (or use controller-runtime retry patterns) to `Get()` latest + `Status().Update()` with backoff.
-- [ ] **Refresh incident before final status update**: Ensure the worker updates the latest `resourceVersion` before writing final status (reduce lost updates / conflicts).
+- [x] **Fix AI metadata provider name**: Remove the hardcoded provider `"vertex"` in `internal/worker/analyzer.go` and populate it from the configured provider (`openai` / `vertex` / `anthropic`). (Implemented via `AnalyzerConfig.AIProviderName` + `AnalyzerConfig.AIModel` in `cmd/worker/main.go` → `internal/worker/analyzer.go`.)
+- [x] **Add retry logic for status updates (AI metadata)**: When saving `Incident.status` (especially after AI analysis), retry on optimistic-lock conflicts (`the object has been modified`). (Implemented in `internal/worker/analyzer.go` using `Status().Patch()` + conflict retry.)
+- [x] **Add logging for AI metadata persistence**: Emit a log when AI metadata is successfully written to `Incident.status` (provider, model, confidence, incident name). (Implemented in `internal/worker/analyzer.go`.)
+- [x] **Implement optimistic-lock handling for status updates**: Add a reusable helper (or use controller-runtime retry patterns) to `Get()` latest + `Status().Update()` with backoff. (Implemented as a status-patch helper in `internal/worker/analyzer.go`, plus controller-side conflict-safe patching in `internal/controller/incident_controller.go`.)
+- [x] **Refresh incident before final status update**: Ensure the worker updates the latest `resourceVersion` before writing final status (reduce lost updates / conflicts). (Implemented by patching against the latest fetched object in the worker; controller uses the same pattern.)
 
 ## Optimization opportunities (after correctness)
 
