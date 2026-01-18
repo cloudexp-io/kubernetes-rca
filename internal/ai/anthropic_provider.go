@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"math"
 	"math/rand"
@@ -114,22 +113,16 @@ func (p *AnthropicProvider) Analyze(ctx context.Context, evidence *v1alpha1.Evid
 			continue
 		}
 
-		// Try to parse JSON
-		result, parseErr := p.parseAndValidateJSON(rawResponse)
-		if parseErr == nil {
+		// Validate and repair JSON response (single repair attempt per AI_GUIDELINES.md)
+		result, validationErr := ValidateAndRepairAIResponse(rawResponse)
+		if validationErr == nil {
 			return result, nil
 		}
 
-		// If parsing failed, try one repair pass
-		if attempt < p.maxRetries {
-			repairedJSON := p.repairJSON(rawResponse)
-			result, repairErr := p.parseAndValidateJSON(repairedJSON)
-			if repairErr == nil {
-				return result, nil
-			}
-		}
-
-		lastErr = parseErr
+		// If validation failed (even after repair attempt), don't retry validation
+		// Retry is only for API call failures, not validation failures
+		// Per AI_GUIDELINES.md: invalid JSON should mark NeedsReview
+		lastErr = validationErr
 	}
 
 	return nil, fmt.Errorf("failed after %d attempts: %w", p.maxRetries+1, lastErr)
@@ -190,22 +183,3 @@ func (p *AnthropicProvider) callAnthropicAPI(ctx context.Context, systemPrompt, 
 	return strings.Join(textParts, ""), nil
 }
 
-// parseAndValidateJSON parses the raw response and validates it against the schema.
-func (p *AnthropicProvider) parseAndValidateJSON(rawResponse string) (*RCAResult, error) {
-	var result RCAResult
-	if err := json.Unmarshal([]byte(rawResponse), &result); err != nil {
-		return nil, fmt.Errorf("failed to parse JSON: %w", err)
-	}
-
-	// Validate schema using shared validation
-	if err := validateRCAResult(&result); err != nil {
-		return nil, fmt.Errorf("schema validation failed: %w", err)
-	}
-
-	return &result, nil
-}
-
-// repairJSON attempts to repair invalid JSON by extracting JSON from markdown or fixing common issues.
-func (p *AnthropicProvider) repairJSON(rawResponse string) string {
-	return extractJSONFromResponse(rawResponse)
-}

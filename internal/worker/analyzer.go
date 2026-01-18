@@ -2,6 +2,7 @@ package worker
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"time"
@@ -242,14 +243,41 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		if err != nil {
 			logger.Error(err, "AI analysis failed")
 			metrics.RecordAICallFailure(a.aiProviderName)
+
+			// Check if this is a validation error and extract detailed information
+			var validationErr *ai.ValidationError
+			var errorDetails []string
+			if errors.As(err, &validationErr) {
+				// Per AI_GUIDELINES.md: invalid JSON should mark NeedsReview and store error details
+				errorDetails = []string{
+					fmt.Sprintf("JSON validation failed: %v", validationErr.OriginalError),
+				}
+				if validationErr.RepairAttempted {
+					errorDetails = append(errorDetails, "Repair attempt was made but validation still failed")
+					if validationErr.RawResponse != "" {
+						// Truncate raw response to avoid storing huge strings in status
+						rawResponsePreview := validationErr.RawResponse
+						if len(rawResponsePreview) > 500 {
+							rawResponsePreview = rawResponsePreview[:500] + "... (truncated)"
+						}
+						errorDetails = append(errorDetails, fmt.Sprintf("Original response preview: %s", rawResponsePreview))
+					}
+				} else {
+					errorDetails = append(errorDetails, "No repair attempt was possible")
+				}
+			} else {
+				// Other error (API failure, timeout, etc.)
+				errorDetails = []string{fmt.Sprintf("AI analysis failed: %v", err)}
+			}
+
 			// Store error in AI metadata but continue with deterministic classification
 			aiMeta = &v1alpha1.AIMetadata{
 				Provider:         a.aiProviderName,
 				Model:            a.aiModel,
 				RedactionApplied: true,
-				Errors:           []string{fmt.Sprintf("AI analysis failed: %v", err)},
+				Errors:           errorDetails,
 			}
-			// Mark as NeedsReview if AI fails repeatedly
+			// Per AI_GUIDELINES.md: invalid JSON should mark NeedsReview
 			incident.Status.Summary.State = v1alpha1.IncidentStateNeedsReview
 		} else {
 			// Update classification with AI results if AI confidence is higher
