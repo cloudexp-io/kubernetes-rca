@@ -3,6 +3,8 @@ package pagerduty
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,6 +14,9 @@ import (
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/aimarjs/kubernetes-rca/internal/metrics"
 	"github.com/aimarjs/kubernetes-rca/internal/notify"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/types"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 const (
@@ -23,31 +28,76 @@ const (
 
 	// maxDetailsLength is a conservative limit for details JSON.
 	maxDetailsLength = 8000
+
+	// defaultSecretKey is the default key name in the Secret for the service key.
+	defaultSecretKey = "service-key"
 )
 
 // PagerDutyNotifier implements the notify.Notifier interface for PagerDuty.
 // It uses PagerDuty Events API v2 to create and update incidents.
 type PagerDutyNotifier struct {
+	// k8sClient is the Kubernetes client for accessing Secrets.
+	k8sClient client.Client
+
+	// secretName is the name of the Secret containing the PagerDuty service key.
+	secretName string
+
+	// secretNamespace is the namespace of the Secret containing the PagerDuty service key.
+	secretNamespace string
+
+	// secretKey is the key name in the Secret (defaults to "service-key").
+	secretKey string
+
+	// routingKey is the cached service key (loaded from Secret).
+	// This is loaded on-demand and cached for performance.
 	routingKey string
+
+	// apiURL is the PagerDuty Events API URL (configurable for testing).
+	apiURL string
+
 	httpClient *http.Client
 }
 
-// NewPagerDutyNotifier creates a new PagerDuty notifier.
-// routingKey should be a PagerDuty integration key (e.g., from environment variable or Secret).
-func NewPagerDutyNotifier(routingKey string) *PagerDutyNotifier {
+// NewPagerDutyNotifier creates a new PagerDuty notifier with service key from Secret.
+// If secretName is empty, it falls back to using routingKey directly (legacy mode).
+func NewPagerDutyNotifier(k8sClient client.Client, secretName, secretNamespace, secretKey string, routingKey string) *PagerDutyNotifier {
+	if secretKey == "" {
+		secretKey = defaultSecretKey
+	}
+
 	return &PagerDutyNotifier{
-		routingKey: routingKey,
+		k8sClient:       k8sClient,
+		secretName:      secretName,
+		secretNamespace: secretNamespace,
+		secretKey:       secretKey,
+		routingKey:      routingKey, // Fallback if secret is not configured
+		apiURL:          pagerDutyEventsAPIURL, // Default to production URL
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
 	}
 }
 
+// setAPIURL sets the API URL (for testing only).
+func (n *PagerDutyNotifier) setAPIURL(url string) {
+	n.apiURL = url
+}
+
 // Notify sends a notification to PagerDuty.
-// It implements deduplication by using the incident key as the dedup_key.
+// It implements deduplication by using a fingerprint (incidentKey + category + severity) as the dedup_key.
 // If an existing delivery exists, it updates the incident; otherwise, it creates a new one.
 func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*notify.NotificationResult, error) {
-	if n.routingKey == "" {
+	// Load routing key from Secret if configured
+	routingKey, err := n.getRoutingKey(ctx)
+	if err != nil {
+		metrics.RecordNotificationFailed("pagerduty")
+		return &notify.NotificationResult{
+			Success: false,
+			Error:   fmt.Sprintf("failed to load PagerDuty service key: %v", err),
+		}, fmt.Errorf("failed to load pagerduty service key: %w", err)
+	}
+
+	if routingKey == "" {
 		metrics.RecordNotificationFailed("pagerduty")
 		return &notify.NotificationResult{
 			Success: false,
@@ -55,14 +105,17 @@ func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incid
 		}, fmt.Errorf("pagerduty routing key not configured")
 	}
 
+	// Compute dedupe fingerprint: incidentKey + category + severity
+	dedupeFingerprint := n.computeDedupeFingerprint(incident)
+
 	// Determine event action: trigger for new/updates, resolve for resolved incidents
 	eventAction := "trigger"
 	if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {
 		eventAction = "resolve"
 	}
 
-	// Build the event payload
-	payload, err := n.buildEventPayload(incident, eventAction)
+	// Build the event payload with dedupe fingerprint
+	payload, err := n.buildEventPayload(incident, eventAction, routingKey, dedupeFingerprint)
 	if err != nil {
 		metrics.RecordNotificationFailed("pagerduty")
 		return &notify.NotificationResult{
@@ -82,7 +135,7 @@ func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incid
 	}
 
 	// Extract dedup key from response (or use the one we sent)
-	externalID := incident.Spec.IncidentKey
+	externalID := dedupeFingerprint
 	if resp != nil && resp.DedupKey != "" {
 		externalID = resp.DedupKey
 	}
@@ -95,11 +148,69 @@ func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incid
 	return result, nil
 }
 
+// getRoutingKey loads the PagerDuty service key from Secret or returns the cached value.
+func (n *PagerDutyNotifier) getRoutingKey(ctx context.Context) (string, error) {
+	// If we have a cached routing key and no secret is configured, use it (legacy mode)
+	if n.routingKey != "" && n.secretName == "" {
+		return n.routingKey, nil
+	}
+
+	// If no secret is configured, return error
+	if n.secretName == "" || n.secretNamespace == "" {
+		return "", fmt.Errorf("secret name and namespace are required")
+	}
+
+	// Load from Secret
+	secret := &corev1.Secret{}
+	namespacedName := types.NamespacedName{
+		Name:      n.secretName,
+		Namespace: n.secretNamespace,
+	}
+
+	if err := n.k8sClient.Get(ctx, namespacedName, secret); err != nil {
+		return "", fmt.Errorf("failed to get secret %s/%s: %w", n.secretNamespace, n.secretName, err)
+	}
+
+	serviceKeyBytes, ok := secret.Data[n.secretKey]
+	if !ok {
+		return "", fmt.Errorf("secret %s/%s does not contain key %s", n.secretNamespace, n.secretName, n.secretKey)
+	}
+
+	serviceKey := string(serviceKeyBytes)
+	if serviceKey == "" {
+		return "", fmt.Errorf("service key in secret %s/%s key %s is empty", n.secretNamespace, n.secretName, n.secretKey)
+	}
+
+	// Cache the key
+	n.routingKey = serviceKey
+
+	return serviceKey, nil
+}
+
+// computeDedupeFingerprint generates a stable fingerprint for deduplication.
+// The fingerprint is based on: incidentKey + category + severity
+func (n *PagerDutyNotifier) computeDedupeFingerprint(incident *v1alpha1.Incident) string {
+	incidentKey := incident.Spec.IncidentKey
+	var category, severity string
+
+	if incident.Status.Classification != nil {
+		category = incident.Status.Classification.Category
+		severity = incident.Status.Classification.Severity
+	}
+
+	// Create fingerprint: "incidentKey:category:severity"
+	fingerprintInput := fmt.Sprintf("%s:%s:%s", incidentKey, category, severity)
+
+	// Generate SHA256 hash and take first 16 hex chars for brevity
+	hash := sha256.Sum256([]byte(fingerprintInput))
+	hashStr := hex.EncodeToString(hash[:])[:16]
+
+	return hashStr
+}
+
 // buildEventPayload constructs a PagerDuty Events API v2 payload from an incident.
 // It implements severity mapping and message size bounding.
-func (n *PagerDutyNotifier) buildEventPayload(incident *v1alpha1.Incident, eventAction string) (*pagerDutyEvent, error) {
-	// Use incident key as dedup key for deduplication
-	dedupKey := incident.Spec.IncidentKey
+func (n *PagerDutyNotifier) buildEventPayload(incident *v1alpha1.Incident, eventAction, routingKey, dedupKey string) (*pagerDutyEvent, error) {
 
 	// Build summary (bounded)
 	summary := n.buildSummary(incident)
@@ -132,7 +243,7 @@ func (n *PagerDutyNotifier) buildEventPayload(incident *v1alpha1.Incident, event
 	source := n.buildSource(incident)
 
 	event := &pagerDutyEvent{
-		RoutingKey:  n.routingKey,
+		RoutingKey:  routingKey,
 		EventAction: eventAction,
 		DedupKey:    dedupKey,
 		Payload: pagerDutyPayload{
@@ -255,7 +366,7 @@ func (n *PagerDutyNotifier) sendEvent(ctx context.Context, event *pagerDutyEvent
 		return nil, fmt.Errorf("failed to marshal event: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", pagerDutyEventsAPIURL, bytes.NewBuffer(jsonData))
+	req, err := http.NewRequestWithContext(ctx, "POST", n.apiURL, bytes.NewBuffer(jsonData))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
