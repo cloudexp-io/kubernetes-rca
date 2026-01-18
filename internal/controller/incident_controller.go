@@ -11,6 +11,7 @@ import (
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/aimarjs/kubernetes-rca/internal/config"
 	"github.com/aimarjs/kubernetes-rca/internal/metrics"
+	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -57,6 +58,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	// Find the workload owner
 	workloadRef, err := r.findWorkloadOwner(ctx, &pod)
 	if err != nil {
+		logger = logfields.WithPodAndWorkload(logger, &pod, workloadRef, containerName)
 		logger.Error(err, "failed to find workload owner", "pod", pod.Name)
 		return ctrl.Result{}, err
 	}
@@ -64,6 +66,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	// Compute incident key
 	incidentKey, err := r.computeIncidentKey(&pod, workloadRef, containerName, triggerType)
 	if err != nil {
+		logger = logfields.WithPodAndWorkload(logger, &pod, workloadRef, containerName)
 		logger.Error(err, "failed to compute incident key", "pod", pod.Name)
 		return ctrl.Result{}, err
 	}
@@ -71,7 +74,8 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	// Check for existing incident within dedupe window
 	existingIncident, err := r.findExistingIncident(ctx, pod.Namespace, incidentKey)
 	if err != nil {
-		logger.Error(err, "failed to find existing incident", "incidentKey", incidentKey)
+		logger = logfields.WithPodAndIncidentKey(logger, &pod, incidentKey, workloadRef, containerName)
+		logger.Error(err, "failed to find existing incident")
 		return ctrl.Result{}, err
 	}
 
@@ -85,8 +89,9 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	now := metav1.Now()
 	if existingIncident != nil {
 		// Update existing incident
+		logger = logfields.WithIncident(logger, existingIncident)
 		if err := r.updateIncident(ctx, existingIncident, &pod, containerName, triggerType, now); err != nil {
-			logger.Error(err, "failed to update incident", "incident", existingIncident.Name)
+			logger.Error(err, "failed to update incident", "incident", existingIncident.Name, "pod", pod.Name)
 			return ctrl.Result{}, err
 		}
 		logger.Info("updated existing incident", "incident", existingIncident.Name, "pod", pod.Name)
@@ -95,8 +100,9 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 
 	// Create new incident
 	incident := r.newIncident(&pod, workloadRef, containerName, triggerType, incidentKey, now)
+	logger = logfields.WithPodAndIncidentKey(logger, &pod, incidentKey, workloadRef, containerName)
 	if err := r.Create(ctx, incident); err != nil {
-		logger.Error(err, "failed to create incident", "pod", pod.Name)
+		logger.Error(err, "failed to create incident", "pod", pod.Name, "incident", incident.Name)
 		return ctrl.Result{}, err
 	}
 
@@ -147,12 +153,14 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	}
 
 	// Update status separately since the CRD uses status subresource
+	// Use incident logger now that we have the full incident
+	logger = logfields.WithIncident(logger, incident)
 	if err := r.Status().Update(ctx, incident); err != nil {
-		logger.Error(err, "failed to update incident status", "incident", incident.Name, "pod", pod.Name)
+		logger.Error(err, "failed to update incident status", "pod", pod.Name)
 		return ctrl.Result{}, err
 	}
 
-	logger.Info("created new incident", "incident", incident.Name, "pod", pod.Name, "incidentKey", incidentKey)
+	logger.Info("created new incident", "incident", incident.Name, "pod", pod.Name)
 	metrics.RecordIncidentCreated()
 	return ctrl.Result{}, nil
 }

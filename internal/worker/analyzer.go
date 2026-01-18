@@ -9,6 +9,7 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/classifiers/deterministic"
 	"github.com/aimarjs/kubernetes-rca/internal/collectors"
 	"github.com/aimarjs/kubernetes-rca/internal/metrics"
+	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
 	"time"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -78,7 +79,7 @@ func (a *Analyzer) patchIncidentStatus(ctx context.Context, key client.ObjectKey
 // Analyze processes a Pending incident by collecting evidence and running deterministic classification.
 func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) error {
 	startTime := time.Now()
-	logger := log.FromContext(ctx).WithValues("incident", incident.Name)
+	logger := logfields.WithIncident(log.FromContext(ctx), incident)
 
 	// Update state to CollectingEvidence
 	incidentKey := client.ObjectKeyFromObject(incident)
@@ -123,6 +124,7 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		metrics.RecordEvidenceCollectionFailure()
 		return fmt.Errorf("failed to build evidence packet: %w", err)
 	}
+	// Note: We do not log raw evidence content to avoid logging unredacted data
 
 	// Extract components for classification
 	podSnapshot := evidence.PodSnapshot
@@ -183,7 +185,7 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		// Per AI_GUIDELINES.md: "do not call AI if redaction not applied / cannot be confirmed"
 		redactionApplied := a.checkRedactionApplied(evidence)
 		if !redactionApplied {
-			logger.Info("skipping AI analysis: redaction not confirmed", "incident", incident.Name)
+			logger.Info("skipping AI analysis: redaction not confirmed")
 			aiMeta = &v1alpha1.AIMetadata{
 				Provider:         a.aiProviderName,
 				Model:            a.aiModel,
@@ -206,14 +208,14 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		}
 
 		// Call AI provider for analysis
-		logger.Info("calling AI provider for analysis", "deterministic_confidence", classification.Confidence, "threshold", a.aiConfidenceThreshold)
+		logger.Info("calling AI provider for analysis", "deterministic_confidence", classification.Confidence, "threshold", a.aiConfidenceThreshold, "provider", a.aiProviderName)
 		aiStartTime := time.Now()
 		metrics.RecordAICall(a.aiProviderName)
 		aiResult, err := a.aiProvider.Analyze(ctx, evidence)
 		aiLatency := time.Since(aiStartTime).Seconds()
 		metrics.RecordAILatency(a.aiProviderName, aiLatency)
 		if err != nil {
-			logger.Error(err, "AI analysis failed", "incident", incident.Name)
+			logger.Error(err, "AI analysis failed")
 			metrics.RecordAICallFailure(a.aiProviderName)
 			// Store error in AI metadata but continue with deterministic classification
 			aiMeta = &v1alpha1.AIMetadata{

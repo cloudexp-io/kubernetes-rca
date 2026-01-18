@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -34,6 +35,9 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	if err := r.Get(ctx, req.NamespacedName, &incident); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
+
+	// Add standard fields from incident to logger
+	logger = logfields.WithIncident(logger, &incident)
 
 	// Filter by namespace if target namespaces are configured
 	if len(r.TargetNamespaces) > 0 {
