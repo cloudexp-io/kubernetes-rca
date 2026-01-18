@@ -12,7 +12,6 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/ai"
 	"github.com/aimarjs/kubernetes-rca/internal/config"
 	"github.com/aimarjs/kubernetes-rca/internal/worker"
-	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -203,25 +202,21 @@ func main() {
 	// This checks Kubernetes client connectivity and config, but NOT AI connectivity
 	readinessCheck := func(req *http.Request) error {
 		// Check 1: Verify controller-runtime client is working
+		// Use Incident CRs which the worker definitely needs access to
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 
-		// Try to list namespaces as a connectivity test (lightweight operation)
-		var nsList corev1.NamespaceList
-		if err := mgr.GetClient().List(ctx, &nsList, client.Limit(1)); err != nil {
+		var incidentList v1alpha1.IncidentList
+		if err := mgr.GetClient().List(ctx, &incidentList, client.Limit(1)); err != nil {
 			return fmt.Errorf("kubernetes client not ready: %w", err)
 		}
 
 		// Check 2: Verify clientset is working
-		// Try to get a namespace as a connectivity test
-		_, err := clientset.CoreV1().Namespaces().Get(ctx, "default", metav1.GetOptions{})
+		// Use pods which the worker needs for log collection (RBAC allows list/watch pods)
+		// Try listing pods with a limit to keep it lightweight
+		_, err := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{Limit: 1})
 		if err != nil {
-			// If we can't access default namespace, that's okay - just verify we can make API calls
-			// Try listing pods in a namespace that might exist
-			_, listErr := clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{Limit: 1})
-			if listErr != nil {
-				return fmt.Errorf("kubernetes clientset not ready: %w", listErr)
-			}
+			return fmt.Errorf("kubernetes clientset not ready: %w", err)
 		}
 
 		// Check 3: Verify config is loaded (config.Load() already succeeded, but verify it's not nil)
