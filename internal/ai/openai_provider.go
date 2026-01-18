@@ -171,7 +171,9 @@ func (p *OpenAIProvider) callOpenAIAPI(ctx context.Context, systemPrompt, userPr
 	// Make API call
 	resp, err := p.client.Chat.Completions.New(ctx, params)
 	if err != nil {
-		return "", fmt.Errorf("failed to call OpenAI API: %w", err)
+		// Map provider-specific errors to standardized errors
+		mappedErr := MapError("openai", err)
+		return "", mappedErr
 	}
 
 	// Extract text from response

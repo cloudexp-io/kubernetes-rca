@@ -163,7 +163,9 @@ func (p *AnthropicProvider) callAnthropicAPI(ctx context.Context, systemPrompt, 
 	// Make API call
 	resp, err := p.client.Messages.New(ctx, params)
 	if err != nil {
-		return "", fmt.Errorf("failed to call Anthropic API: %w", err)
+		// Map provider-specific errors to standardized errors
+		mappedErr := MapError("anthropic", err)
+		return "", mappedErr
 	}
 
 	// Extract text from response

@@ -191,7 +191,9 @@ func (p *VertexClaudeProvider) callVertexAI(ctx context.Context, systemPrompt, u
 	// Generate content
 	resp, err := model.GenerateContent(ctx, userContent)
 	if err != nil {
-		return "", fmt.Errorf("failed to generate content: %w", err)
+		// Map provider-specific errors to standardized errors
+		mappedErr := MapError("vertex", err)
+		return "", mappedErr
 	}
 
 	// Check for prompt feedback (content filtering, etc.)

@@ -83,82 +83,65 @@ func main() {
 			secretNamespace = os.Getenv("POD_NAMESPACE")
 		}
 
-		// Load API key from secret if needed (for OpenAI/Anthropic)
-		var apiKey string
-		if cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic" {
-			if cfg.AIAPIKeySecretName == "" {
-				setupLog.Error(nil, "AI_API_KEY_SECRET_NAME is required for openai/anthropic providers")
-				os.Exit(1)
-			}
-			if secretNamespace == "" {
-				setupLog.Error(nil, "AI_API_KEY_SECRET_NAMESPACE or POD_NAMESPACE is required for openai/anthropic providers")
-				os.Exit(1)
-			}
-
-			// Load API key using clientset (works before manager cache is started)
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			secret, err := clientset.CoreV1().Secrets(secretNamespace).Get(ctx, cfg.AIAPIKeySecretName, metav1.GetOptions{})
-			cancel()
-			if err != nil {
-				setupLog.Error(err, "unable to load API key from secret", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace)
-				os.Exit(1)
-			}
-
-			secretKey := cfg.AIAPIKeySecretKey
-			if secretKey == "" {
-				secretKey = "api-key" // Default
-			}
-
-			apiKeyBytes, ok := secret.Data[secretKey]
-			if !ok {
-				setupLog.Error(nil, "secret does not contain key", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace, "key", secretKey)
-				os.Exit(1)
-			}
-
-			apiKey = string(apiKeyBytes)
-			if apiKey == "" {
-				setupLog.Error(nil, "API key in secret is empty", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace, "key", secretKey)
-				os.Exit(1)
-			}
-			if err != nil {
-				setupLog.Error(err, "unable to load API key from secret")
-				os.Exit(1)
-			}
-			setupLog.Info("API key loaded from secret", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace)
-		}
-
 		// Validate provider-specific requirements
 		if cfg.AIProvider == "vertex" && cfg.GCPProjectID == "" {
 			setupLog.Error(nil, "GCP_PROJECT_ID is required for vertex provider")
 			os.Exit(1)
 		}
 
-		// Create provider configuration
-		providerConfig := &ai.ProviderConfig{
-			Provider:   cfg.AIProvider,
-			Model:      cfg.AIModel,
-			APIKey:     apiKey,
-			ProjectID:  cfg.GCPProjectID,
-			Region:     cfg.GCPRegion,
+		if (cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic") && cfg.AIAPIKeySecretName == "" {
+			setupLog.Error(nil, "AI_API_KEY_SECRET_NAME is required for openai/anthropic providers")
+			os.Exit(1)
+		}
+
+		if (cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic") && secretNamespace == "" {
+			setupLog.Error(nil, "AI_API_KEY_SECRET_NAMESPACE or POD_NAMESPACE is required for openai/anthropic providers")
+			os.Exit(1)
+		}
+
+		// Create registry with consistent timeout and retry configuration
+		registryConfig := &ai.RegistryConfig{
 			Timeout:    60 * time.Second, // TODO: make configurable
 			MaxRetries: 3,                // TODO: make configurable
 			RetryDelay: 1 * time.Second,  // TODO: make configurable
 		}
+		registry := ai.NewRegistry(mgr.GetClient(), registryConfig)
 
-		// Initialize provider (use background context for initialization)
+		// Build provider request
+		providerRequest := &ai.ProviderRequest{
+			Provider:   cfg.AIProvider,
+			Model:      cfg.AIModel,
+			ProjectID:  cfg.GCPProjectID,
+			Region:     cfg.GCPRegion,
+		}
+
+		// For API-key providers, set secret configuration
+		if cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic" {
+			providerRequest.APIKeySecretName = cfg.AIAPIKeySecretName
+			providerRequest.APIKeySecretNamespace = secretNamespace
+			providerRequest.APIKeySecretKey = cfg.AIAPIKeySecretKey
+		}
+
+		// Initialize provider using registry (handles credential loading automatically)
 		initCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		aiProvider, err = ai.NewProviderFromConfig(initCtx, mgr.GetClient(), providerConfig)
+		aiProvider, err = registry.CreateProvider(initCtx, providerRequest)
 		cancel()
 		if err != nil {
 			setupLog.Error(err, "unable to create AI provider")
 			os.Exit(1)
 		}
 
+		// Determine auth method for logging
+		authMethod := "workload-identity"
+		if cfg.AIProvider == "openai" || cfg.AIProvider == "anthropic" {
+			authMethod = "api-key-from-secret"
+		}
+
 		setupLog.Info("AI provider initialized",
 			"provider", cfg.AIProvider,
 			"model", cfg.AIModel,
 			"threshold", cfg.AIConfidenceThreshold,
-			"auth_method", getAuthMethod(cfg.AIProvider, apiKey != ""),
+			"auth_method", authMethod,
 		)
 	} else {
 		setupLog.Info("AI provider disabled")
