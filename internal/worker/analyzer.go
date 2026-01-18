@@ -233,6 +233,27 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 			return fmt.Errorf("redaction not confirmed, cannot call AI")
 		}
 
+		// Apply token/size budgeting before AI call
+		// Per AI_GUIDELINES.md and EVIDENCE_PACKET.md: ensure evidence packet fits within token budget
+		// Truncation order: keep pod status and events, trim logs last
+		budgetConfig := ai.DefaultTokenBudgetConfig()
+		truncatedEvidence, wasTruncated, err := ai.TruncateEvidenceForBudget(evidence, budgetConfig)
+		if err != nil {
+			logger.Error(err, "failed to truncate evidence for token budget")
+			// Continue with original evidence - this should rarely happen
+			truncatedEvidence = evidence
+		} else {
+			if wasTruncated {
+				estimatedTokens, _ := ai.EstimateTokenCount(evidence)
+				truncatedTokens, _ := ai.EstimateTokenCount(truncatedEvidence)
+				logger.Info("evidence packet truncated for token budget",
+					"original_tokens", estimatedTokens,
+					"truncated_tokens", truncatedTokens,
+					"max_tokens", budgetConfig.MaxInputTokens)
+			}
+			evidence = truncatedEvidence
+		}
+
 		// Call AI provider for analysis
 		logger.Info("calling AI provider for analysis", "deterministic_confidence", classification.Confidence, "threshold", a.aiConfidenceThreshold, "provider", a.aiProviderName)
 		aiStartTime := time.Now()
