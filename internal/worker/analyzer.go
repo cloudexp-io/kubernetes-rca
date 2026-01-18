@@ -135,6 +135,7 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	// Extract components for classification
 	podSnapshot := evidence.PodSnapshot
 	eventSummary := evidence.EventSummary
+	logSummary := evidence.LogSummary
 
 	// Run deterministic classification in order (first match wins)
 	var classification *v1alpha1.IncidentClassification
@@ -155,6 +156,26 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	// 4. Probe failure
 	if classification == nil {
 		classification = deterministic.ClassifyProbeFailure(podSnapshot, eventSummary)
+	}
+
+	// 5. Permission denied
+	if classification == nil {
+		classification = deterministic.ClassifyPermissionDenied(podSnapshot, eventSummary, logSummary)
+	}
+
+	// 6. Node pressure
+	if classification == nil {
+		classification = deterministic.ClassifyNodePressure(eventSummary, podSnapshot)
+	}
+
+	// 7. Application crash
+	if classification == nil {
+		classification = deterministic.ClassifyApplicationCrash(podSnapshot, eventSummary, logSummary)
+	}
+
+	// 8. Dependency unavailable (basic)
+	if classification == nil {
+		classification = deterministic.ClassifyDependencyUnavailable(eventSummary, logSummary)
 	}
 
 	// If no deterministic classification, mark as Unknown
