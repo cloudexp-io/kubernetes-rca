@@ -9,8 +9,11 @@ import (
 // +kubebuilder:resource:scope=Namespaced,shortName=inc,categories=all
 // +kubebuilder:storageversion
 // +kubebuilder:printcolumn:name="State",type=string,JSONPath=`.status.summary.state`
+// +kubebuilder:printcolumn:name="Workload",type=string,JSONPath=`.spec.workloadRef.name`
 // +kubebuilder:printcolumn:name="Category",type=string,JSONPath=`.status.classification.category`
 // +kubebuilder:printcolumn:name="Severity",type=string,JSONPath=`.status.classification.severity`
+// +kubebuilder:printcolumn:name="Confidence",type=number,JSONPath=`.status.classification.confidence`
+// +kubebuilder:printcolumn:name="LastObserved",type=date,JSONPath=`.status.summary.lastObservedAt`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 // +genclient
 // +k8s:deepcopy-gen:interfaces=k8s.io/apimachinery/pkg/runtime.Object
