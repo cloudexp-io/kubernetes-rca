@@ -14,14 +14,33 @@ import (
 // CollectEvents collects recent Kubernetes events related to the incident.
 // timeWindow is the duration around the incident time to collect events (e.g., ±10 minutes).
 // maxEvents limits the number of events returned.
-func CollectEvents(ctx context.Context, k8sClient client.Client, namespace string, incidentTime metav1.Time, timeWindow time.Duration, maxEvents int) (*v1alpha1.EventSummary, error) {
+//
+// podName is optional - if provided, uses field selector to filter events by involvedObject.name
+// This reduces API payload when we know which pod the incident is about.
+func CollectEvents(ctx context.Context, k8sClient client.Client, namespace string, incidentTime metav1.Time, timeWindow time.Duration, maxEvents int, podName string) (*v1alpha1.EventSummary, error) {
 	// Calculate time window
 	windowStart := incidentTime.Add(-timeWindow)
 	windowEnd := incidentTime.Add(timeWindow)
 
-	// List all events in the namespace
+	// Build list options with field selector if pod name is known
+	// Field selector: involvedObject.name=podName reduces API payload significantly
+	listOptions := []client.ListOption{client.InNamespace(namespace)}
+	if podName != "" {
+		// Use field selector to filter events by involved object name
+		// This reduces payload when we know the specific pod
+		listOptions = append(listOptions, client.MatchingFields{
+			"involvedObject.name": podName,
+		})
+	}
+
+	// List events in the namespace
+	// NOTE: This List call is necessary because:
+	//   - Events API doesn't support time-based field selectors
+	//   - Time window filtering must happen client-side
+	//   - We may need events from multiple involved objects (pod, node, etc.)
+	//   - If podName is provided, field selector reduces payload via involvedObject.name
 	var events corev1.EventList
-	if err := k8sClient.List(ctx, &events, client.InNamespace(namespace)); err != nil {
+	if err := k8sClient.List(ctx, &events, listOptions...); err != nil {
 		return nil, err
 	}
 

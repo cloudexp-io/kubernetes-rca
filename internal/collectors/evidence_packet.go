@@ -91,7 +91,7 @@ func (b *EvidencePacketBuilder) Build(ctx context.Context) (*v1alpha1.EvidenceSn
 		eventWindowDuration = 10 * time.Minute // default
 	}
 
-	eventSummary, err := CollectEvents(ctx, b.k8sClient, b.namespace, incidentTime, eventWindowDuration, b.config.MaxEvents)
+	eventSummary, err := CollectEvents(ctx, b.k8sClient, b.namespace, incidentTime, eventWindowDuration, b.config.MaxEvents, b.podName)
 	if err != nil {
 		// Continue even if events collection fails, but record the failure
 		metrics.RecordEvidenceCollectionFailure()

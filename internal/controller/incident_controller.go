@@ -340,8 +340,24 @@ func (r *PodReconciler) computeIncidentKey(pod *corev1.Pod, workloadRef v1alpha1
 }
 
 // findExistingIncident finds an existing incident with the same key within the dedupe window.
+//
+// NOTE: This uses a List call because:
+//   - IncidentKey is in spec, not a label/metadata field, so field selectors don't work
+//   - CRDs don't support field selectors on spec fields (Kubernetes limitation)
+//   - We don't know the incident name (it includes timestamp), so Get() isn't possible
+//   - We need to check all incidents in namespace for deduplication
+//
+// Performance considerations:
+//   - This loads all incidents in the namespace into memory
+//   - Client-side filtering by IncidentKey and time window
+//   - Early termination after finding first match to reduce processing
+//   - Impact is bounded: incidents should transition to Resolved or be cleaned up
 func (r *PodReconciler) findExistingIncident(ctx context.Context, namespace, incidentKey string) (*v1alpha1.Incident, error) {
 	var incidentList v1alpha1.IncidentList
+	// List all incidents in namespace - this is necessary because:
+	// 1. IncidentKey is in spec (not indexable via field selectors)
+	// 2. We don't know the incident name ahead of time
+	// 3. CRD field selectors don't support spec fields
 	if err := r.List(ctx, &incidentList, client.InNamespace(namespace)); err != nil {
 		return nil, err
 	}
@@ -349,8 +365,12 @@ func (r *PodReconciler) findExistingIncident(ctx context.Context, namespace, inc
 	window := r.Config.DedupeWindow()
 	now := time.Now()
 
+	// Iterate through incidents and find matching key within dedupe window
+	// Early termination: stop after finding first match (incident keys should be unique within window)
 	for i := range incidentList.Items {
 		incident := &incidentList.Items[i]
+		
+		// Filter by IncidentKey first (most selective filter)
 		if incident.Spec.IncidentKey != incidentKey {
 			continue
 		}
@@ -368,6 +388,7 @@ func (r *PodReconciler) findExistingIncident(ctx context.Context, namespace, inc
 		}
 
 		if now.Sub(incidentTime) <= dedupeWindow {
+			// Found matching incident within window - early return
 			return incident, nil
 		}
 	}
