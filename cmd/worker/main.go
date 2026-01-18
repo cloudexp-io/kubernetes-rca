@@ -100,18 +100,18 @@ func main() {
 				setupLog.Error(err, "unable to load API key from secret", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace)
 				os.Exit(1)
 			}
-			
+
 			secretKey := cfg.AIAPIKeySecretKey
 			if secretKey == "" {
 				secretKey = "api-key" // Default
 			}
-			
+
 			apiKeyBytes, ok := secret.Data[secretKey]
 			if !ok {
 				setupLog.Error(nil, "secret does not contain key", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace, "key", secretKey)
 				os.Exit(1)
 			}
-			
+
 			apiKey = string(apiKeyBytes)
 			if apiKey == "" {
 				setupLog.Error(nil, "API key in secret is empty", "secret", cfg.AIAPIKeySecretName, "namespace", secretNamespace, "key", secretKey)
@@ -138,8 +138,8 @@ func main() {
 			ProjectID:  cfg.GCPProjectID,
 			Region:     cfg.GCPRegion,
 			Timeout:    60 * time.Second, // TODO: make configurable
-			MaxRetries: 3,                 // TODO: make configurable
-			RetryDelay: 1 * time.Second,   // TODO: make configurable
+			MaxRetries: 3,                // TODO: make configurable
+			RetryDelay: 1 * time.Second,  // TODO: make configurable
 		}
 
 		// Initialize provider (use background context for initialization)
@@ -166,14 +166,16 @@ func main() {
 		AIProvider:            aiProvider,
 		AIEnabled:             cfg.AIEnabled,
 		AIConfidenceThreshold: cfg.AIConfidenceThreshold,
+		AIProviderName:        cfg.AIProvider,
+		AIModel:               cfg.AIModel,
 	}
 	analyzer := worker.NewAnalyzer(mgr.GetClient(), clientset, analyzerConfig)
 
 	if err = (&worker.IncidentReconciler{
-		Client:          mgr.GetClient(),
-		Scheme:          mgr.GetScheme(),
-		Analyzer:        analyzer,
-		MaxIncidentAge:  cfg.MaxIncidentAge(),
+		Client:           mgr.GetClient(),
+		Scheme:           mgr.GetScheme(),
+		Analyzer:         analyzer,
+		MaxIncidentAge:   cfg.MaxIncidentAge(),
 		TargetNamespaces: cfg.TargetNamespaces,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Incident")

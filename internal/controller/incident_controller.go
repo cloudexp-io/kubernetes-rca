@@ -12,9 +12,11 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/config"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -378,52 +380,62 @@ func (r *PodReconciler) newIncident(pod *corev1.Pod, workloadRef v1alpha1.Worklo
 
 // updateIncident updates an existing incident with new information.
 func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.Incident, pod *corev1.Pod, containerName, triggerType string, now metav1.Time) error {
-	// Update last observed time
-	incident.Status.Summary.LastObservedAt = &now
-	incident.Status.Summary.LastUpdatedAt = now
-
-	// Add pod to affected pods list if not already present
-	podFound := false
-	for _, affectedPod := range incident.Status.Summary.AffectedPods {
-		if affectedPod == pod.Name {
-			podFound = true
-			break
+	// Patch only the status summary fields we changed, and retry on optimistic-lock conflicts.
+	// This prevents clobbering fields written by the worker (e.g. evidence/classification/ai).
+	key := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
+	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
+		// Always work from the latest object
+		if err := r.Get(ctx, key, incident); err != nil {
+			return err
 		}
-	}
-	if !podFound && len(incident.Status.Summary.AffectedPods) < 20 {
-		incident.Status.Summary.AffectedPods = append(incident.Status.Summary.AffectedPods, pod.Name)
-	}
 
-	// Update restart count delta from container status
-	// Track the maximum restart count seen (delta represents total restarts during this incident)
-	for _, containerStatus := range pod.Status.ContainerStatuses {
-		if containerStatus.Name == containerName {
-			if incident.Status.Summary.RestartCountDelta == nil {
-				delta := containerStatus.RestartCount
-				incident.Status.Summary.RestartCountDelta = &delta
-			} else {
-				// Keep the maximum restart count seen
-				if containerStatus.RestartCount > *incident.Status.Summary.RestartCountDelta {
-					*incident.Status.Summary.RestartCountDelta = containerStatus.RestartCount
-				}
+		base := incident.DeepCopy()
+
+		// Update last observed time
+		incident.Status.Summary.LastObservedAt = &now
+		incident.Status.Summary.LastUpdatedAt = now
+
+		// Add pod to affected pods list if not already present
+		podFound := false
+		for _, affectedPod := range incident.Status.Summary.AffectedPods {
+			if affectedPod == pod.Name {
+				podFound = true
+				break
 			}
-			break
 		}
-	}
+		if !podFound && len(incident.Status.Summary.AffectedPods) < 20 {
+			incident.Status.Summary.AffectedPods = append(incident.Status.Summary.AffectedPods, pod.Name)
+		}
 
-	// Ensure state is set - initialize to Pending if empty
-	if incident.Status.Summary.State == "" {
-		incident.Status.Summary.State = v1alpha1.IncidentStatePending
-	}
+		// Update restart count delta from container status
+		// Track the maximum restart count seen (delta represents total restarts during this incident)
+		for _, containerStatus := range pod.Status.ContainerStatuses {
+			if containerStatus.Name == containerName {
+				if incident.Status.Summary.RestartCountDelta == nil {
+					delta := containerStatus.RestartCount
+					incident.Status.Summary.RestartCountDelta = &delta
+				} else {
+					// Keep the maximum restart count seen
+					if containerStatus.RestartCount > *incident.Status.Summary.RestartCountDelta {
+						*incident.Status.Summary.RestartCountDelta = containerStatus.RestartCount
+					}
+				}
+				break
+			}
+		}
 
-	// Reset state to Pending if it was Resolved (incident reoccurred)
-	if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {
-		incident.Status.Summary.State = v1alpha1.IncidentStatePending
-	}
+		// Ensure state is set - initialize to Pending if empty
+		if incident.Status.Summary.State == "" {
+			incident.Status.Summary.State = v1alpha1.IncidentStatePending
+		}
 
-	// Use Status().Update() since we're only updating status fields
-	// The CRD uses status subresource, so status updates must go through Status() client
-	return r.Status().Update(ctx, incident)
+		// Reset state to Pending if it was Resolved (incident reoccurred)
+		if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {
+			incident.Status.Summary.State = v1alpha1.IncidentStatePending
+		}
+
+		return r.Status().Patch(ctx, incident, client.MergeFrom(base))
+	})
 }
 
 // SetupWithManager sets up the controller with the Manager.

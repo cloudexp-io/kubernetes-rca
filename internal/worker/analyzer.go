@@ -8,8 +8,10 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/ai"
 	"github.com/aimarjs/kubernetes-rca/internal/classifiers/deterministic"
 	"github.com/aimarjs/kubernetes-rca/internal/collectors"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
@@ -21,6 +23,8 @@ type Analyzer struct {
 	aiProvider            ai.Provider // Optional AI provider for fallback analysis
 	aiEnabled             bool
 	aiConfidenceThreshold float64
+	aiProviderName        string
+	aiModel               string
 }
 
 // AnalyzerConfig configures an Analyzer instance.
@@ -28,6 +32,8 @@ type AnalyzerConfig struct {
 	AIProvider            ai.Provider
 	AIEnabled             bool
 	AIConfidenceThreshold float64
+	AIProviderName        string
+	AIModel               string
 }
 
 // NewAnalyzer creates a new Analyzer instance.
@@ -48,7 +54,23 @@ func NewAnalyzer(k8sClient client.Client, clientset kubernetes.Interface, config
 		aiProvider:            config.AIProvider,
 		aiEnabled:             enabled,
 		aiConfidenceThreshold: threshold,
+		aiProviderName:        config.AIProviderName,
+		aiModel:               config.AIModel,
 	}
+}
+
+// patchIncidentStatus applies a status-only change via Patch() and retries on conflict.
+// This avoids clobbering other status writers (e.g. controller updating summary fields).
+func (a *Analyzer) patchIncidentStatus(ctx context.Context, key client.ObjectKey, apply func(current *v1alpha1.Incident)) error {
+	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
+		var current v1alpha1.Incident
+		if err := a.client.Get(ctx, key, &current); err != nil {
+			return err
+		}
+		base := current.DeepCopy()
+		apply(&current)
+		return a.client.Status().Patch(ctx, &current, client.MergeFrom(base))
+	})
 }
 
 // Analyze processes a Pending incident by collecting evidence and running deterministic classification.
@@ -56,9 +78,11 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	logger := log.FromContext(ctx).WithValues("incident", incident.Name)
 
 	// Update state to CollectingEvidence
-	incident.Status.Summary.State = v1alpha1.IncidentStateCollectingEvidence
-	incident.Status.Summary.LastUpdatedAt = metav1.Now()
-	if err := a.client.Status().Update(ctx, incident); err != nil {
+	incidentKey := client.ObjectKeyFromObject(incident)
+	if err := a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
+		current.Status.Summary.State = v1alpha1.IncidentStateCollectingEvidence
+		current.Status.Summary.LastUpdatedAt = metav1.Now()
+	}); err != nil {
 		logger.Error(err, "failed to update incident state to CollectingEvidence")
 		return err
 	}
@@ -140,18 +164,29 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	shouldCallAI := a.aiEnabled && a.aiProvider != nil &&
 		(classification.Category == "Unknown" || classification.Confidence < a.aiConfidenceThreshold)
 
+	var aiMeta *v1alpha1.AIMetadata
+
 	if shouldCallAI {
 		// Verify redaction was applied before calling AI
 		// Per AI_GUIDELINES.md: "do not call AI if redaction not applied / cannot be confirmed"
 		redactionApplied := a.checkRedactionApplied(evidence)
 		if !redactionApplied {
 			logger.Info("skipping AI analysis: redaction not confirmed", "incident", incident.Name)
+			aiMeta = &v1alpha1.AIMetadata{
+				Provider:         a.aiProviderName,
+				Model:            a.aiModel,
+				RedactionApplied: false,
+				Errors:           []string{"redaction not confirmed, cannot call AI"},
+			}
+
 			// Mark as NeedsReview per AI_GUIDELINES.md
-			incident.Status.Summary.State = v1alpha1.IncidentStateNeedsReview
-			incident.Status.Evidence = *evidence
-			incident.Status.Classification = classification
-			incident.Status.Summary.LastUpdatedAt = metav1.Now()
-			if err := a.client.Status().Update(ctx, incident); err != nil {
+			if err := a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
+				current.Status.Summary.State = v1alpha1.IncidentStateNeedsReview
+				current.Status.Summary.LastUpdatedAt = metav1.Now()
+				current.Status.Evidence = *evidence
+				current.Status.Classification = classification
+				current.Status.AI = aiMeta
+			}); err != nil {
 				logger.Error(err, "failed to update incident status")
 				return err
 			}
@@ -164,10 +199,12 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		if err != nil {
 			logger.Error(err, "AI analysis failed", "incident", incident.Name)
 			// Store error in AI metadata but continue with deterministic classification
-			if incident.Status.AI == nil {
-				incident.Status.AI = &v1alpha1.AIMetadata{}
+			aiMeta = &v1alpha1.AIMetadata{
+				Provider:         a.aiProviderName,
+				Model:            a.aiModel,
+				RedactionApplied: true,
+				Errors:           []string{fmt.Sprintf("AI analysis failed: %v", err)},
 			}
-			incident.Status.AI.Errors = append(incident.Status.AI.Errors, fmt.Sprintf("AI analysis failed: %v", err))
 			// Mark as NeedsReview if AI fails repeatedly
 			incident.Status.Summary.State = v1alpha1.IncidentStateNeedsReview
 		} else {
@@ -185,9 +222,10 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 			}
 
 			// Store AI metadata
-			incident.Status.AI = &v1alpha1.AIMetadata{
+			aiMeta = &v1alpha1.AIMetadata{
 				RedactionApplied: true,
-				Provider:         "vertex", // TODO: get from provider config
+				Provider:         a.aiProviderName,
+				Model:            a.aiModel,
 			}
 
 			// Convert AI hypotheses to incident hypotheses
@@ -207,17 +245,27 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 
 	// Update incident status with complete evidence packet (includes logs with redaction)
 	// Preserve existing summary fields
-	incident.Status.Evidence = *evidence
-	incident.Status.Classification = classification
-	if incident.Status.Summary.State != v1alpha1.IncidentStateNeedsReview {
-		incident.Status.Summary.State = v1alpha1.IncidentStateAnalyzed
+	finalState := incident.Status.Summary.State
+	if finalState != v1alpha1.IncidentStateNeedsReview {
+		finalState = v1alpha1.IncidentStateAnalyzed
 	}
-	incident.Status.Summary.LastUpdatedAt = metav1.Now()
-	// Preserve AffectedPods and RestartCountDelta if they exist
 
-	if err := a.client.Status().Update(ctx, incident); err != nil {
+	if err := a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
+		current.Status.Evidence = *evidence
+		current.Status.Classification = classification
+		current.Status.Hypotheses = incident.Status.Hypotheses
+		if aiMeta != nil {
+			current.Status.AI = aiMeta
+		}
+		current.Status.Summary.State = finalState
+		current.Status.Summary.LastUpdatedAt = metav1.Now()
+	}); err != nil {
 		logger.Error(err, "failed to update incident status")
 		return err
+	}
+
+	if aiMeta != nil {
+		logger.Info("AI metadata saved", "provider", aiMeta.Provider, "model", aiMeta.Model, "state", finalState)
 	}
 
 	logger.Info("incident analyzed", "category", classification.Category, "severity", classification.Severity, "confidence", classification.Confidence, "ai_used", shouldCallAI)
