@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
 // RedactOptions configures redaction behavior.
@@ -40,8 +42,8 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 	jwtPattern := regexp.MustCompile(`(?i)(bearer\s+)?eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)
 	redacted = jwtPattern.ReplaceAllString(redacted, `<REDACTED_TOKEN>`)
 
-	// OAuth tokens (common patterns)
-	oauthPattern := regexp.MustCompile(`(?i)(oauth|access_token|refresh_token|token)[=:]\s*["']?[A-Za-z0-9_-]{20,}["']?`)
+	// OAuth tokens (common patterns, including Google OAuth format ya29.*)
+	oauthPattern := regexp.MustCompile(`(?i)(oauth|access_token|refresh_token|token)[=:]\s*["']?(ya29\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]{20,})["']?`)
 	redacted = oauthPattern.ReplaceAllString(redacted, `$1=<REDACTED_TOKEN>`)
 
 	// API keys (common patterns: key=..., apikey=..., api_key=...)
@@ -52,9 +54,35 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 	bearerPattern := regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9_-]{20,}`)
 	redacted = bearerPattern.ReplaceAllString(redacted, `Bearer <REDACTED_TOKEN>`)
 
-	// Private keys (PEM format)
-	pemKeyPattern := regexp.MustCompile(`(?m)^-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----.*?-----END\s+(RSA\s+)?PRIVATE\s+KEY-----$`)
+	// Private keys (PEM format) - handle multiline with dotall
+	// Use a more permissive pattern that handles multiline better
+	pemKeyPattern := regexp.MustCompile(`(?s)-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----.*?-----END\s+(RSA\s+)?PRIVATE\s+KEY-----`)
 	redacted = pemKeyPattern.ReplaceAllString(redacted, `<REDACTED_PRIVATE_KEY>`)
+	
+	// Also catch "BEGIN PRIVATE KEY" as a simpler pattern
+	pemKeySimplePattern := regexp.MustCompile(`(?i)(BEGIN\s+(RSA\s+)?PRIVATE\s+KEY|END\s+(RSA\s+)?PRIVATE\s+KEY)`)
+	// If we see BEGIN/END markers but they weren't caught by the multiline pattern, redact them
+	if pemKeySimplePattern.MatchString(redacted) && !strings.Contains(redacted, `<REDACTED_PRIVATE_KEY>`) {
+		// Try a simpler approach: replace the entire block if we see the markers
+		lines := strings.Split(redacted, "\n")
+		var result strings.Builder
+		inPrivateKey := false
+		for _, line := range lines {
+			if strings.Contains(strings.ToUpper(line), "BEGIN") && strings.Contains(strings.ToUpper(line), "PRIVATE") && strings.Contains(strings.ToUpper(line), "KEY") {
+				result.WriteString(`<REDACTED_PRIVATE_KEY>`)
+				result.WriteString("\n")
+				inPrivateKey = true
+			} else if inPrivateKey && strings.Contains(strings.ToUpper(line), "END") && strings.Contains(strings.ToUpper(line), "PRIVATE") && strings.Contains(strings.ToUpper(line), "KEY") {
+				result.WriteString(`<REDACTED_PRIVATE_KEY>`)
+				result.WriteString("\n")
+				inPrivateKey = false
+			} else if !inPrivateKey {
+				result.WriteString(line)
+				result.WriteString("\n")
+			}
+		}
+		redacted = strings.TrimSuffix(result.String(), "\n")
+	}
 
 	// Passwords (common patterns: password=..., pwd=..., passwd=...)
 	passwordPattern := regexp.MustCompile(`(?i)(password|pwd|passwd|pass)[=:]\s*["']?[^\s"']+["']?`)
@@ -63,6 +91,23 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 	// Secret keys (common patterns: secret=..., secret_key=...)
 	secretPattern := regexp.MustCompile(`(?i)(secret[_-]?key|secret)[=:]\s*["']?[A-Za-z0-9_-]{16,}["']?`)
 	redacted = secretPattern.ReplaceAllString(redacted, `$1=<REDACTED_SECRET>`)
+
+	// AWS-style keys (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
+	// AWS access keys typically start with AKIA (20 chars) or ASIA (session tokens)
+	awsAccessKeyPattern := regexp.MustCompile(`(?i)(AWS[_-]?ACCESS[_-]?KEY[_-]?ID|aws_access_key_id)[=:]\s*["']?(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16})["']?`)
+	redacted = awsAccessKeyPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_ACCESS_KEY>`)
+
+	// AWS secret access keys (40-character base64-like strings)
+	awsSecretKeyPattern := regexp.MustCompile(`(?i)(AWS[_-]?SECRET[_-]?ACCESS[_-]?KEY|aws_secret_access_key)[=:]\s*["']?[A-Za-z0-9/+=]{40,}["']?`)
+	redacted = awsSecretKeyPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_SECRET_KEY>`)
+
+	// AWS session tokens (longer base64-like strings)
+	awsSessionTokenPattern := regexp.MustCompile(`(?i)(AWS[_-]?SESSION[_-]?TOKEN|aws_session_token)[=:]\s*["']?[A-Za-z0-9/+=]{100,}["']?`)
+	redacted = awsSessionTokenPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_SESSION_TOKEN>`)
+
+	// AWS temporary credentials (can appear together)
+	awsCredentialsPattern := regexp.MustCompile(`(?i)(AWS[_-]?(CREDENTIALS|CREDS))[=:]\s*["']?[A-Za-z0-9/+=]{40,}["']?`)
+	redacted = awsCredentialsPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_CREDENTIALS>`)
 
 	// Optional: Email addresses
 	if opts.RedactEmails {
@@ -243,4 +288,63 @@ func DeduplicateAllRepeatedLines(content string) string {
 	}
 
 	return result.String()
+}
+
+// RedactEvidenceSnapshot redacts sensitive information from an entire evidence snapshot.
+// This ensures all text fields (logs, events, etc.) are redacted before storage or AI calls.
+// Returns the redacted evidence and a flag indicating whether redaction was applied.
+func RedactEvidenceSnapshot(evidence *v1alpha1.EvidenceSnapshot, opts *RedactOptions) (*v1alpha1.EvidenceSnapshot, bool) {
+	if evidence == nil {
+		return evidence, false
+	}
+
+	if opts == nil {
+		opts = DefaultRedactOptions()
+	}
+
+	redacted := evidence.DeepCopy()
+	applied := false
+
+	// Redact log excerpts
+	if redacted.LogSummary != nil {
+		if len(redacted.LogSummary.Excerpts) > 0 {
+			for i := range redacted.LogSummary.Excerpts {
+				if redacted.LogSummary.Excerpts[i].Content != "" {
+					redactedContent, wasApplied := RedactLogs(redacted.LogSummary.Excerpts[i].Content, opts)
+					if wasApplied {
+						applied = true
+						redacted.LogSummary.Excerpts[i].Content = redactedContent
+					}
+				}
+			}
+		}
+
+		// Redact key lines
+		if len(redacted.LogSummary.KeyLines) > 0 {
+			for i := range redacted.LogSummary.KeyLines {
+				if redacted.LogSummary.KeyLines[i] != "" {
+					redactedContent, wasApplied := RedactLogs(redacted.LogSummary.KeyLines[i], opts)
+					if wasApplied {
+						applied = true
+						redacted.LogSummary.KeyLines[i] = redactedContent
+					}
+				}
+			}
+		}
+	}
+
+	// Redact event messages
+	if redacted.EventSummary != nil && len(redacted.EventSummary.Events) > 0 {
+		for i := range redacted.EventSummary.Events {
+			if redacted.EventSummary.Events[i].Message != "" {
+				redactedMessage, wasApplied := RedactLogs(redacted.EventSummary.Events[i].Message, opts)
+				if wasApplied {
+					applied = true
+					redacted.EventSummary.Events[i].Message = redactedMessage
+				}
+			}
+		}
+	}
+
+	return redacted, applied
 }

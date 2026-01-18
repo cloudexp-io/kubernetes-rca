@@ -4,13 +4,14 @@ import (
 	"context"
 	"fmt"
 
+	"time"
+
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/aimarjs/kubernetes-rca/internal/ai"
 	"github.com/aimarjs/kubernetes-rca/internal/classifiers/deterministic"
 	"github.com/aimarjs/kubernetes-rca/internal/collectors"
 	"github.com/aimarjs/kubernetes-rca/internal/metrics"
 	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
-	"time"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -126,6 +127,11 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	}
 	// Note: We do not log raw evidence content to avoid logging unredacted data
 
+	// Ensure redaction is applied before any further processing or storage
+	// Even though logs are redacted during collection, we apply a final redaction pass
+	// to catch any secrets that might be in events or other fields
+	evidence, _ = ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+
 	// Extract components for classification
 	podSnapshot := evidence.PodSnapshot
 	eventSummary := evidence.EventSummary
@@ -181,9 +187,13 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	}
 
 	if shouldCallAI {
-		// Verify redaction was applied before calling AI
+		// Ensure redaction is applied before calling AI
 		// Per AI_GUIDELINES.md: "do not call AI if redaction not applied / cannot be confirmed"
-		redactionApplied := a.checkRedactionApplied(evidence)
+		evidence, redactionApplied := ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+		if !redactionApplied {
+			// Even if redaction wasn't applied, verify that no secrets are present
+			redactionApplied = a.checkRedactionApplied(evidence)
+		}
 		if !redactionApplied {
 			logger.Info("skipping AI analysis: redaction not confirmed")
 			aiMeta = &v1alpha1.AIMetadata{
@@ -263,6 +273,14 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	}
 
 	// Update incident status with complete evidence packet (includes logs with redaction)
+	// Ensure redaction is applied one final time before storage to catch any secrets
+	// that might have been missed in events or other fields
+	evidence, redactionApplied := ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+	if !redactionApplied && evidence.LogSummary != nil && len(evidence.LogSummary.Excerpts) > 0 {
+		// If logs exist but no redaction was applied, this is suspicious - redaction should have been applied during collection
+		logger.Info("no redaction applied to evidence before storage, but logs exist")
+	}
+
 	// Preserve existing summary fields
 	finalState := incident.Status.Summary.State
 	if finalState != v1alpha1.IncidentStateNeedsReview {
@@ -288,12 +306,12 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	}
 
 	logger.Info("incident analyzed", "category", classification.Category, "severity", classification.Severity, "confidence", classification.Confidence, "ai_used", shouldCallAI)
-	
+
 	// Record metrics
 	processingDuration := time.Since(startTime).Seconds()
 	metrics.RecordIncidentProcessingDuration(processingDuration)
 	metrics.RecordIncidentAnalyzed()
-	
+
 	return nil
 }
 
