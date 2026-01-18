@@ -127,12 +127,20 @@ func collectPreCrashLogs(
 		SinceTime:  &metav1.Time{Time: startTime},
 		Timestamps: true,
 		TailLines:  int64Ptr(int64(config.PreCrashMaxLines)),
+		// Pre-crash logs are usually from the previous container instance.
+		Previous: true,
 	}
 
 	req := clientset.CoreV1().Pods(namespace).GetLogs(podName, opts)
 	stream, err := req.Stream(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to stream pre-crash logs: %w", err)
+		// Fallback: if "previous" is not available (e.g. no restart yet), try current logs.
+		opts.Previous = false
+		req = clientset.CoreV1().Pods(namespace).GetLogs(podName, opts)
+		stream, err = req.Stream(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to stream pre-crash logs: %w", err)
+		}
 	}
 	defer stream.Close()
 

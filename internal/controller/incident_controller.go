@@ -169,9 +169,28 @@ func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (bool, string, string)
 			}
 		}
 
-		// Check for any restarts (restart count increment validation happens later)
+		// Check for restarts, but avoid creating incidents for very old restarts when the controller restarts.
+		// Without this, a controller restart can create lots of low-signal "Unknown" incidents simply because
+		// restartCount is non-zero from historical restarts.
 		if containerStatus.RestartCount > 0 {
-			return true, "Restart", containerStatus.Name
+			// Only trigger if we have evidence the last restart was recent.
+			// Use the controller's dedupe window as the default "freshness" threshold.
+			freshness := time.Duration(3600) * time.Second
+			if r.Config != nil && r.Config.DefaultDedupeWindowSeconds > 0 {
+				freshness = time.Duration(r.Config.DefaultDedupeWindowSeconds) * time.Second
+			}
+
+			if containerStatus.LastTerminationState.Terminated != nil && !containerStatus.LastTerminationState.Terminated.FinishedAt.IsZero() {
+				finishedAt := containerStatus.LastTerminationState.Terminated.FinishedAt.Time
+				if time.Since(finishedAt) <= freshness {
+					return true, "Restart", containerStatus.Name
+				}
+				// Old restart; ignore.
+				continue
+			}
+
+			// If we don't have termination timestamps, keep behavior conservative: ignore (avoids false positives).
+			continue
 		}
 	}
 

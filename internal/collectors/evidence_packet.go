@@ -77,7 +77,11 @@ func (b *EvidencePacketBuilder) Build(ctx context.Context) (*v1alpha1.EvidenceSn
 	evidence.PodSnapshot = podSnapshot
 
 	// 2. Collect events (required)
+	// Prefer the most recent observation time if available, because Kubernetes events are often short-lived.
 	incidentTime := b.incident.Spec.Trigger.FirstObservedAt
+	if b.incident.Status.Summary.LastObservedAt != nil && b.incident.Status.Summary.LastObservedAt.After(incidentTime.Time) {
+		incidentTime = *b.incident.Status.Summary.LastObservedAt
+	}
 	var eventWindowDuration time.Duration
 	if b.config.EventTimeWindow > 0 {
 		eventWindowDuration = time.Duration(b.config.EventTimeWindow) * time.Second

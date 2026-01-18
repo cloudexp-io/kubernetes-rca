@@ -12,7 +12,7 @@ This file tracks implementation work derived from `docs/incident_analysis_report
 
 ## Optimization opportunities (after correctness)
 
-- [ ] **Review Unknown classifications**: Investigate why many incidents end up as `Unknown` (false positives vs. insufficient evidence). Improve evidence collection/classifiers accordingly.
+- [x] **Review Unknown classifications**: Investigate why many incidents end up as `Unknown` (false positives vs. insufficient evidence). Improve evidence collection/classifiers accordingly.
 - [ ] **Review AI confidence thresholds**: Validate if default threshold (`0.8`) is appropriate for RCA; consider making it configurable and tuning based on results.
 - [ ] **Add AI usage metrics**: Track cost/value signals (AI called count, AI success rate, confidence improvement rate, time spent, error rates).
 

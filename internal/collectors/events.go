@@ -31,6 +31,8 @@ func CollectEvents(ctx context.Context, k8sClient client.Client, namespace strin
 		var eventTime metav1.Time
 		if !event.FirstTimestamp.IsZero() {
 			eventTime = event.FirstTimestamp
+		} else if !event.LastTimestamp.IsZero() {
+			eventTime = event.LastTimestamp
 		} else if !event.EventTime.IsZero() {
 			eventTime = metav1.NewTime(event.EventTime.Time)
 		} else {
