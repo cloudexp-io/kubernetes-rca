@@ -36,6 +36,11 @@ type NotificationResult struct {
 	// For Slack, this would be the thread timestamp (ts) for thread updates.
 	ExternalID string
 
+	// ThreadTS is the Slack thread timestamp (ts) for the root message.
+	// This is used to ensure all updates for an incident reply in the same thread.
+	// Only populated for Slack notifications.
+	ThreadTS string
+
 	// Error contains an error message if delivery failed.
 	Error string
 }
@@ -59,6 +64,7 @@ func RecordDelivery(incident *v1alpha1.Incident, notifierType, target string, re
 		NotifierType: notifierType,
 		Target:       target,
 		ExternalID:   result.ExternalID,
+		ThreadTS:     result.ThreadTS,
 		SentAt:       now,
 		Status:       status,
 	}

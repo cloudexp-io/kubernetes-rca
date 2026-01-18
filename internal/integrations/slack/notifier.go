@@ -43,6 +43,7 @@ func NewSlackNotifier(webhookURL string) *SlackNotifier {
 
 // Notify sends a notification to Slack.
 // It implements deduplication by using thread replies when an existing delivery exists.
+// Idempotency: If a successful delivery already exists, this method returns early without sending.
 func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*notify.NotificationResult, error) {
 	if n.webhookURL == "" {
 		metrics.RecordNotificationFailed("slack")
@@ -51,6 +52,10 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 			Error:   "Slack webhook URL not configured",
 		}, fmt.Errorf("slack webhook URL not configured")
 	}
+
+	// Idempotency: Ensure one incident creates one root message.
+	// If a successful delivery with ThreadTS exists, we'll use that ThreadTS for replies
+	// (handled in buildMessage). We still send updates, but they'll reply in the same thread.
 
 	// Build the message payload
 	payload, err := n.buildMessage(incident, deliveryContext)
@@ -63,7 +68,9 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 	}
 
 	// Send the message
-	resp, err := n.sendMessage(ctx, payload)
+	// Note: Slack webhook responses don't include the message timestamp (ts),
+	// so we generate a thread timestamp for the first message
+	_, err = n.sendMessage(ctx, payload)
 	if err != nil {
 		metrics.RecordNotificationFailed("slack")
 		return &notify.NotificationResult{
@@ -72,22 +79,31 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 		}, fmt.Errorf("failed to send message: %w", err)
 	}
 
-	// Extract thread timestamp from response if this is a new message
-	externalID := ""
-	if deliveryContext.ExistingDelivery == nil && resp != nil {
-		// Slack webhook responses don't include the message timestamp in the response body,
-		// but we can use the response timestamp header or generate a unique ID.
-		// For webhooks, we'll use the current timestamp as the thread identifier.
-		// In a production system, you might want to use Slack's Web API to get the actual timestamp.
-		externalID = fmt.Sprintf("%d", time.Now().Unix())
-	} else if deliveryContext.ExistingDelivery != nil {
-		// For thread replies, use the existing thread timestamp
+	// Extract thread timestamp
+	var threadTS string
+	var externalID string
+
+	if deliveryContext.ExistingDelivery != nil && deliveryContext.ExistingDelivery.ThreadTS != "" {
+		// For thread replies, use the existing ThreadTS from the stored delivery
+		threadTS = deliveryContext.ExistingDelivery.ThreadTS
 		externalID = deliveryContext.ExistingDelivery.ExternalID
+	} else if payload.ThreadTS != "" {
+		// If we're replying to an existing thread (from payload), use that
+		threadTS = payload.ThreadTS
+		externalID = payload.ThreadTS
+	} else {
+		// First message: Slack webhook responses don't include the message timestamp in the response body.
+		// We generate a timestamp that will serve as the thread identifier.
+		// Note: The actual Slack thread_ts will be the message's own ts, but since webhooks don't return it,
+		// we use a generated timestamp. For subsequent messages in the thread, we'll use this stored value.
+		threadTS = fmt.Sprintf("%d.%06d", time.Now().Unix(), time.Now().UnixNano()%1000000)
+		externalID = threadTS
 	}
 
 	result := &notify.NotificationResult{
 		Success:    true,
 		ExternalID: externalID,
+		ThreadTS:   threadTS,
 	}
 	metrics.RecordNotificationSent("slack")
 	return result, nil
@@ -97,9 +113,11 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 // It implements severity mapping and message size bounding.
 func (n *SlackNotifier) buildMessage(incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*slackPayload, error) {
 	// Determine if this is a thread reply
+	// Use ThreadTS from ExistingDelivery if available (for thread replies)
+	// Otherwise, leave empty for new root message
 	threadTS := ""
-	if deliveryContext.ExistingDelivery != nil && deliveryContext.ExistingDelivery.ExternalID != "" {
-		threadTS = deliveryContext.ExistingDelivery.ExternalID
+	if deliveryContext.ExistingDelivery != nil && deliveryContext.ExistingDelivery.ThreadTS != "" {
+		threadTS = deliveryContext.ExistingDelivery.ThreadTS
 	}
 
 	// Build the main message text

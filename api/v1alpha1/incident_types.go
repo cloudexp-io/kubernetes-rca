@@ -576,6 +576,12 @@ type NotificationDelivery struct {
 	// +optional
 	ExternalID string `json:"externalId,omitempty"`
 
+	// ThreadTS is the Slack thread timestamp (ts) for the root message.
+	// This is used to ensure all updates for an incident reply in the same thread.
+	// Only populated for Slack notifications.
+	// +optional
+	ThreadTS string `json:"threadTs,omitempty"`
+
 	// SentAt is when the notification was sent.
 	// +kubebuilder:validation:Required
 	SentAt metav1.Time `json:"sentAt"`
