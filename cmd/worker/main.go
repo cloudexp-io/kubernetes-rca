@@ -181,7 +181,7 @@ func main() {
 		MaxIncidentAge:   cfg.MaxIncidentAge(),
 		TargetNamespaces: cfg.TargetNamespaces,
 		RetryConfig:      worker.DefaultRetryConfig(),
-	}).SetupWithManager(mgr); err != nil {
+	}).SetupWithManager(mgr, cfg.MaxConcurrentReconciles); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Incident")
 		os.Exit(1)
 	}
@@ -192,6 +192,10 @@ func main() {
 	} else {
 		setupLog.Info("processing incidents from all namespaces (no filter configured)")
 	}
+
+	// Log concurrency configuration
+	setupLog.Info("worker concurrency configured",
+		"maxConcurrentReconciles", cfg.MaxConcurrentReconciles)
 
 	// Health check: basic liveness probe
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {

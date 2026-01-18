@@ -59,15 +59,21 @@ type Config struct {
 	// If empty, all namespaces are monitored. If specified, only these namespaces are processed.
 	// Default: "" (all namespaces)
 	TargetNamespaces []string
+
+	// MaxConcurrentReconciles is the maximum number of concurrent reconciles for the worker.
+	// Higher values increase throughput but may increase resource usage and API load.
+	// Default: 5
+	MaxConcurrentReconciles int
 }
 
-// Load reads configuration from environment variables.
+	// Load reads configuration from environment variables.
 func Load() *Config {
 	cfg := &Config{
 		DefaultDedupeWindowSeconds: 3600,  // Default: 1 hour
 		AIEnabled:                  false,  // Default: disabled
 		AIConfidenceThreshold:      0.8,    // Default: 0.8 per AI_GUIDELINES.md
 		MaxIncidentAgeSeconds:      86400,  // Default: 24 hours
+		MaxConcurrentReconciles:    5,      // Default: 5 concurrent reconciles
 	}
 
 	if val := os.Getenv("DEDUPE_WINDOW_SECONDS"); val != "" {
@@ -144,6 +150,13 @@ func Load() *Config {
 			if ns != "" {
 				cfg.TargetNamespaces = append(cfg.TargetNamespaces, ns)
 			}
+		}
+	}
+
+	// Worker concurrency configuration
+	if val := os.Getenv("WORKER_MAX_CONCURRENT_RECONCILES"); val != "" {
+		if reconciles, err := strconv.Atoi(val); err == nil && reconciles > 0 {
+			cfg.MaxConcurrentReconciles = reconciles
 		}
 	}
 

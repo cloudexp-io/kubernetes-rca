@@ -14,6 +14,7 @@ import (
 	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
@@ -267,8 +268,23 @@ func (r *IncidentReconciler) patchIncidentToNeedsReview(ctx context.Context, inc
 }
 
 // SetupWithManager sets up the controller with the Manager.
-func (r *IncidentReconciler) SetupWithManager(mgr ctrl.Manager) error {
-	return ctrl.NewControllerManagedBy(mgr).
-		For(&v1alpha1.Incident{}).
-		Complete(r)
+// If maxConcurrentReconciles is > 0, it will be used to configure concurrency.
+// Otherwise, controller-runtime defaults will be used (typically 1).
+//
+// Context cancellation during graceful shutdown:
+// - Controller-runtime passes a context with cancellation to Reconcile
+// - When manager shuts down (via ctrl.SetupSignalHandler()), the context is cancelled
+// - All long-running operations should respect ctx.Done() to ensure graceful shutdown
+// - Status updates use client.MergeFrom() for safe partial updates, preventing inconsistent state
+func (r *IncidentReconciler) SetupWithManager(mgr ctrl.Manager, maxConcurrentReconciles int) error {
+	builder := ctrl.NewControllerManagedBy(mgr).
+		For(&v1alpha1.Incident{})
+	
+	// Configure concurrency if specified (controller-runtime default is typically 1)
+	if maxConcurrentReconciles > 0 {
+		// WithOptions accepts controller.Options which includes MaxConcurrentReconciles
+		builder = builder.WithOptions(controller.Options{MaxConcurrentReconciles: maxConcurrentReconciles})
+	}
+	
+	return builder.Complete(r)
 }
