@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ type Config struct {
 	// DefaultDedupeWindowSeconds is the default deduplication window in seconds.
 	// If an incident with the same key occurs within this window, it updates the existing incident.
 	// Default: 3600 (1 hour)
+	// Minimum: 0
 	DefaultDedupeWindowSeconds int64
 
 	// AIEnabled controls whether AI-assisted analysis is enabled.
@@ -21,10 +23,12 @@ type Config struct {
 	// AIConfidenceThreshold is the minimum confidence threshold for deterministic classification.
 	// If deterministic classification confidence is below this threshold, AI will be called.
 	// Default: 0.8
+	// Range: 0.0 to 1.0
 	AIConfidenceThreshold float64
 
 	// AIProvider specifies which AI provider to use: "vertex", "openai", or "anthropic"
 	// Default: "vertex"
+	// Valid values: "vertex", "openai", "anthropic"
 	AIProvider string
 
 	// AIAPIKeySecretName is the name of the Kubernetes Secret containing the API key.
@@ -53,6 +57,7 @@ type Config struct {
 	// MaxIncidentAgeSeconds is the maximum age (in seconds) for existing "Pending" incidents
 	// to be processed on worker startup. Incidents older than this will be skipped.
 	// Default: 86400 (24 hours)
+	// Minimum: 0
 	MaxIncidentAgeSeconds int64
 
 	// TargetNamespaces is a comma-separated list of namespaces to monitor for incidents.
@@ -63,33 +68,109 @@ type Config struct {
 	// MaxConcurrentReconciles is the maximum number of concurrent reconciles for the worker.
 	// Higher values increase throughput but may increase resource usage and API load.
 	// Default: 5
+	// Minimum: 1
 	MaxConcurrentReconciles int
+
+	// EvidenceCaps configures evidence collection limits.
+	EvidenceCaps EvidenceCaps
+
+	// SeverityThreshold is the default minimum severity required to send notifications.
+	// Default: "Warning"
+	// Valid values: "Info", "Warning", "Critical"
+	SeverityThreshold string
+
+	// Notifiers is a comma-separated list of notifier types to enable.
+	// Default: "" (no notifiers enabled)
+	// Valid values: "slack", "pagerduty", "alertmanager"
+	Notifiers []string
 }
 
-	// Load reads configuration from environment variables.
-func Load() *Config {
+// EvidenceCaps configures evidence collection limits.
+type EvidenceCaps struct {
+	// EventTimeWindowSeconds is the time window around the incident to collect events.
+	// Default: 600 (10 minutes)
+	// Minimum: 0
+	EventTimeWindowSeconds int64
+
+	// MaxEvents is the maximum number of events to collect.
+	// Default: 30
+	// Minimum: 1
+	MaxEvents int
+
+	// LogPreCrashWindowSeconds is the time window before termination to collect logs.
+	// Default: 300 (5 minutes)
+	// Minimum: 0
+	LogPreCrashWindowSeconds int64
+
+	// LogPreCrashMaxLines is the maximum number of lines to collect before termination.
+	// Default: 500
+	// Minimum: 1
+	LogPreCrashMaxLines int
+
+	// LogPostStartWindowSeconds is the time window after restart to collect logs.
+	// Default: 60 (1 minute)
+	// Minimum: 0
+	LogPostStartWindowSeconds int64
+
+	// LogPostStartMaxLines is the maximum number of lines to collect after restart.
+	// Default: 100
+	// Minimum: 1
+	LogPostStartMaxLines int
+
+	// LogMaxTotalSizeBytes is the maximum total size in bytes for all log excerpts.
+	// Default: 131072 (128KB)
+	// Minimum: 1024 (1KB)
+	LogMaxTotalSizeBytes int
+}
+
+// Load reads configuration from environment variables and validates it.
+// Returns an error if validation fails (fail-fast behavior).
+func Load() (*Config, error) {
 	cfg := &Config{
 		DefaultDedupeWindowSeconds: 3600,  // Default: 1 hour
 		AIEnabled:                  false,  // Default: disabled
 		AIConfidenceThreshold:      0.8,    // Default: 0.8 per AI_GUIDELINES.md
 		MaxIncidentAgeSeconds:      86400,  // Default: 24 hours
 		MaxConcurrentReconciles:    5,      // Default: 5 concurrent reconciles
+		SeverityThreshold:          "Warning", // Default: Warning
+		EvidenceCaps: EvidenceCaps{
+			EventTimeWindowSeconds:     600,    // Default: 10 minutes
+			MaxEvents:                  30,     // Default: 30 events
+			LogPreCrashWindowSeconds:   300,    // Default: 5 minutes
+			LogPreCrashMaxLines:        500,    // Default: 500 lines
+			LogPostStartWindowSeconds:  60,     // Default: 1 minute
+			LogPostStartMaxLines:       100,    // Default: 100 lines
+			LogMaxTotalSizeBytes:       131072, // Default: 128KB
+		},
 	}
 
+	// Parse dedupe window
 	if val := os.Getenv("DEDUPE_WINDOW_SECONDS"); val != "" {
-		if seconds, err := strconv.ParseInt(val, 10, 64); err == nil && seconds >= 0 {
-			cfg.DefaultDedupeWindowSeconds = seconds
+		seconds, err := strconv.ParseInt(val, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid DEDUPE_WINDOW_SECONDS %q: %w", val, err)
 		}
+		if seconds < 0 {
+			return nil, fmt.Errorf("DEDUPE_WINDOW_SECONDS must be >= 0, got %d", seconds)
+		}
+		cfg.DefaultDedupeWindowSeconds = seconds
 	}
 
+	// Parse AI enabled
 	if val := os.Getenv("AI_ENABLED"); val != "" {
 		cfg.AIEnabled = val == "true" || val == "1"
 	}
 
+	// Parse AI confidence threshold
 	if val := os.Getenv("AI_CONFIDENCE_THRESHOLD"); val != "" {
-		if threshold, err := strconv.ParseFloat(val, 64); err == nil && threshold >= 0.0 && threshold <= 1.0 {
-			cfg.AIConfidenceThreshold = threshold
+		threshold, err := strconv.ParseFloat(val, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid AI_CONFIDENCE_THRESHOLD %q: %w", val, err)
 		}
+		if threshold < 0.0 || threshold > 1.0 {
+			return nil, fmt.Errorf("AI_CONFIDENCE_THRESHOLD must be between 0.0 and 1.0, got %f", threshold)
+		}
+		cfg.AIConfidenceThreshold = threshold
 	}
 
 	// AI Provider configuration
@@ -132,9 +213,14 @@ func Load() *Config {
 
 	// Worker configuration
 	if val := os.Getenv("WORKER_MAX_INCIDENT_AGE_SECONDS"); val != "" {
-		if seconds, err := strconv.ParseInt(val, 10, 64); err == nil && seconds >= 0 {
-			cfg.MaxIncidentAgeSeconds = seconds
+		seconds, err := strconv.ParseInt(val, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid WORKER_MAX_INCIDENT_AGE_SECONDS %q: %w", val, err)
 		}
+		if seconds < 0 {
+			return nil, fmt.Errorf("WORKER_MAX_INCIDENT_AGE_SECONDS must be >= 0, got %d", seconds)
+		}
+		cfg.MaxIncidentAgeSeconds = seconds
 	}
 
 	// Target namespaces configuration (comma-separated list)
@@ -155,12 +241,212 @@ func Load() *Config {
 
 	// Worker concurrency configuration
 	if val := os.Getenv("WORKER_MAX_CONCURRENT_RECONCILES"); val != "" {
-		if reconciles, err := strconv.Atoi(val); err == nil && reconciles > 0 {
-			cfg.MaxConcurrentReconciles = reconciles
+		reconciles, err := strconv.Atoi(val)
+		if err != nil {
+			return nil, fmt.Errorf("invalid WORKER_MAX_CONCURRENT_RECONCILES %q: %w", val, err)
+		}
+		if reconciles < 1 {
+			return nil, fmt.Errorf("WORKER_MAX_CONCURRENT_RECONCILES must be >= 1, got %d", reconciles)
+		}
+		cfg.MaxConcurrentReconciles = reconciles
+	}
+
+	// Evidence caps configuration
+	if val := os.Getenv("EVIDENCE_EVENT_TIME_WINDOW_SECONDS"); val != "" {
+		seconds, err := strconv.ParseInt(val, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EVIDENCE_EVENT_TIME_WINDOW_SECONDS %q: %w", val, err)
+		}
+		if seconds < 0 {
+			return nil, fmt.Errorf("EVIDENCE_EVENT_TIME_WINDOW_SECONDS must be >= 0, got %d", seconds)
+		}
+		cfg.EvidenceCaps.EventTimeWindowSeconds = seconds
+	}
+
+	if val := os.Getenv("EVIDENCE_MAX_EVENTS"); val != "" {
+		maxEvents, err := strconv.Atoi(val)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EVIDENCE_MAX_EVENTS %q: %w", val, err)
+		}
+		if maxEvents < 1 {
+			return nil, fmt.Errorf("EVIDENCE_MAX_EVENTS must be >= 1, got %d", maxEvents)
+		}
+		cfg.EvidenceCaps.MaxEvents = maxEvents
+	}
+
+	if val := os.Getenv("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS"); val != "" {
+		seconds, err := strconv.ParseInt(val, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS %q: %w", val, err)
+		}
+		if seconds < 0 {
+			return nil, fmt.Errorf("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS must be >= 0, got %d", seconds)
+		}
+		cfg.EvidenceCaps.LogPreCrashWindowSeconds = seconds
+	}
+
+	if val := os.Getenv("EVIDENCE_LOG_PRE_CRASH_MAX_LINES"); val != "" {
+		maxLines, err := strconv.Atoi(val)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EVIDENCE_LOG_PRE_CRASH_MAX_LINES %q: %w", val, err)
+		}
+		if maxLines < 1 {
+			return nil, fmt.Errorf("EVIDENCE_LOG_PRE_CRASH_MAX_LINES must be >= 1, got %d", maxLines)
+		}
+		cfg.EvidenceCaps.LogPreCrashMaxLines = maxLines
+	}
+
+	if val := os.Getenv("EVIDENCE_LOG_POST_START_WINDOW_SECONDS"); val != "" {
+		seconds, err := strconv.ParseInt(val, 10, 64)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EVIDENCE_LOG_POST_START_WINDOW_SECONDS %q: %w", val, err)
+		}
+		if seconds < 0 {
+			return nil, fmt.Errorf("EVIDENCE_LOG_POST_START_WINDOW_SECONDS must be >= 0, got %d", seconds)
+		}
+		cfg.EvidenceCaps.LogPostStartWindowSeconds = seconds
+	}
+
+	if val := os.Getenv("EVIDENCE_LOG_POST_START_MAX_LINES"); val != "" {
+		maxLines, err := strconv.Atoi(val)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EVIDENCE_LOG_POST_START_MAX_LINES %q: %w", val, err)
+		}
+		if maxLines < 1 {
+			return nil, fmt.Errorf("EVIDENCE_LOG_POST_START_MAX_LINES must be >= 1, got %d", maxLines)
+		}
+		cfg.EvidenceCaps.LogPostStartMaxLines = maxLines
+	}
+
+	if val := os.Getenv("EVIDENCE_LOG_MAX_TOTAL_SIZE_BYTES"); val != "" {
+		maxBytes, err := strconv.Atoi(val)
+		if err != nil {
+			return nil, fmt.Errorf("invalid EVIDENCE_LOG_MAX_TOTAL_SIZE_BYTES %q: %w", val, err)
+		}
+		if maxBytes < 1024 {
+			return nil, fmt.Errorf("EVIDENCE_LOG_MAX_TOTAL_SIZE_BYTES must be >= 1024, got %d", maxBytes)
+		}
+		cfg.EvidenceCaps.LogMaxTotalSizeBytes = maxBytes
+	}
+
+	// Severity threshold configuration
+	if val := os.Getenv("SEVERITY_THRESHOLD"); val != "" {
+		cfg.SeverityThreshold = val
+	}
+
+	// Notifier selection configuration (comma-separated list)
+	if val := os.Getenv("NOTIFIERS"); val != "" {
+		notifiers := strings.Split(val, ",")
+		// Trim whitespace from each notifier
+		for i, n := range notifiers {
+			notifiers[i] = strings.TrimSpace(n)
+		}
+		// Filter out empty strings
+		cfg.Notifiers = make([]string, 0, len(notifiers))
+		for _, n := range notifiers {
+			if n != "" {
+				cfg.Notifiers = append(cfg.Notifiers, n)
+			}
 		}
 	}
 
-	return cfg
+	// Validate the configuration
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("configuration validation failed: %w", err)
+	}
+
+	return cfg, nil
+}
+
+// Validate validates the configuration and returns an error if invalid.
+// This implements fail-fast validation to catch configuration errors early.
+func (c *Config) Validate() error {
+	// Validate dedupe window
+	if c.DefaultDedupeWindowSeconds < 0 {
+		return fmt.Errorf("DefaultDedupeWindowSeconds must be >= 0, got %d", c.DefaultDedupeWindowSeconds)
+	}
+
+	// Validate AI confidence threshold
+	if c.AIConfidenceThreshold < 0.0 || c.AIConfidenceThreshold > 1.0 {
+		return fmt.Errorf("AIConfidenceThreshold must be between 0.0 and 1.0, got %f", c.AIConfidenceThreshold)
+	}
+
+	// Validate AI provider
+	validProviders := map[string]bool{
+		"vertex":    true,
+		"openai":    true,
+		"anthropic": true,
+	}
+	if c.AIProvider != "" && !validProviders[c.AIProvider] {
+		return fmt.Errorf("AIProvider must be one of [vertex, openai, anthropic], got %q", c.AIProvider)
+	}
+
+	// Validate AI provider requirements
+	if c.AIEnabled {
+		if c.AIProvider == "vertex" && c.GCPProjectID == "" {
+			return fmt.Errorf("GCP_PROJECT_ID is required when AI_ENABLED=true and AI_PROVIDER=vertex")
+		}
+		if (c.AIProvider == "openai" || c.AIProvider == "anthropic") && c.AIAPIKeySecretName == "" {
+			return fmt.Errorf("AI_API_KEY_SECRET_NAME is required when AI_ENABLED=true and AI_PROVIDER=%s", c.AIProvider)
+		}
+	}
+
+	// Validate max incident age
+	if c.MaxIncidentAgeSeconds < 0 {
+		return fmt.Errorf("MaxIncidentAgeSeconds must be >= 0, got %d", c.MaxIncidentAgeSeconds)
+	}
+
+	// Validate concurrency
+	if c.MaxConcurrentReconciles < 1 {
+		return fmt.Errorf("MaxConcurrentReconciles must be >= 1, got %d", c.MaxConcurrentReconciles)
+	}
+
+	// Validate evidence caps
+	if c.EvidenceCaps.EventTimeWindowSeconds < 0 {
+		return fmt.Errorf("EvidenceCaps.EventTimeWindowSeconds must be >= 0, got %d", c.EvidenceCaps.EventTimeWindowSeconds)
+	}
+	if c.EvidenceCaps.MaxEvents < 1 {
+		return fmt.Errorf("EvidenceCaps.MaxEvents must be >= 1, got %d", c.EvidenceCaps.MaxEvents)
+	}
+	if c.EvidenceCaps.LogPreCrashWindowSeconds < 0 {
+		return fmt.Errorf("EvidenceCaps.LogPreCrashWindowSeconds must be >= 0, got %d", c.EvidenceCaps.LogPreCrashWindowSeconds)
+	}
+	if c.EvidenceCaps.LogPreCrashMaxLines < 1 {
+		return fmt.Errorf("EvidenceCaps.LogPreCrashMaxLines must be >= 1, got %d", c.EvidenceCaps.LogPreCrashMaxLines)
+	}
+	if c.EvidenceCaps.LogPostStartWindowSeconds < 0 {
+		return fmt.Errorf("EvidenceCaps.LogPostStartWindowSeconds must be >= 0, got %d", c.EvidenceCaps.LogPostStartWindowSeconds)
+	}
+	if c.EvidenceCaps.LogPostStartMaxLines < 1 {
+		return fmt.Errorf("EvidenceCaps.LogPostStartMaxLines must be >= 1, got %d", c.EvidenceCaps.LogPostStartMaxLines)
+	}
+	if c.EvidenceCaps.LogMaxTotalSizeBytes < 1024 {
+		return fmt.Errorf("EvidenceCaps.LogMaxTotalSizeBytes must be >= 1024, got %d", c.EvidenceCaps.LogMaxTotalSizeBytes)
+	}
+
+	// Validate severity threshold
+	validSeverities := map[string]bool{
+		"Info":     true,
+		"Warning":  true,
+		"Critical": true,
+	}
+	if c.SeverityThreshold != "" && !validSeverities[c.SeverityThreshold] {
+		return fmt.Errorf("SeverityThreshold must be one of [Info, Warning, Critical], got %q", c.SeverityThreshold)
+	}
+
+	// Validate notifiers
+	validNotifiers := map[string]bool{
+		"slack":        true,
+		"pagerduty":    true,
+		"alertmanager": true,
+	}
+	for _, notifier := range c.Notifiers {
+		if !validNotifiers[notifier] {
+			return fmt.Errorf("Notifiers must be one or more of [slack, pagerduty, alertmanager], got %q", notifier)
+		}
+	}
+
+	return nil
 }
 
 // DedupeWindow returns the deduplication window duration.

@@ -72,7 +72,11 @@ func main() {
 	}
 
 	// Load configuration
-	cfg := config.Load()
+	cfg, err := config.Load()
+	if err != nil {
+		setupLog.Error(err, "failed to load configuration")
+		os.Exit(1)
+	}
 
 	// Initialize AI provider if enabled
 	var aiProvider ai.Provider
