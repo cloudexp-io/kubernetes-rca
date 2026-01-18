@@ -180,6 +180,7 @@ func main() {
 		Analyzer:         analyzer,
 		MaxIncidentAge:   cfg.MaxIncidentAge(),
 		TargetNamespaces: cfg.TargetNamespaces,
+		RetryConfig:      worker.DefaultRetryConfig(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Incident")
 		os.Exit(1)

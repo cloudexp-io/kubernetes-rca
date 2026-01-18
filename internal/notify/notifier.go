@@ -2,6 +2,7 @@ package notify
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -97,6 +98,32 @@ func RecordDelivery(incident *v1alpha1.Incident, notifierType, target string, re
 		}
 		incident.Status.Notifications = append(incident.Status.Notifications, delivery)
 	}
+}
+
+// RecordDeliveryWithFingerprint records a notification delivery with fingerprint awareness.
+// The fingerprint is used for idempotency checks - if a notification with the same fingerprint
+// already exists, this function will still record the new delivery but the fingerprint helps
+// identify duplicate notifications.
+//
+// The fingerprint is combined with ExternalID in the format: "externalID|fp:fingerprint"
+// If ExternalID is empty, only the fingerprint is stored.
+func RecordDeliveryWithFingerprint(incident *v1alpha1.Incident, notifierType, target string, result *NotificationResult, fingerprint string) {
+	// Combine external ID with fingerprint for deduplication
+	combinedExternalID := result.ExternalID
+	if fingerprint != "" {
+		if combinedExternalID != "" {
+			combinedExternalID = fmt.Sprintf("%s|fp:%s", combinedExternalID, fingerprint)
+		} else {
+			combinedExternalID = fingerprint
+		}
+	}
+
+	// Create a copy of result with combined ExternalID
+	resultWithFingerprint := *result
+	resultWithFingerprint.ExternalID = combinedExternalID
+
+	// Use existing RecordDelivery logic
+	RecordDelivery(incident, notifierType, target, &resultWithFingerprint)
 }
 
 // FindExistingDelivery finds an existing notification delivery for the given notifier type and target.

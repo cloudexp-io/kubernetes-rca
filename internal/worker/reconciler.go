@@ -2,14 +2,26 @@ package worker
 
 import (
 	"context"
+	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/util/retry"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+)
+
+const (
+	// AnnotationRetryCount tracks the number of retry attempts for an incident
+	AnnotationRetryCount = "rca.aimarjs.io/retry-count"
+	// AnnotationLastRetryAt tracks when the last retry attempt occurred
+	AnnotationLastRetryAt = "rca.aimarjs.io/last-retry-at"
 )
 
 // IncidentReconciler reconciles Incident objects with Pending state.
@@ -19,6 +31,7 @@ type IncidentReconciler struct {
 	Analyzer         *Analyzer
 	MaxIncidentAge   time.Duration
 	TargetNamespaces []string
+	RetryConfig      RetryConfig
 }
 
 // +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;update;patch
@@ -85,13 +98,172 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	logger.Info("processing pending incident", "incident", incident.Name, "age", age.String())
 
+	// Get current retry count from annotations
+	retryCount := r.getRetryCount(&incident)
+	retryConfig := r.RetryConfig
+	if retryConfig.MaxRetries == 0 {
+		retryConfig = DefaultRetryConfig()
+	}
+
+	// Check if we've exceeded max retries
+	if !ShouldRetry(retryCount, retryConfig) {
+		logger.Info("max retries exceeded, transitioning incident to NeedsReview",
+			"incident", incident.Name,
+			"retryCount", retryCount,
+			"maxRetries", retryConfig.MaxRetries)
+
+		// Transition to NeedsReview state per AI_GUIDELINES.md
+		if err := r.patchIncidentToNeedsReview(ctx, &incident, fmt.Sprintf("max retries (%d) exceeded", retryConfig.MaxRetries)); err != nil {
+			logger.Error(err, "failed to transition incident to NeedsReview", "incident", incident.Name)
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, nil
+	}
+
+	// If this is a retry (retryCount > 0), apply exponential backoff with jitter
+	// Controller-runtime will requeue after the returned RequeueAfter duration
+	if retryCount > 0 {
+		delay := RetrySchedule(retryCount-1, retryConfig)
+		logger.Info("retrying incident analysis with exponential backoff",
+			"incident", incident.Name,
+			"retryCount", retryCount,
+			"delay", delay.String())
+
+		// Update last retry timestamp in annotation
+		if err := r.updateRetryAnnotations(ctx, &incident, retryCount, time.Now()); err != nil {
+			logger.Error(err, "failed to update retry annotations", "incident", incident.Name)
+			// Continue anyway - annotation update failure shouldn't block retry
+		}
+
+		return ctrl.Result{RequeueAfter: delay}, nil
+	}
+
 	// Analyze the incident
-	if err := r.Analyzer.Analyze(ctx, &incident); err != nil {
-		logger.Error(err, "failed to analyze incident", "incident", incident.Name)
-		return ctrl.Result{}, err
+	err := r.Analyzer.Analyze(ctx, &incident)
+	if err != nil {
+		logger.Error(err, "failed to analyze incident", "incident", incident.Name, "retryCount", retryCount)
+
+		// Increment retry count for next attempt
+		newRetryCount := retryCount + 1
+		if err := r.updateRetryAnnotations(ctx, &incident, newRetryCount, time.Now()); err != nil {
+			logger.Error(err, "failed to update retry annotations", "incident", incident.Name)
+		}
+
+		// Check if we've exceeded max retries after incrementing
+		if !ShouldRetry(newRetryCount, retryConfig) {
+			logger.Info("max retries exceeded after failure, transitioning incident to NeedsReview",
+				"incident", incident.Name,
+				"retryCount", newRetryCount,
+				"maxRetries", retryConfig.MaxRetries)
+
+			// Transition to NeedsReview state
+			if patchErr := r.patchIncidentToNeedsReview(ctx, &incident, fmt.Sprintf("analysis failed after %d retries: %v", newRetryCount, err)); patchErr != nil {
+				logger.Error(patchErr, "failed to transition incident to NeedsReview", "incident", incident.Name)
+				return ctrl.Result{}, fmt.Errorf("analysis failed and failed to transition to NeedsReview: %w", patchErr)
+			}
+			return ctrl.Result{}, nil
+		}
+
+		// Calculate backoff delay for next retry
+		delay := RetrySchedule(retryCount, retryConfig)
+		return ctrl.Result{RequeueAfter: delay}, nil
+	}
+
+	// Success - clear retry annotations
+	if retryCount > 0 {
+		if err := r.clearRetryAnnotations(ctx, &incident); err != nil {
+			logger.Error(err, "failed to clear retry annotations after success", "incident", incident.Name)
+			// Non-fatal - incident was successfully analyzed
+		}
 	}
 
 	return ctrl.Result{}, nil
+}
+
+// getRetryCount extracts the retry count from incident annotations
+func (r *IncidentReconciler) getRetryCount(incident *v1alpha1.Incident) int {
+	if incident.Annotations == nil {
+		return 0
+	}
+	if countStr, ok := incident.Annotations[AnnotationRetryCount]; ok {
+		if count, err := strconv.Atoi(countStr); err == nil {
+			return count
+		}
+	}
+	return 0
+}
+
+// updateRetryAnnotations updates retry-related annotations on the incident
+func (r *IncidentReconciler) updateRetryAnnotations(ctx context.Context, incident *v1alpha1.Incident, retryCount int, lastRetryAt time.Time) error {
+	key := client.ObjectKeyFromObject(incident)
+	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
+		var current v1alpha1.Incident
+		if err := r.Get(ctx, key, &current); err != nil {
+			return err
+		}
+		base := current.DeepCopy()
+
+		// Initialize annotations map if needed
+		if current.Annotations == nil {
+			current.Annotations = make(map[string]string)
+		}
+		current.Annotations[AnnotationRetryCount] = strconv.Itoa(retryCount)
+		current.Annotations[AnnotationLastRetryAt] = lastRetryAt.Format(time.RFC3339)
+
+		return r.Patch(ctx, &current, client.MergeFrom(base))
+	})
+}
+
+// clearRetryAnnotations removes retry-related annotations from the incident
+func (r *IncidentReconciler) clearRetryAnnotations(ctx context.Context, incident *v1alpha1.Incident) error {
+	key := client.ObjectKeyFromObject(incident)
+	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
+		var current v1alpha1.Incident
+		if err := r.Get(ctx, key, &current); err != nil {
+			return err
+		}
+		base := current.DeepCopy()
+
+		if current.Annotations != nil {
+			delete(current.Annotations, AnnotationRetryCount)
+			delete(current.Annotations, AnnotationLastRetryAt)
+		}
+
+		return r.Patch(ctx, &current, client.MergeFrom(base))
+	})
+}
+
+// patchIncidentToNeedsReview transitions the incident to NeedsReview state
+func (r *IncidentReconciler) patchIncidentToNeedsReview(ctx context.Context, incident *v1alpha1.Incident, reason string) error {
+	key := client.ObjectKeyFromObject(incident)
+	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
+		var current v1alpha1.Incident
+		if err := r.Get(ctx, key, &current); err != nil {
+			return err
+		}
+		base := current.DeepCopy()
+
+		// Update status to NeedsReview
+		current.Status.Summary.State = v1alpha1.IncidentStateNeedsReview
+		current.Status.Summary.LastUpdatedAt = metav1.Now()
+
+		// Ensure AI metadata exists and record the error
+		if current.Status.AI == nil {
+			current.Status.AI = &v1alpha1.AIMetadata{
+				Errors: []string{reason},
+			}
+		} else {
+			// Append error to existing errors (cap at 10 per API validation)
+			if len(current.Status.AI.Errors) < 10 {
+				current.Status.AI.Errors = append(current.Status.AI.Errors, reason)
+			} else {
+				// Replace oldest error if at capacity
+				current.Status.AI.Errors = append(current.Status.AI.Errors[1:], reason)
+			}
+		}
+
+		return r.Status().Patch(ctx, &current, client.MergeFrom(base))
+	})
 }
 
 // SetupWithManager sets up the controller with the Manager.
