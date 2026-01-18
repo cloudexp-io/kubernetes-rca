@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/metrics"
 	"k8s.io/client-go/kubernetes"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -72,6 +73,7 @@ func (b *EvidencePacketBuilder) Build(ctx context.Context) (*v1alpha1.EvidenceSn
 	// 1. Collect pod snapshot (required)
 	podSnapshot, err := CollectPodSnapshot(ctx, b.k8sClient, b.namespace, b.podName, b.containerName)
 	if err != nil {
+		metrics.RecordEvidenceCollectionFailure()
 		return nil, err
 	}
 	evidence.PodSnapshot = podSnapshot
@@ -91,7 +93,8 @@ func (b *EvidencePacketBuilder) Build(ctx context.Context) (*v1alpha1.EvidenceSn
 
 	eventSummary, err := CollectEvents(ctx, b.k8sClient, b.namespace, incidentTime, eventWindowDuration, b.config.MaxEvents)
 	if err != nil {
-		// Continue even if events collection fails
+		// Continue even if events collection fails, but record the failure
+		metrics.RecordEvidenceCollectionFailure()
 	} else {
 		evidence.EventSummary = eventSummary
 	}
@@ -112,6 +115,8 @@ func (b *EvidencePacketBuilder) Build(ctx context.Context) (*v1alpha1.EvidenceSn
 		if err != nil {
 			// Logs may not be available (pod already deleted, etc.)
 			// Continue without logs - this is acceptable for deterministic classification
+			// But record the failure for metrics
+			metrics.RecordEvidenceCollectionFailure()
 		} else {
 			evidence.LogSummary = logSummary
 		}

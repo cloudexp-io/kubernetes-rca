@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/metrics"
 	"github.com/aimarjs/kubernetes-rca/internal/notify"
 )
 
@@ -44,6 +45,7 @@ func NewSlackNotifier(webhookURL string) *SlackNotifier {
 // It implements deduplication by using thread replies when an existing delivery exists.
 func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*notify.NotificationResult, error) {
 	if n.webhookURL == "" {
+		metrics.RecordNotificationFailed("slack")
 		return &notify.NotificationResult{
 			Success: false,
 			Error:   "Slack webhook URL not configured",
@@ -53,6 +55,7 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 	// Build the message payload
 	payload, err := n.buildMessage(incident, deliveryContext)
 	if err != nil {
+		metrics.RecordNotificationFailed("slack")
 		return &notify.NotificationResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to build message: %v", err),
@@ -62,6 +65,7 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 	// Send the message
 	resp, err := n.sendMessage(ctx, payload)
 	if err != nil {
+		metrics.RecordNotificationFailed("slack")
 		return &notify.NotificationResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to send message: %v", err),
@@ -81,10 +85,12 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 		externalID = deliveryContext.ExistingDelivery.ExternalID
 	}
 
-	return &notify.NotificationResult{
+	result := &notify.NotificationResult{
 		Success:    true,
 		ExternalID: externalID,
-	}, nil
+	}
+	metrics.RecordNotificationSent("slack")
+	return result, nil
 }
 
 // buildMessage constructs a Slack message payload from an incident.

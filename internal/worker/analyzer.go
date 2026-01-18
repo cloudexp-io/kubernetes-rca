@@ -8,6 +8,8 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/ai"
 	"github.com/aimarjs/kubernetes-rca/internal/classifiers/deterministic"
 	"github.com/aimarjs/kubernetes-rca/internal/collectors"
+	"github.com/aimarjs/kubernetes-rca/internal/metrics"
+	"time"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -75,6 +77,7 @@ func (a *Analyzer) patchIncidentStatus(ctx context.Context, key client.ObjectKey
 
 // Analyze processes a Pending incident by collecting evidence and running deterministic classification.
 func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) error {
+	startTime := time.Now()
 	logger := log.FromContext(ctx).WithValues("incident", incident.Name)
 
 	// Update state to CollectingEvidence
@@ -117,6 +120,7 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	evidence, err := evidenceBuilder.Build(ctx)
 	if err != nil {
 		logger.Error(err, "failed to build evidence packet", "pod", podName)
+		metrics.RecordEvidenceCollectionFailure()
 		return fmt.Errorf("failed to build evidence packet: %w", err)
 	}
 
@@ -203,9 +207,14 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 
 		// Call AI provider for analysis
 		logger.Info("calling AI provider for analysis", "deterministic_confidence", classification.Confidence, "threshold", a.aiConfidenceThreshold)
+		aiStartTime := time.Now()
+		metrics.RecordAICall(a.aiProviderName)
 		aiResult, err := a.aiProvider.Analyze(ctx, evidence)
+		aiLatency := time.Since(aiStartTime).Seconds()
+		metrics.RecordAILatency(a.aiProviderName, aiLatency)
 		if err != nil {
 			logger.Error(err, "AI analysis failed", "incident", incident.Name)
+			metrics.RecordAICallFailure(a.aiProviderName)
 			// Store error in AI metadata but continue with deterministic classification
 			aiMeta = &v1alpha1.AIMetadata{
 				Provider:         a.aiProviderName,
@@ -277,6 +286,12 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	}
 
 	logger.Info("incident analyzed", "category", classification.Category, "severity", classification.Severity, "confidence", classification.Confidence, "ai_used", shouldCallAI)
+	
+	// Record metrics
+	processingDuration := time.Since(startTime).Seconds()
+	metrics.RecordIncidentProcessingDuration(processingDuration)
+	metrics.RecordIncidentAnalyzed()
+	
 	return nil
 }
 

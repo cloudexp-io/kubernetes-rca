@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/metrics"
 	"github.com/aimarjs/kubernetes-rca/internal/notify"
 )
 
@@ -47,6 +48,7 @@ func NewPagerDutyNotifier(routingKey string) *PagerDutyNotifier {
 // If an existing delivery exists, it updates the incident; otherwise, it creates a new one.
 func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*notify.NotificationResult, error) {
 	if n.routingKey == "" {
+		metrics.RecordNotificationFailed("pagerduty")
 		return &notify.NotificationResult{
 			Success: false,
 			Error:   "PagerDuty routing key not configured",
@@ -62,6 +64,7 @@ func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incid
 	// Build the event payload
 	payload, err := n.buildEventPayload(incident, eventAction)
 	if err != nil {
+		metrics.RecordNotificationFailed("pagerduty")
 		return &notify.NotificationResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to build event payload: %v", err),
@@ -71,6 +74,7 @@ func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incid
 	// Send the event
 	resp, err := n.sendEvent(ctx, payload)
 	if err != nil {
+		metrics.RecordNotificationFailed("pagerduty")
 		return &notify.NotificationResult{
 			Success: false,
 			Error:   fmt.Sprintf("failed to send event: %v", err),
@@ -83,10 +87,12 @@ func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incid
 		externalID = resp.DedupKey
 	}
 
-	return &notify.NotificationResult{
+	result := &notify.NotificationResult{
 		Success:    true,
 		ExternalID: externalID,
-	}, nil
+	}
+	metrics.RecordNotificationSent("pagerduty")
+	return result, nil
 }
 
 // buildEventPayload constructs a PagerDuty Events API v2 payload from an incident.

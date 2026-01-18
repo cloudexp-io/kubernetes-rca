@@ -10,6 +10,7 @@ import (
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/aimarjs/kubernetes-rca/internal/config"
+	"github.com/aimarjs/kubernetes-rca/internal/metrics"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -115,12 +116,12 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 			case <-time.After(backoff):
 			}
 		}
-		
+
 		getErr = r.Get(ctx, incidentKeyForGet, incident)
 		if getErr == nil {
 			break
 		}
-		
+
 		if client.IgnoreNotFound(getErr) == nil {
 			// NotFound error - retry
 			logger.V(1).Info("incident not found after create, retrying", "attempt", attempt+1, "incident", incident.Name)
@@ -129,7 +130,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 			break
 		}
 	}
-	
+
 	if getErr != nil {
 		logger.Error(getErr, "failed to get incident after create", "incident", incident.Name, "attempts", maxRetries)
 		return ctrl.Result{}, getErr
@@ -152,6 +153,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	}
 
 	logger.Info("created new incident", "incident", incident.Name, "pod", pod.Name, "incidentKey", incidentKey)
+	metrics.RecordIncidentCreated()
 	return ctrl.Result{}, nil
 }
 
