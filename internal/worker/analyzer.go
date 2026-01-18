@@ -178,16 +178,10 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		classification = deterministic.ClassifyDependencyUnavailable(eventSummary, logSummary)
 	}
 
-	// If no deterministic classification, mark as Unknown
+	// If no deterministic classification, mark as Unknown with explicit limitations
+	// This ensures we explicitly state what evidence is missing and lower confidence accordingly
 	if classification == nil {
-		classification = &v1alpha1.IncidentClassification{
-			Category:   "Unknown",
-			Severity:   "Warning",
-			Confidence: 0.5,
-			PrimaryEvidence: []string{
-				"insufficient evidence for deterministic classification",
-			},
-		}
+		classification = deterministic.ClassifyUnknownWithLimitations(evidence)
 	}
 
 	classification.Timestamp = metav1.Now()
