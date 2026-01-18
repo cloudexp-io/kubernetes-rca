@@ -20,12 +20,12 @@ func TestMissingEvidenceClassification(t *testing.T) {
 		checkLimits    []string
 	}{
 		{
-			name:         "missing all evidence",
-			evidence:     nil,
-			wantCategory: "Unknown",
+			name:           "missing all evidence",
+			evidence:       nil,
+			wantCategory:   "Unknown",
 			wantConfidence: 0.3,
-			wantLimits:   true,
-			checkLimits:  []string{"missing: pod snapshot", "missing: Kubernetes events", "missing: application logs"},
+			wantLimits:     true,
+			checkLimits:    []string{"missing: pod snapshot", "missing: Kubernetes events", "missing: application logs"},
 		},
 		{
 			name: "missing pod snapshot",

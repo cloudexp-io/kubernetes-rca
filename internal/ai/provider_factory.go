@@ -12,14 +12,14 @@ import (
 // This is kept for backward compatibility but is deprecated in favor of Registry.
 // Deprecated: Use Registry.CreateProvider instead.
 type ProviderConfig struct {
-	Provider            string
-	Model               string
-	APIKey              string // For OpenAI/Anthropic
-	ProjectID           string // For Vertex
-	Region              string // For Vertex
-	Timeout             time.Duration
-	MaxRetries          int
-	RetryDelay          time.Duration
+	Provider   string
+	Model      string
+	APIKey     string // For OpenAI/Anthropic
+	ProjectID  string // For Vertex
+	Region     string // For Vertex
+	Timeout    time.Duration
+	MaxRetries int
+	RetryDelay time.Duration
 }
 
 // NewProviderFromConfig creates an AI provider based on the configuration.
@@ -40,10 +40,10 @@ func NewProviderFromConfig(ctx context.Context, k8sClient client.Client, config 
 
 	// Build provider request
 	req := &ProviderRequest{
-		Provider:   config.Provider,
-		Model:      config.Model,
-		ProjectID:  config.ProjectID,
-		Region:     config.Region,
+		Provider:  config.Provider,
+		Model:     config.Model,
+		ProjectID: config.ProjectID,
+		Region:    config.Region,
 	}
 
 	// For API-key providers, we need to handle the API key

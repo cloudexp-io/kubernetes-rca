@@ -10,10 +10,10 @@ import (
 
 func TestEstimateTokenCount(t *testing.T) {
 	tests := []struct {
-		name           string
-		evidence       *v1alpha1.EvidenceSnapshot
-		expectTokens   int
-		expectError    bool
+		name         string
+		evidence     *v1alpha1.EvidenceSnapshot
+		expectTokens int
+		expectError  bool
 	}{
 		{
 			name:         "nil evidence",
@@ -22,7 +22,7 @@ func TestEstimateTokenCount(t *testing.T) {
 			expectError:  false,
 		},
 		{
-			name: "empty evidence",
+			name:     "empty evidence",
 			evidence: &v1alpha1.EvidenceSnapshot{},
 			// Empty JSON is "{}" = 2 bytes ≈ 0.5 tokens, which rounds to 0
 			expectTokens: 0,
@@ -32,8 +32,8 @@ func TestEstimateTokenCount(t *testing.T) {
 			name: "evidence with pod snapshot only",
 			evidence: &v1alpha1.EvidenceSnapshot{
 				PodSnapshot: &v1alpha1.PodSnapshot{
-					Name:      "test-pod",
-					Node:      "node-1",
+					Name:           "test-pod",
+					Node:           "node-1",
 					ContainerImage: "nginx:latest",
 				},
 			},
@@ -166,9 +166,9 @@ func TestTruncateEvidenceForBudget_PreservesPodStatus(t *testing.T) {
 
 	evidence := &v1alpha1.EvidenceSnapshot{
 		PodSnapshot: &v1alpha1.PodSnapshot{
-			Name:             "test-pod",
+			Name:              "test-pod",
 			TerminationReason: "OOMKilled",
-			ExitCode:         int32Ptr(137),
+			ExitCode:          int32Ptr(137),
 		},
 		EventSummary: &v1alpha1.EventSummary{
 			Events: make([]v1alpha1.EventEntry, 50), // Many events
@@ -318,8 +318,8 @@ func TestTruncateEvidenceForBudget_TruncationOrder(t *testing.T) {
 
 	evidence := &v1alpha1.EvidenceSnapshot{
 		PodSnapshot: &v1alpha1.PodSnapshot{
-			Name:      "test-pod",
-			Node:      "node-1",
+			Name:           "test-pod",
+			Node:           "node-1",
 			ContainerImage: "nginx:latest",
 		},
 		EventSummary: &v1alpha1.EventSummary{
@@ -535,6 +535,7 @@ func TestEstimateTokenCount_Accuracy(t *testing.T) {
 	}
 
 	// Serialize to get actual byte count
+	//nolint:errcheck // Test helper - marshal errors are acceptable for size estimation
 	evidenceJSON, _ := json.Marshal(evidence)
 	byteCount := len(evidenceJSON)
 

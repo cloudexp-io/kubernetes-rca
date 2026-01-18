@@ -108,9 +108,9 @@ func ClassifyDependencyUnavailable(eventSummary *v1alpha1.EventSummary, logSumma
 		}
 
 		return &v1alpha1.IncidentClassification{
-			Category:       "DependencyUnavailable",
-			Severity:       severity,
-			Confidence:     confidence,
+			Category:        "DependencyUnavailable",
+			Severity:        severity,
+			Confidence:      confidence,
 			PrimaryEvidence: evidence,
 		}
 	}

@@ -44,13 +44,13 @@ func (m *mockProvider) Analyze(ctx context.Context, evidence *v1alpha1.EvidenceS
 	}
 	// Default response
 	return &RCAResult{
-		Summary:         "Mock analysis result",
-		PrimaryCategory: "Unknown",
-		Severity:        "Warning",
-		Confidence:      0.5,
-		TopEvidence:     []EvidenceItem{},
-		Hypotheses:      []Hypothesis{},
-		Limitations:     []string{},
+		Summary:           "Mock analysis result",
+		PrimaryCategory:   "Unknown",
+		Severity:          "Warning",
+		Confidence:        0.5,
+		TopEvidence:       []EvidenceItem{},
+		Hypotheses:        []Hypothesis{},
+		Limitations:       []string{},
 		FollowUpQuestions: []string{},
 	}, nil
 }

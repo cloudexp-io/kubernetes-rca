@@ -127,20 +127,20 @@ type EvidenceCaps struct {
 // Returns an error if validation fails (fail-fast behavior).
 func Load() (*Config, error) {
 	cfg := &Config{
-		DefaultDedupeWindowSeconds: 3600,  // Default: 1 hour
-		AIEnabled:                  false,  // Default: disabled
-		AIConfidenceThreshold:      0.8,    // Default: 0.8 per AI_GUIDELINES.md
-		MaxIncidentAgeSeconds:      86400,  // Default: 24 hours
-		MaxConcurrentReconciles:    5,      // Default: 5 concurrent reconciles
+		DefaultDedupeWindowSeconds: 3600,      // Default: 1 hour
+		AIEnabled:                  false,     // Default: disabled
+		AIConfidenceThreshold:      0.8,       // Default: 0.8 per AI_GUIDELINES.md
+		MaxIncidentAgeSeconds:      86400,     // Default: 24 hours
+		MaxConcurrentReconciles:    5,         // Default: 5 concurrent reconciles
 		SeverityThreshold:          "Warning", // Default: Warning
 		EvidenceCaps: EvidenceCaps{
-			EventTimeWindowSeconds:     600,    // Default: 10 minutes
-			MaxEvents:                  30,     // Default: 30 events
-			LogPreCrashWindowSeconds:   300,    // Default: 5 minutes
-			LogPreCrashMaxLines:        500,    // Default: 500 lines
-			LogPostStartWindowSeconds:  60,     // Default: 1 minute
-			LogPostStartMaxLines:       100,    // Default: 100 lines
-			LogMaxTotalSizeBytes:       131072, // Default: 128KB
+			EventTimeWindowSeconds:    600,    // Default: 10 minutes
+			MaxEvents:                 30,     // Default: 30 events
+			LogPreCrashWindowSeconds:  300,    // Default: 5 minutes
+			LogPreCrashMaxLines:       500,    // Default: 500 lines
+			LogPostStartWindowSeconds: 60,     // Default: 1 minute
+			LogPostStartMaxLines:      100,    // Default: 100 lines
+			LogMaxTotalSizeBytes:      131072, // Default: 128KB
 		},
 	}
 

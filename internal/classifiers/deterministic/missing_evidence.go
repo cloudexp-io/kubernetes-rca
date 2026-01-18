@@ -6,11 +6,11 @@ import (
 
 // MissingEvidenceSummary summarizes what evidence is missing from an evidence snapshot.
 type MissingEvidenceSummary struct {
-	MissingLogs     bool
-	MissingEvents   bool
-	MissingPodInfo  bool
-	MissingMetrics  bool
-	Limitations     []string
+	MissingLogs    bool
+	MissingEvents  bool
+	MissingPodInfo bool
+	MissingMetrics bool
+	Limitations    []string
 }
 
 // DetectMissingEvidence analyzes an evidence snapshot and identifies missing critical evidence.
@@ -127,9 +127,9 @@ func ClassifyUnknownWithLimitations(evidence *v1alpha1.EvidenceSnapshot) *v1alph
 	}
 
 	return &v1alpha1.IncidentClassification{
-		Category:       "Unknown",
-		Severity:       "Warning",
-		Confidence:     confidence,
+		Category:        "Unknown",
+		Severity:        "Warning",
+		Confidence:      confidence,
 		PrimaryEvidence: evidenceList,
 	}
 }

@@ -303,8 +303,8 @@ func meetsSeverityThreshold(incidentSeverity, threshold string) bool {
 	}
 
 	severityLevels := map[string]int{
-		"Info":    1,
-		"Warning": 2,
+		"Info":     1,
+		"Warning":  2,
 		"Critical": 3,
 	}
 

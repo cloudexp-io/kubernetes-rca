@@ -21,12 +21,12 @@ func TestValidateRCAResult_ValidResponse(t *testing.T) {
 		},
 		Hypotheses: []Hypothesis{
 			{
-				Title:       "Memory limit exceeded",
-				Description: "Container exceeded memory limit",
-				Confidence:  0.9,
-				EvidenceRefs: []string{"memory_limit", "oom_event"},
+				Title:             "Memory limit exceeded",
+				Description:       "Container exceeded memory limit",
+				Confidence:        0.9,
+				EvidenceRefs:      []string{"memory_limit", "oom_event"},
 				VerificationSteps: []string{"Check pod memory limits", "Review OOM events"},
-				SuggestedFixes:     []string{"Increase memory limit", "Optimize memory usage"},
+				SuggestedFixes:    []string{"Increase memory limit", "Optimize memory usage"},
 			},
 		},
 		Limitations:       []string{"No detailed memory usage metrics available"},
@@ -209,9 +209,9 @@ func TestValidateRCAResult_TopEvidenceLimits(t *testing.T) {
 
 func TestValidateRCAResult_TopEvidenceStructure(t *testing.T) {
 	tests := []struct {
-		name    string
+		name     string
 		evidence []EvidenceItem
-		wantErr string
+		wantErr  string
 	}{
 		{
 			name: "missing source",
@@ -312,9 +312,9 @@ func TestValidateRCAResult_HypothesesLimits(t *testing.T) {
 
 func TestValidateRCAResult_HypothesisStructure(t *testing.T) {
 	tests := []struct {
-		name    string
+		name       string
 		hypothesis Hypothesis
-		wantErr string
+		wantErr    string
 	}{
 		{
 			name: "missing title",
@@ -346,9 +346,9 @@ func TestValidateRCAResult_HypothesisStructure(t *testing.T) {
 		{
 			name: "too many verification steps",
 			hypothesis: Hypothesis{
-				Title:            "Title",
-				Description:      "Description",
-				Confidence:       0.8,
+				Title:             "Title",
+				Description:       "Description",
+				Confidence:        0.8,
 				VerificationSteps: make([]string, 7),
 			},
 			wantErr: "hypothesis[0].verification_steps exceeds maximum of 6 items",

@@ -70,7 +70,10 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 	// Send the message
 	// Note: Slack webhook responses don't include the message timestamp (ts),
 	// so we generate a thread timestamp for the first message
-	_, err = n.sendMessage(ctx, payload)
+	resp, err := n.sendMessage(ctx, payload)
+	if resp != nil {
+		resp.Body.Close()
+	}
 	if err != nil {
 		metrics.RecordNotificationFailed("slack")
 		return &notify.NotificationResult{
@@ -255,6 +258,7 @@ func (n *SlackNotifier) buildBlocks(incident *v1alpha1.Incident) []block {
 	// Ensure total message size is bounded
 	totalSize := 0
 	for _, b := range blocks {
+		//nolint:errcheck // json.Marshal can't fail for valid structs, size check is best-effort
 		blockJSON, _ := json.Marshal(b)
 		totalSize += len(blockJSON)
 	}

@@ -184,4 +184,3 @@ func (p *AnthropicProvider) callAnthropicAPI(ctx context.Context, systemPrompt, 
 
 	return strings.Join(textParts, ""), nil
 }
-

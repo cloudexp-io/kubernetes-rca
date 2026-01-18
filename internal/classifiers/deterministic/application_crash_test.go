@@ -22,7 +22,7 @@ func TestClassifyApplicationCrash(t *testing.T) {
 		wantEvidence   []string
 	}{
 		{
-			name:        "nil inputs",
+			name:         "nil inputs",
 			wantCategory: "",
 		},
 		{

@@ -113,10 +113,10 @@ func main() {
 
 		// Build provider request
 		providerRequest := &ai.ProviderRequest{
-			Provider:   cfg.AIProvider,
-			Model:      cfg.AIModel,
-			ProjectID:  cfg.GCPProjectID,
-			Region:     cfg.GCPRegion,
+			Provider:  cfg.AIProvider,
+			Model:     cfg.AIModel,
+			ProjectID: cfg.GCPProjectID,
+			Region:    cfg.GCPRegion,
 		}
 
 		// For API-key providers, set secret configuration

@@ -2,4 +2,3 @@
 // +kubebuilder:object:generate=true
 // +groupName=rca.aimarjs.io
 package v1alpha1
-

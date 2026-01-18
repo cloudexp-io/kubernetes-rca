@@ -50,16 +50,16 @@ func validateRCAResult(result *RCAResult) error {
 		return fmt.Errorf("required field 'primary_category' is empty")
 	}
 	validCategories := map[string]bool{
-		"OOMKilled":              true,
-		"ProbeFailure":           true,
-		"ConfigError":            true,
-		"ImagePullError":         true,
-		"DependencyUnavailable":  true,
-		"StorageMountError":      true,
-		"PermissionDenied":       true,
-		"NodePressure":           true,
-		"ApplicationCrash":       true,
-		"Unknown":                true,
+		"OOMKilled":             true,
+		"ProbeFailure":          true,
+		"ConfigError":           true,
+		"ImagePullError":        true,
+		"DependencyUnavailable": true,
+		"StorageMountError":     true,
+		"PermissionDenied":      true,
+		"NodePressure":          true,
+		"ApplicationCrash":      true,
+		"Unknown":               true,
 	}
 	if !validCategories[result.PrimaryCategory] {
 		return fmt.Errorf("invalid primary_category: %s (must be one of: OOMKilled, ProbeFailure, ConfigError, ImagePullError, DependencyUnavailable, StorageMountError, PermissionDenied, NodePressure, ApplicationCrash, Unknown)", result.PrimaryCategory)
@@ -94,11 +94,11 @@ func validateRCAResult(result *RCAResult) error {
 			return fmt.Errorf("top_evidence[%d].source is required", i)
 		}
 		validSources := map[string]bool{
-			"podStatus":      true,
-			"events":         true,
-			"logs":           true,
-			"resources":      true,
-			"changeContext":  true,
+			"podStatus":     true,
+			"events":        true,
+			"logs":          true,
+			"resources":     true,
+			"changeContext": true,
 		}
 		if !validSources[ev.Source] {
 			return fmt.Errorf("top_evidence[%d].source must be one of: podStatus, events, logs, resources, changeContext, got: %s", i, ev.Source)

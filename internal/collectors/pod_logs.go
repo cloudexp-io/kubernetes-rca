@@ -452,7 +452,7 @@ func parseLogLineWithTimestamp(line string) (logLineWithTimestamp, error) {
 	// Try to parse timestamp at the beginning of the line
 	// Common format: "2024-01-01T12:00:00.123456789Z" (30 chars) followed by space
 	const minTimestampLength = 25 // Shortest valid RFC3339 timestamp
-	
+
 	if len(line) < minTimestampLength {
 		// No timestamp prefix, return current time
 		return logLineWithTimestamp{
@@ -478,7 +478,7 @@ func parseLogLineWithTimestamp(line string) (logLineWithTimestamp, error) {
 
 	timestampStr := line[:timeEnd]
 	content := strings.TrimSpace(line[timeEnd:])
-	
+
 	// Try to parse as RFC3339Nano
 	timestamp, err := time.Parse(time.RFC3339Nano, timestampStr)
 	if err != nil {
@@ -649,7 +649,7 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 		}
 
 		count := duplicateCounts[contentKey]
-		
+
 		if !outputted[contentKey] {
 			result.WriteString(line.content)
 			result.WriteString("\n")

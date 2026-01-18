@@ -17,21 +17,21 @@ import (
 
 func TestAlertmanagerNotifier_Notify(t *testing.T) {
 	tests := []struct {
-		name              string
-		incident          *v1alpha1.Incident
-		webhookURL        string
-		handlerFunc       func(http.ResponseWriter, *http.Request)
-		wantSuccess       bool
-		wantError         string
-		checkFingerprint  bool
-		checkPayload      func(*testing.T, *alertmanagerWebhookPayload)
+		name             string
+		incident         *v1alpha1.Incident
+		webhookURL       string
+		handlerFunc      func(http.ResponseWriter, *http.Request)
+		wantSuccess      bool
+		wantError        string
+		checkFingerprint bool
+		checkPayload     func(*testing.T, *alertmanagerWebhookPayload)
 	}{
 		{
 			name: "successful notification with firing alert",
 			incident: &v1alpha1.Incident{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-incident",
-					Namespace: "default",
+					Name:              "test-incident",
+					Namespace:         "default",
 					CreationTimestamp: metav1.NewTime(time.Now().Add(-1 * time.Hour)),
 				},
 				Spec: v1alpha1.IncidentSpec{
@@ -98,8 +98,8 @@ func TestAlertmanagerNotifier_Notify(t *testing.T) {
 			name: "resolved incident sends resolved alert",
 			incident: &v1alpha1.Incident{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-incident",
-					Namespace: "default",
+					Name:              "test-incident",
+					Namespace:         "default",
 					CreationTimestamp: metav1.NewTime(time.Now().Add(-1 * time.Hour)),
 				},
 				Spec: v1alpha1.IncidentSpec{
@@ -143,8 +143,8 @@ func TestAlertmanagerNotifier_Notify(t *testing.T) {
 			name: "fingerprint includes incidentKey, category, and severity",
 			incident: &v1alpha1.Incident{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-incident",
-					Namespace: "default",
+					Name:              "test-incident",
+					Namespace:         "default",
 					CreationTimestamp: metav1.NewTime(time.Now().Add(-1 * time.Hour)),
 				},
 				Spec: v1alpha1.IncidentSpec{
@@ -193,8 +193,8 @@ func TestAlertmanagerNotifier_Notify(t *testing.T) {
 			name: "payload includes all required fields",
 			incident: &v1alpha1.Incident{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-incident",
-					Namespace: "default",
+					Name:              "test-incident",
+					Namespace:         "default",
 					CreationTimestamp: metav1.NewTime(time.Now().Add(-1 * time.Hour)),
 				},
 				Spec: v1alpha1.IncidentSpec{
@@ -210,14 +210,14 @@ func TestAlertmanagerNotifier_Notify(t *testing.T) {
 				},
 				Status: v1alpha1.IncidentStatus{
 					Summary: v1alpha1.IncidentSummary{
-						State: v1alpha1.IncidentStateAnalyzed,
+						State:             v1alpha1.IncidentStateAnalyzed,
 						RestartCountDelta: func() *int32 { v := int32(5); return &v }(),
-						AffectedPods: []string{"pod-1", "pod-2"},
+						AffectedPods:      []string{"pod-1", "pod-2"},
 					},
 					Classification: &v1alpha1.IncidentClassification{
-						Category:   "ImagePullError",
-						Severity:   "Warning",
-						Confidence: 0.90,
+						Category:        "ImagePullError",
+						Severity:        "Warning",
+						Confidence:      0.90,
 						PrimaryEvidence: []string{"evidence-1", "evidence-2"},
 					},
 				},
@@ -254,8 +254,8 @@ func TestAlertmanagerNotifier_Notify(t *testing.T) {
 			name: "webhook error returns failure",
 			incident: &v1alpha1.Incident{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:      "test-incident",
-					Namespace: "default",
+					Name:              "test-incident",
+					Namespace:         "default",
 					CreationTimestamp: metav1.NewTime(time.Now().Add(-1 * time.Hour)),
 				},
 				Spec: v1alpha1.IncidentSpec{
@@ -283,6 +283,7 @@ func TestAlertmanagerNotifier_Notify(t *testing.T) {
 			webhookURL: "http://alertmanager:9093/api/v1/alerts",
 			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
+				//nolint:errcheck // Test helper - Write errors can be ignored in test handlers
 				w.Write([]byte("Internal Server Error"))
 			},
 			wantSuccess: false,

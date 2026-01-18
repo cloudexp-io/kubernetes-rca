@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"cloud.google.com/go/vertexai/genai"
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"google.golang.org/api/option"
 )
 
@@ -75,12 +75,12 @@ func NewVertexClaudeProvider(config *VertexProviderConfig) (*VertexClaudeProvide
 
 	return &VertexClaudeProvider{
 		projectID:  config.ProjectID,
-		region:      config.Region,
-		model:       config.Model,
-		timeout:     config.Timeout,
-		maxRetries:  config.MaxRetries,
-		retryDelay:  config.RetryDelay,
-		client:      nil, // Initialize lazily
+		region:     config.Region,
+		model:      config.Model,
+		timeout:    config.Timeout,
+		maxRetries: config.MaxRetries,
+		retryDelay: config.RetryDelay,
+		client:     nil, // Initialize lazily
 	}, nil
 }
 
@@ -235,4 +235,3 @@ func (p *VertexClaudeProvider) callVertexAI(ctx context.Context, systemPrompt, u
 	// Concatenate all text parts (usually just one)
 	return strings.Join(textParts, ""), nil
 }
-

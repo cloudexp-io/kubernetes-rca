@@ -2,8 +2,8 @@ package logfields
 
 import (
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	corev1 "k8s.io/api/core/v1"
 	"github.com/go-logr/logr"
+	corev1 "k8s.io/api/core/v1"
 )
 
 // StandardFields contains the standard log fields that should be included in every log line.
@@ -67,7 +67,7 @@ func FromPodAndIncidentKey(pod *corev1.Pod, incidentKey string, workloadRef v1al
 // WithFields adds standard fields to a logger and returns a new logger with those fields.
 func WithFields(logger logr.Logger, fields StandardFields) logr.Logger {
 	values := []interface{}{}
-	
+
 	if fields.IncidentKey != "" {
 		values = append(values, "incidentKey", fields.IncidentKey)
 	}
@@ -83,7 +83,7 @@ func WithFields(logger logr.Logger, fields StandardFields) logr.Logger {
 	if fields.ContainerName != "" {
 		values = append(values, "containerName", fields.ContainerName)
 	}
-	
+
 	return logger.WithValues(values...)
 }
 

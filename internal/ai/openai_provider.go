@@ -188,4 +188,3 @@ func (p *OpenAIProvider) callOpenAIAPI(ctx context.Context, systemPrompt, userPr
 
 	return choice.Message.Content, nil
 }
-

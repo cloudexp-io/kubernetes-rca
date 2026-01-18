@@ -31,8 +31,8 @@ func TestMapError_Timeout(t *testing.T) {
 
 func TestMapError_ValidationError(t *testing.T) {
 	validationErr := &ValidationError{
-		OriginalError: errors.New("JSON parse error"),
-		RawResponse:   "invalid json",
+		OriginalError:   errors.New("JSON parse error"),
+		RawResponse:     "invalid json",
 		RepairAttempted: false,
 	}
 
@@ -48,8 +48,8 @@ func TestMapError_ValidationError(t *testing.T) {
 
 func TestMapError_RateLimit(t *testing.T) {
 	testCases := []struct {
-		name    string
-		err     error
+		name      string
+		err       error
 		retryable bool
 	}{
 		{"rate limit", errors.New("rate limit exceeded"), true},
@@ -212,10 +212,10 @@ func TestMapError_Unknown(t *testing.T) {
 
 func TestMapHTTPError(t *testing.T) {
 	testCases := []struct {
-		name       string
-		statusCode int
+		name         string
+		statusCode   int
 		expectedType ErrorType
-		retryable  bool
+		retryable    bool
 	}{
 		{"429", http.StatusTooManyRequests, ErrorTypeRateLimit, true},
 		{"401", http.StatusUnauthorized, ErrorTypeAuthentication, false},
@@ -289,10 +289,10 @@ func TestIsRetryableError(t *testing.T) {
 
 func TestProviderError_Error(t *testing.T) {
 	err := &ProviderError{
-		Type:         ErrorTypeTimeout,
-		Message:     "request timeout",
-		Provider:    "test-provider",
-		Retryable:   true,
+		Type:          ErrorTypeTimeout,
+		Message:       "request timeout",
+		Provider:      "test-provider",
+		Retryable:     true,
 		OriginalError: context.DeadlineExceeded,
 	}
 
@@ -311,8 +311,8 @@ func TestProviderError_Error(t *testing.T) {
 func TestProviderError_Unwrap(t *testing.T) {
 	originalErr := errors.New("original error")
 	err := &ProviderError{
-		Type:         ErrorTypeUnknown,
-		Message:     "test",
+		Type:          ErrorTypeUnknown,
+		Message:       "test",
 		OriginalError: originalErr,
 	}
 

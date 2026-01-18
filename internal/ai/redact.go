@@ -58,7 +58,7 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 	// Use a more permissive pattern that handles multiline better
 	pemKeyPattern := regexp.MustCompile(`(?s)-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----.*?-----END\s+(RSA\s+)?PRIVATE\s+KEY-----`)
 	redacted = pemKeyPattern.ReplaceAllString(redacted, `<REDACTED_PRIVATE_KEY>`)
-	
+
 	// Also catch "BEGIN PRIVATE KEY" as a simpler pattern
 	pemKeySimplePattern := regexp.MustCompile(`(?i)(BEGIN\s+(RSA\s+)?PRIVATE\s+KEY|END\s+(RSA\s+)?PRIVATE\s+KEY)`)
 	// If we see BEGIN/END markers but they weren't caught by the multiline pattern, redact them

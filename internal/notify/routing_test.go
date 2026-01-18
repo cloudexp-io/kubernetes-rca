@@ -13,6 +13,7 @@ import (
 
 func TestRouter_Route_ExplicitRoutingOverride(t *testing.T) {
 	scheme := runtime.NewScheme()
+	//nolint:errcheck // Test helper - scheme registration errors are acceptable in tests
 	_ = v1alpha1.AddToScheme(scheme)
 
 	config := RoutingConfig{
@@ -72,6 +73,7 @@ func TestRouter_Route_ExplicitRoutingOverride(t *testing.T) {
 
 func TestRouter_Route_ExplicitRoutingWithSeverityThreshold(t *testing.T) {
 	scheme := runtime.NewScheme()
+	//nolint:errcheck // Test helper - scheme registration errors are acceptable in tests
 	_ = v1alpha1.AddToScheme(scheme)
 
 	config := RoutingConfig{
@@ -133,7 +135,7 @@ func TestRouter_Route_ExplicitRoutingWithSeverityThreshold(t *testing.T) {
 						Namespace: "test-ns",
 					},
 					Routing: &v1alpha1.NotificationRouting{
-						Notifiers:        []string{"slack"},
+						Notifiers:         []string{"slack"},
 						SeverityThreshold: tt.threshold,
 					},
 				},
@@ -578,10 +580,10 @@ func TestRouter_Route_MissingWorkloadLabels(t *testing.T) {
 
 func TestMeetsSeverityThreshold(t *testing.T) {
 	tests := []struct {
-		name         string
-		incidentSev  string
-		threshold    string
-		expectMatch  bool
+		name        string
+		incidentSev string
+		threshold   string
+		expectMatch bool
 	}{
 		{
 			name:        "Critical meets Critical",
@@ -663,46 +665,46 @@ func TestMeetsSeverityThreshold(t *testing.T) {
 
 func TestLabelsMatch(t *testing.T) {
 	tests := []struct {
-		name          string
+		name           string
 		workloadLabels map[string]string
-		matcher       map[string]string
-		expectMatch   bool
+		matcher        map[string]string
+		expectMatch    bool
 	}{
 		{
-			name:          "exact match",
+			name:           "exact match",
 			workloadLabels: map[string]string{"team": "platform", "env": "prod"},
-			matcher:       map[string]string{"team": "platform"},
-			expectMatch:   true,
+			matcher:        map[string]string{"team": "platform"},
+			expectMatch:    true,
 		},
 		{
-			name:          "multiple labels match",
+			name:           "multiple labels match",
 			workloadLabels: map[string]string{"team": "platform", "env": "prod"},
-			matcher:       map[string]string{"team": "platform", "env": "prod"},
-			expectMatch:   true,
+			matcher:        map[string]string{"team": "platform", "env": "prod"},
+			expectMatch:    true,
 		},
 		{
-			name:          "label missing from workload",
+			name:           "label missing from workload",
 			workloadLabels: map[string]string{"team": "platform"},
-			matcher:       map[string]string{"team": "platform", "env": "prod"},
-			expectMatch:   false,
+			matcher:        map[string]string{"team": "platform", "env": "prod"},
+			expectMatch:    false,
 		},
 		{
-			name:          "label value mismatch",
+			name:           "label value mismatch",
 			workloadLabels: map[string]string{"team": "platform"},
-			matcher:       map[string]string{"team": "backend"},
-			expectMatch:   false,
+			matcher:        map[string]string{"team": "backend"},
+			expectMatch:    false,
 		},
 		{
-			name:          "empty matcher matches",
+			name:           "empty matcher matches",
 			workloadLabels: map[string]string{"team": "platform"},
-			matcher:       map[string]string{},
-			expectMatch:   true,
+			matcher:        map[string]string{},
+			expectMatch:    true,
 		},
 		{
-			name:          "empty workload labels, non-empty matcher",
+			name:           "empty workload labels, non-empty matcher",
 			workloadLabels: map[string]string{},
-			matcher:       map[string]string{"team": "platform"},
-			expectMatch:   false,
+			matcher:        map[string]string{"team": "platform"},
+			expectMatch:    false,
 		},
 	}
 

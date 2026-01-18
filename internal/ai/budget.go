@@ -110,7 +110,7 @@ func TruncateEvidenceForBudget(evidence *v1alpha1.EvidenceSnapshot, config *Toke
 		// This should be rare, but we need to be more aggressive
 		// Remove all logs and progressively reduce events until we fit
 		truncated.LogSummary = nil
-		
+
 		// Start with progressively fewer events until we fit within budget
 		maxEvents := 10
 		for maxEvents > 0 {
@@ -121,19 +121,19 @@ func TruncateEvidenceForBudget(evidence *v1alpha1.EvidenceSnapshot, config *Toke
 					truncated.EventSummary.Events = truncated.EventSummary.Events[startIdx:]
 				}
 			}
-			
+
 			finalTokens, err = EstimateTokenCount(truncated)
 			if err != nil {
 				return nil, false, err
 			}
-			
+
 			if finalTokens <= config.MaxInputTokens {
 				break
 			}
-			
+
 			maxEvents--
 		}
-		
+
 		// If still over budget, remove all events except normalized reasons
 		if finalTokens > config.MaxInputTokens {
 			if truncated.EventSummary != nil {
@@ -143,13 +143,13 @@ func TruncateEvidenceForBudget(evidence *v1alpha1.EvidenceSnapshot, config *Toke
 					NormalizedReasons: normalizedReasons,
 				}
 			}
-			
+
 			finalTokens, err = EstimateTokenCount(truncated)
 			if err != nil {
 				return nil, false, err
 			}
 		}
-		
+
 		// Final safety check - even with just pod status, verify we're within budget
 		if finalTokens > config.MaxInputTokens {
 			// Last resort: try to truncate event messages and pod status fields
@@ -157,12 +157,12 @@ func TruncateEvidenceForBudget(evidence *v1alpha1.EvidenceSnapshot, config *Toke
 			if truncated.EventSummary != nil {
 				truncated.EventSummary.NormalizedReasons = nil
 			}
-			
+
 			finalTokens, err = EstimateTokenCount(truncated)
 			if err != nil {
 				return nil, false, err
 			}
-			
+
 			// If we still can't fit, the budget is unrealistically small
 			if finalTokens > config.MaxInputTokens {
 				return nil, false, fmt.Errorf("evidence packet still exceeds budget after aggressive truncation: %d tokens > %d tokens (budget may be too small for minimal pod status)", finalTokens, config.MaxInputTokens)
@@ -171,6 +171,7 @@ func TruncateEvidenceForBudget(evidence *v1alpha1.EvidenceSnapshot, config *Toke
 	}
 
 	// Verify truncation occurred
+	//nolint:errcheck // Error is acceptable here - truncation check is optional
 	originalTokens, _ := EstimateTokenCount(evidence)
 	truncationOccurred := originalTokens > finalTokens
 
@@ -207,6 +208,7 @@ func truncateLogSummary(logSummary *v1alpha1.LogSummary, targetBytes int, eviden
 	// Truncate excerpts first (they're typically larger)
 	availableForLogs := availableBytes
 	for _, excerpt := range logSummary.Excerpts {
+		//nolint:errcheck // json.Marshal can't fail for valid structs, size estimation is best-effort
 		excerptJSON, _ := json.Marshal(excerpt)
 		excerptSize := len(excerptJSON)
 
@@ -232,6 +234,7 @@ func truncateLogSummary(logSummary *v1alpha1.LogSummary, targetBytes int, eviden
 		Excerpts: truncated.Excerpts,
 		KeyLines: []string{},
 	}
+	//nolint:errcheck // Error is acceptable here - we have fallback logic
 	sizeWithExcerpts, _ := estimateSizeBytes(evidenceWithExcerpts)
 	availableForKeyLines := targetBytes - sizeWithExcerpts
 
@@ -363,7 +366,7 @@ func truncateEventSummary(eventSummary *v1alpha1.EventSummary, targetBytes int, 
 	// If no events fit, try to truncate the most recent event's message to fit
 	if len(truncated.Events) == 0 && len(eventSummary.Events) > 0 {
 		mostRecentEvent := eventSummary.Events[len(eventSummary.Events)-1]
-		
+
 		// Try to fit a truncated version of the most recent event
 		if len(mostRecentEvent.Message) > 200 {
 			// Truncate message to fit within available space

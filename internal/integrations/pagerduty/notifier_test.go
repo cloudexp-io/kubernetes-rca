@@ -20,16 +20,16 @@ import (
 
 func TestPagerDutyNotifier_Notify(t *testing.T) {
 	tests := []struct {
-		name           string
-		incident       *v1alpha1.Incident
-		secretName     string
-		secretKey      string
-		secretValue    string
-		routingKey     string // Fallback if no secret
-		handlerFunc    func(http.ResponseWriter, *http.Request)
-		wantSuccess    bool
-		wantError      string
-		wantDedupKey   string
+		name             string
+		incident         *v1alpha1.Incident
+		secretName       string
+		secretKey        string
+		secretValue      string
+		routingKey       string // Fallback if no secret
+		handlerFunc      func(http.ResponseWriter, *http.Request)
+		wantSuccess      bool
+		wantError        string
+		wantDedupKey     string
 		checkFingerprint bool
 	}{
 		{
@@ -61,9 +61,9 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 					},
 				},
 			},
-			secretName:     "pagerduty-key",
-			secretKey:      "service-key",
-			secretValue:    "test-routing-key-123",
+			secretName:       "pagerduty-key",
+			secretKey:        "service-key",
+			secretValue:      "test-routing-key-123",
 			checkFingerprint: true,
 			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
 				// Verify request
@@ -171,9 +171,9 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 					},
 				},
 			},
-			secretName:     "pagerduty-key",
-			secretKey:      "service-key",
-			secretValue:    "test-routing-key-123",
+			secretName:       "pagerduty-key",
+			secretKey:        "service-key",
+			secretValue:      "test-routing-key-123",
 			checkFingerprint: true,
 			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
 				var event pagerDutyEvent
@@ -275,6 +275,7 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 			secretValue: "test-routing-key-123",
 			handlerFunc: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
+				//nolint:errcheck // Test helper - Write errors can be ignored in test handlers
 				w.Write([]byte("Internal Server Error"))
 			},
 			wantSuccess: false,
@@ -324,8 +325,9 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 			// Create fake Kubernetes client
 			var k8sClient client.Client
 			scheme := runtime.NewScheme()
+			//nolint:errcheck // Test helper - scheme registration errors are acceptable in tests
 			corev1.AddToScheme(scheme)
-			
+
 			var objects []client.Object
 			if tt.secretName != "" && tt.secretValue != "" {
 				secret := &corev1.Secret{
@@ -368,7 +370,7 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 				require.NotNil(t, result)
 				assert.True(t, result.Success)
 				assert.NotEmpty(t, result.ExternalID)
-				
+
 				if tt.checkFingerprint {
 					// Verify fingerprint is computed correctly
 					expectedFingerprint := notifier.computeDedupeFingerprint(tt.incident)
@@ -393,8 +395,8 @@ func TestPagerDutyNotifier_computeDedupeFingerprint(t *testing.T) {
 	notifier := NewPagerDutyNotifier(nil, "", "", "", "")
 
 	tests := []struct {
-		name           string
-		incident       *v1alpha1.Incident
+		name            string
+		incident        *v1alpha1.Incident
 		wantFingerprint string
 	}{
 		{

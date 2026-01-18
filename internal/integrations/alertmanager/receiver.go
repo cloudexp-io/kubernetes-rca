@@ -151,16 +151,16 @@ func (n *AlertmanagerNotifier) buildWebhookPayload(incident *v1alpha1.Incident, 
 
 	// Build payload
 	payload := &alertmanagerWebhookPayload{
-		Version:            alertmanagerWebhookVersion,
-		GroupKey:           n.buildGroupKey(incident),
-		TruncatedAlerts:    0,
-		Status:             alertStatus,
-		Receiver:           deliveryContext.Target,
-		GroupLabels:        groupLabels,
-		CommonLabels:       labels,
-		CommonAnnotations:  annotations,
-		ExternalURL:        "", // Can be configured if needed
-		Alerts:             []alertmanagerAlert{alert},
+		Version:           alertmanagerWebhookVersion,
+		GroupKey:          n.buildGroupKey(incident),
+		TruncatedAlerts:   0,
+		Status:            alertStatus,
+		Receiver:          deliveryContext.Target,
+		GroupLabels:       groupLabels,
+		CommonLabels:      labels,
+		CommonAnnotations: annotations,
+		ExternalURL:       "", // Can be configured if needed
+		Alerts:            []alertmanagerAlert{alert},
 	}
 
 	return payload, nil
@@ -336,21 +336,21 @@ func (n *AlertmanagerNotifier) sendWebhook(ctx context.Context, payload *alertma
 
 // alertmanagerWebhookPayload represents an Alertmanager webhook payload (version 4).
 type alertmanagerWebhookPayload struct {
-	Version           string                   `json:"version"`
-	GroupKey          string                   `json:"groupKey"`
-	TruncatedAlerts   int                      `json:"truncatedAlerts"`
-	Status            string                   `json:"status"` // "firing" or "resolved"
-	Receiver          string                   `json:"receiver"`
-	GroupLabels       map[string]string        `json:"groupLabels"`
-	CommonLabels      map[string]string        `json:"commonLabels"`
-	CommonAnnotations map[string]string        `json:"commonAnnotations"`
-	ExternalURL       string                   `json:"externalURL"`
-	Alerts            []alertmanagerAlert      `json:"alerts"`
+	Version           string              `json:"version"`
+	GroupKey          string              `json:"groupKey"`
+	TruncatedAlerts   int                 `json:"truncatedAlerts"`
+	Status            string              `json:"status"` // "firing" or "resolved"
+	Receiver          string              `json:"receiver"`
+	GroupLabels       map[string]string   `json:"groupLabels"`
+	CommonLabels      map[string]string   `json:"commonLabels"`
+	CommonAnnotations map[string]string   `json:"commonAnnotations"`
+	ExternalURL       string              `json:"externalURL"`
+	Alerts            []alertmanagerAlert `json:"alerts"`
 }
 
 // alertmanagerAlert represents a single alert in the webhook payload.
 type alertmanagerAlert struct {
-	Status      string            `json:"status"`      // "firing" or "resolved"
+	Status      string            `json:"status"` // "firing" or "resolved"
 	Labels      map[string]string `json:"labels"`
 	Annotations map[string]string `json:"annotations"`
 	StartsAt    string            `json:"startsAt"`    // RFC3339 timestamp

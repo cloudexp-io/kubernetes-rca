@@ -223,13 +223,13 @@ func TestClassifyUnknownWithLimitations(t *testing.T) {
 		checkLimits    bool
 	}{
 		{
-			name:         "nil evidence - very low confidence",
-			evidence:     nil,
-			wantCategory: "Unknown",
+			name:           "nil evidence - very low confidence",
+			evidence:       nil,
+			wantCategory:   "Unknown",
 			wantConfidence: 0.3,
-			wantSeverity: "Warning",
-			minEvidence:  1,
-			checkLimits:  true,
+			wantSeverity:   "Warning",
+			minEvidence:    1,
+			checkLimits:    true,
 		},
 		{
 			name: "missing pod info - very low confidence",

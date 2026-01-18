@@ -1,5 +1,6 @@
 # Image URL to use all building/pushing image targets
-IMG ?= controller:latest
+CONTROLLER_IMG ?= kubernetes-rca-controller:latest
+WORKER_IMG ?= kubernetes-rca-worker:latest
 # Produce CRDs that work back to Kubernetes 1.11 (no version conversion)
 CRD_OPTIONS ?= "crd:trivialVersions=true,preserveUnknownFields=false"
 
@@ -10,28 +11,67 @@ else
 GOBIN=$(shell go env GOBIN)
 endif
 
-.PHONY: fmt lint test manifests generate
+# Set default registry
+REGISTRY ?= ghcr.io
+IMAGE_NAME ?= $(shell echo $(PWD) | rev | cut -d'/' -f1 | rev)
 
-fmt:
+.PHONY: help fmt lint test manifests generate build docker-build docker-push controller-gen golangci-lint
+
+help: ## Display this help
+	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
+
+##@ Development
+
+fmt: ## Run go fmt against code
 	go fmt ./...
 
-lint:
-	@echo "lint: not configured yet"
+lint: golangci-lint ## Run linter
+	$(GOLANGCI_LINT) run
 
-test:
-	go test ./...
+test: ## Run tests
+	go test ./... -coverprofile=coverage.out
 
-# Generate manifests e.g. CRD, RBAC etc.
-manifests: controller-gen
-	$(CONTROLLER_GEN) rbac:roleName=manager-role crd webhook paths="./api/..." output:crd:artifacts:config=config/crd/bases
+##@ Generate
 
-# Generate code
-generate: controller-gen
-	$(CONTROLLER_GEN) object:headerFile="hack/boilerplate.go.txt" paths="./api/..."
+manifests: controller-gen ## Generate manifests (CRDs, RBAC, etc.)
+	$(CONTROLLER_GEN) rbac:roleName=manager-role crd webhook paths="./api/..." output:crd:artifacts:config=deploy/crds
 
-# Find or download controller-gen
-# Download controller-gen if necessary
-controller-gen:
+generate: controller-gen ## Generate code (deepcopy, etc.)
+	$(CONTROLLER_GEN) object paths="./api/..."
+
+##@ Build
+
+build: ## Build binaries
+	@echo "Building controller..."
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -o bin/controller ./cmd/controller
+	@echo "Building worker..."
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -o bin/worker ./cmd/worker
+
+docker-build: ## Build docker images
+	@echo "Building controller image: $(CONTROLLER_IMG)"
+	docker build -t $(CONTROLLER_IMG) -f cmd/controller/Dockerfile .
+	@echo "Building worker image: $(WORKER_IMG)"
+	docker build -t $(WORKER_IMG) -f cmd/worker/Dockerfile .
+
+docker-build-controller: ## Build controller docker image
+	@echo "Building controller image: $(CONTROLLER_IMG)"
+	docker build -t $(CONTROLLER_IMG) -f cmd/controller/Dockerfile .
+
+docker-build-worker: ## Build worker docker image
+	@echo "Building worker image: $(WORKER_IMG)"
+	docker build -t $(WORKER_IMG) -f cmd/worker/Dockerfile .
+
+docker-push: ## Push docker images to registry
+	@echo "Pushing controller image: $(REGISTRY)/$(IMAGE_NAME)-controller:latest"
+	docker tag $(CONTROLLER_IMG) $(REGISTRY)/$(IMAGE_NAME)-controller:latest
+	docker push $(REGISTRY)/$(IMAGE_NAME)-controller:latest
+	@echo "Pushing worker image: $(REGISTRY)/$(IMAGE_NAME)-worker:latest"
+	docker tag $(WORKER_IMG) $(REGISTRY)/$(IMAGE_NAME)-worker:latest
+	docker push $(REGISTRY)/$(IMAGE_NAME)-worker:latest
+
+##@ Tools
+
+controller-gen: ## Download controller-gen locally if necessary
 ifeq (,$(shell which controller-gen))
 	@{ \
 	set -e ;\
@@ -44,4 +84,19 @@ ifeq (,$(shell which controller-gen))
 CONTROLLER_GEN=$(GOBIN)/controller-gen
 else
 CONTROLLER_GEN=$(shell which controller-gen)
+endif
+
+golangci-lint: ## Download golangci-lint locally if necessary
+ifeq (,$(shell which golangci-lint))
+	@{ \
+	set -e ;\
+	GOLANGCI_LINT_TMP_DIR=$$(mktemp -d) ;\
+	cd $$GOLANGCI_LINT_TMP_DIR ;\
+	go mod init tmp ;\
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(GOBIN) v1.57.2 ;\
+	rm -rf $$GOLANGCI_LINT_TMP_DIR ;\
+	}
+GOLANGCI_LINT=$(GOBIN)/golangci-lint
+else
+GOLANGCI_LINT=$(shell which golangci-lint)
 endif

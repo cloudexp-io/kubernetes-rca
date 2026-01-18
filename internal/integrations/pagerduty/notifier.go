@@ -70,7 +70,7 @@ func NewPagerDutyNotifier(k8sClient client.Client, secretName, secretNamespace, 
 		secretName:      secretName,
 		secretNamespace: secretNamespace,
 		secretKey:       secretKey,
-		routingKey:      routingKey, // Fallback if secret is not configured
+		routingKey:      routingKey,            // Fallback if secret is not configured
 		apiURL:          pagerDutyEventsAPIURL, // Default to production URL
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
@@ -233,7 +233,12 @@ func (n *PagerDutyNotifier) buildEventPayload(incident *v1alpha1.Incident, event
 				"namespace": incident.Spec.Scope.Namespace,
 			},
 		}
-		detailsJSON, _ = json.Marshal(details)
+		var err error
+		detailsJSON, err = json.Marshal(details)
+		if err != nil {
+			// If marshal fails, return empty details (fallback)
+			detailsJSON = []byte("{}")
+		}
 	}
 
 	// Map severity to PagerDuty severity

@@ -78,10 +78,10 @@ func MapError(provider string, err error) *ProviderError {
 	// Check for context timeout/cancellation
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return &ProviderError{
-			Type:         ErrorTypeTimeout,
-			Message:     "request timeout or cancellation",
-			Provider:     provider,
-			Retryable:    true,
+			Type:          ErrorTypeTimeout,
+			Message:       "request timeout or cancellation",
+			Provider:      provider,
+			Retryable:     true,
 			OriginalError: err,
 		}
 	}
@@ -90,10 +90,10 @@ func MapError(provider string, err error) *ProviderError {
 	var validationErr *ValidationError
 	if errors.As(err, &validationErr) {
 		return &ProviderError{
-			Type:         ErrorTypeValidation,
-			Message:     "response validation failed",
-			Provider:     provider,
-			Retryable:    false, // Validation errors are not retryable
+			Type:          ErrorTypeValidation,
+			Message:       "response validation failed",
+			Provider:      provider,
+			Retryable:     false, // Validation errors are not retryable
 			OriginalError: err,
 		}
 	}
@@ -108,10 +108,10 @@ func MapError(provider string, err error) *ProviderError {
 		strings.Contains(errStr, "429") ||
 		strings.Contains(errStr, "too many requests") {
 		return &ProviderError{
-			Type:         ErrorTypeRateLimit,
-			Message:     "rate limit exceeded",
-			Provider:     provider,
-			Retryable:    true,
+			Type:          ErrorTypeRateLimit,
+			Message:       "rate limit exceeded",
+			Provider:      provider,
+			Retryable:     true,
 			OriginalError: err,
 		}
 	}
@@ -126,10 +126,10 @@ func MapError(provider string, err error) *ProviderError {
 		strings.Contains(errStr, "403") ||
 		strings.Contains(errStr, "forbidden") {
 		return &ProviderError{
-			Type:         ErrorTypeAuthentication,
-			Message:     "authentication or authorization failed",
-			Provider:     provider,
-			Retryable:    false,
+			Type:          ErrorTypeAuthentication,
+			Message:       "authentication or authorization failed",
+			Provider:      provider,
+			Retryable:     false,
 			OriginalError: err,
 		}
 	}
@@ -139,10 +139,10 @@ func MapError(provider string, err error) *ProviderError {
 		strings.Contains(errStr, "quota exceeded") ||
 		strings.Contains(errStr, "insufficient quota") {
 		return &ProviderError{
-			Type:         ErrorTypeQuota,
-			Message:     "quota exceeded",
-			Provider:     provider,
-			Retryable:    false,
+			Type:          ErrorTypeQuota,
+			Message:       "quota exceeded",
+			Provider:      provider,
+			Retryable:     false,
 			OriginalError: err,
 		}
 	}
@@ -157,10 +157,10 @@ func MapError(provider string, err error) *ProviderError {
 		strings.Contains(errStr, "service unavailable") ||
 		strings.Contains(errStr, "gateway timeout") {
 		return &ProviderError{
-			Type:         ErrorTypeServer,
-			Message:     "server error",
-			Provider:     provider,
-			Retryable:    true,
+			Type:          ErrorTypeServer,
+			Message:       "server error",
+			Provider:      provider,
+			Retryable:     true,
 			OriginalError: err,
 		}
 	}
@@ -172,10 +172,10 @@ func MapError(provider string, err error) *ProviderError {
 		strings.Contains(errStr, "dial") ||
 		strings.Contains(errStr, "no such host") {
 		return &ProviderError{
-			Type:         ErrorTypeNetwork,
-			Message:     "network or connectivity error",
-			Provider:     provider,
-			Retryable:    true,
+			Type:          ErrorTypeNetwork,
+			Message:       "network or connectivity error",
+			Provider:      provider,
+			Retryable:     true,
 			OriginalError: err,
 		}
 	}
@@ -186,20 +186,20 @@ func MapError(provider string, err error) *ProviderError {
 		strings.Contains(errStr, "bad request") ||
 		strings.Contains(errStr, "not found") {
 		return &ProviderError{
-			Type:         ErrorTypeClient,
-			Message:     "client error",
-			Provider:     provider,
-			Retryable:    false,
+			Type:          ErrorTypeClient,
+			Message:       "client error",
+			Provider:      provider,
+			Retryable:     false,
 			OriginalError: err,
 		}
 	}
 
 	// Default to unknown
 	return &ProviderError{
-		Type:         ErrorTypeUnknown,
-		Message:     "unknown error",
-		Provider:     provider,
-		Retryable:    false, // Conservative: don't retry unknown errors
+		Type:          ErrorTypeUnknown,
+		Message:       "unknown error",
+		Provider:      provider,
+		Retryable:     false, // Conservative: don't retry unknown errors
 		OriginalError: err,
 	}
 }
@@ -210,42 +210,42 @@ func MapHTTPError(provider string, statusCode int, err error) *ProviderError {
 	switch {
 	case statusCode == http.StatusTooManyRequests || statusCode == 429:
 		return &ProviderError{
-			Type:         ErrorTypeRateLimit,
-			Message:     fmt.Sprintf("rate limit exceeded (HTTP %d)", statusCode),
-			Provider:     provider,
-			Retryable:    true,
+			Type:          ErrorTypeRateLimit,
+			Message:       fmt.Sprintf("rate limit exceeded (HTTP %d)", statusCode),
+			Provider:      provider,
+			Retryable:     true,
 			OriginalError: err,
 		}
 	case statusCode == http.StatusUnauthorized || statusCode == 401:
 		return &ProviderError{
-			Type:         ErrorTypeAuthentication,
-			Message:     fmt.Sprintf("authentication failed (HTTP %d)", statusCode),
-			Provider:     provider,
-			Retryable:    false,
+			Type:          ErrorTypeAuthentication,
+			Message:       fmt.Sprintf("authentication failed (HTTP %d)", statusCode),
+			Provider:      provider,
+			Retryable:     false,
 			OriginalError: err,
 		}
 	case statusCode == http.StatusForbidden || statusCode == 403:
 		return &ProviderError{
-			Type:         ErrorTypeAuthentication,
-			Message:     fmt.Sprintf("authorization failed (HTTP %d)", statusCode),
-			Provider:     provider,
-			Retryable:    false,
+			Type:          ErrorTypeAuthentication,
+			Message:       fmt.Sprintf("authorization failed (HTTP %d)", statusCode),
+			Provider:      provider,
+			Retryable:     false,
 			OriginalError: err,
 		}
 	case statusCode >= 500:
 		return &ProviderError{
-			Type:         ErrorTypeServer,
-			Message:     fmt.Sprintf("server error (HTTP %d)", statusCode),
-			Provider:     provider,
-			Retryable:    true,
+			Type:          ErrorTypeServer,
+			Message:       fmt.Sprintf("server error (HTTP %d)", statusCode),
+			Provider:      provider,
+			Retryable:     true,
 			OriginalError: err,
 		}
 	case statusCode >= 400:
 		return &ProviderError{
-			Type:         ErrorTypeClient,
-			Message:     fmt.Sprintf("client error (HTTP %d)", statusCode),
-			Provider:     provider,
-			Retryable:    false,
+			Type:          ErrorTypeClient,
+			Message:       fmt.Sprintf("client error (HTTP %d)", statusCode),
+			Provider:      provider,
+			Retryable:     false,
 			OriginalError: err,
 		}
 	default:

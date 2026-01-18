@@ -279,12 +279,12 @@ func (r *IncidentReconciler) patchIncidentToNeedsReview(ctx context.Context, inc
 func (r *IncidentReconciler) SetupWithManager(mgr ctrl.Manager, maxConcurrentReconciles int) error {
 	builder := ctrl.NewControllerManagedBy(mgr).
 		For(&v1alpha1.Incident{})
-	
+
 	// Configure concurrency if specified (controller-runtime default is typically 1)
 	if maxConcurrentReconciles > 0 {
 		// WithOptions accepts controller.Options which includes MaxConcurrentReconciles
 		builder = builder.WithOptions(controller.Options{MaxConcurrentReconciles: maxConcurrentReconciles})
 	}
-	
+
 	return builder.Complete(r)
 }

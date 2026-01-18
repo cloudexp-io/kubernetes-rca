@@ -102,9 +102,9 @@ func ClassifyPermissionDenied(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 		}
 
 		return &v1alpha1.IncidentClassification{
-			Category:       "PermissionDenied",
-			Severity:       severity,
-			Confidence:     confidence,
+			Category:        "PermissionDenied",
+			Severity:        severity,
+			Confidence:      confidence,
 			PrimaryEvidence: evidence,
 		}
 	}

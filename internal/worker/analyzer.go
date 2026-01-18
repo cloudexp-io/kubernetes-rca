@@ -244,7 +244,9 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 			truncatedEvidence = evidence
 		} else {
 			if wasTruncated {
+				//nolint:errcheck // Token count estimation errors are acceptable - used for logging/metrics
 				estimatedTokens, _ := ai.EstimateTokenCount(evidence)
+				//nolint:errcheck // Token count estimation errors are acceptable - used for logging/metrics
 				truncatedTokens, _ := ai.EstimateTokenCount(truncatedEvidence)
 				logger.Info("evidence packet truncated for token budget",
 					"original_tokens", estimatedTokens,

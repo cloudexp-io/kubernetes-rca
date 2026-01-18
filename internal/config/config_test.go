@@ -543,9 +543,9 @@ func TestLoad_Notifiers(t *testing.T) {
 
 func TestLoad_TargetNamespaces(t *testing.T) {
 	tests := []struct {
-		name string
+		name   string
 		envVal string
-		want []string
+		want   []string
 	}{
 		{
 			name:   "single namespace",
@@ -604,13 +604,13 @@ func TestValidate_AllValid(t *testing.T) {
 		MaxConcurrentReconciles:    5,
 		SeverityThreshold:          "Warning",
 		EvidenceCaps: EvidenceCaps{
-			EventTimeWindowSeconds:     600,
-			MaxEvents:                  30,
-			LogPreCrashWindowSeconds:   300,
-			LogPreCrashMaxLines:        500,
-			LogPostStartWindowSeconds:  60,
-			LogPostStartMaxLines:       100,
-			LogMaxTotalSizeBytes:       131072,
+			EventTimeWindowSeconds:    600,
+			MaxEvents:                 30,
+			LogPreCrashWindowSeconds:  300,
+			LogPreCrashMaxLines:       500,
+			LogPostStartWindowSeconds: 60,
+			LogPostStartMaxLines:      100,
+			LogMaxTotalSizeBytes:      131072,
 		},
 		Notifiers: []string{"slack"},
 	}

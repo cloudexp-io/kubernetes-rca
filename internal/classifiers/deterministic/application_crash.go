@@ -107,9 +107,9 @@ func ClassifyApplicationCrash(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 		}
 
 		return &v1alpha1.IncidentClassification{
-			Category:       "ApplicationCrash",
-			Severity:       severity,
-			Confidence:     confidence,
+			Category:        "ApplicationCrash",
+			Severity:        severity,
+			Confidence:      confidence,
 			PrimaryEvidence: evidence,
 		}
 	}

@@ -49,23 +49,23 @@ func RetrySchedule(attempt int, config RetryConfig) time.Duration {
 
 	// Exponential backoff: baseDelay * 2^attempt
 	exponentialDelay := float64(config.BaseDelay) * math.Pow(2, float64(attempt))
-	
+
 	// Apply jitter: random value between (1 - JitterFraction) and (1 + JitterFraction)
 	jitterMultiplier := 1.0 - JitterFraction + (rand.Float64() * 2 * JitterFraction)
-	
+
 	// Calculate delay with jitter
 	delay := time.Duration(exponentialDelay * jitterMultiplier)
-	
+
 	// Cap at maxDelay
 	if delay > config.MaxDelay {
 		delay = config.MaxDelay
 	}
-	
+
 	// Ensure minimum delay of baseDelay
 	if delay < config.BaseDelay {
 		delay = config.BaseDelay
 	}
-	
+
 	return delay
 }
 

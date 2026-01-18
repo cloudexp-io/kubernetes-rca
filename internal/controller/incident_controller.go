@@ -369,7 +369,7 @@ func (r *PodReconciler) findExistingIncident(ctx context.Context, namespace, inc
 	// Early termination: stop after finding first match (incident keys should be unique within window)
 	for i := range incidentList.Items {
 		incident := &incidentList.Items[i]
-		
+
 		// Filter by IncidentKey first (most selective filter)
 		if incident.Spec.IncidentKey != incidentKey {
 			continue

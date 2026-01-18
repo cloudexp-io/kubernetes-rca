@@ -14,8 +14,8 @@ import (
 // It handles credential loading from Kubernetes Secrets and Workload Identity,
 // enforces consistent timeouts, and provides unified error mapping.
 type Registry struct {
-	k8sClient client.Client
-	timeout   time.Duration
+	k8sClient  client.Client
+	timeout    time.Duration
 	maxRetries int
 	retryDelay time.Duration
 }

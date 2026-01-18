@@ -51,22 +51,22 @@ const (
 // The fingerprint is a SHA256 hash (first 16 hex chars) of the state components.
 func NotificationFingerprint(incident *v1alpha1.Incident) string {
 	state := string(incident.Status.Summary.State)
-	
+
 	// Include classification details if available
 	var category, severity string
 	if incident.Status.Classification != nil {
 		category = incident.Status.Classification.Category
 		severity = incident.Status.Classification.Severity
 	}
-	
+
 	// Create a stable fingerprint from state components
 	// Format: "state:category:severity" (e.g., "Analyzed:OOMKilled:Critical")
 	fingerprintInput := fmt.Sprintf("%s:%s:%s", state, category, severity)
-	
+
 	// Generate SHA256 hash and take first 16 chars for brevity
 	hash := sha256.Sum256([]byte(fingerprintInput))
 	hashStr := hex.EncodeToString(hash[:])[:16]
-	
+
 	return hashStr
 }
 
@@ -98,12 +98,12 @@ func HasNotificationForFingerprint(incident *v1alpha1.Incident, notifierType, ta
 		// Check if ExternalID contains the fingerprint
 		// Format from RecordDeliveryWithFingerprint: "externalID|fp:fingerprint" or just "fingerprint"
 		externalID := delivery.ExternalID
-		
+
 		// Exact match
 		if externalID == fingerprint {
 			return true
 		}
-		
+
 		// Check if ExternalID ends with "|fp:fingerprint"
 		fingerprintSuffix := "|fp:" + fingerprint
 		if len(externalID) >= len(fingerprintSuffix) && externalID[len(externalID)-len(fingerprintSuffix):] == fingerprintSuffix {

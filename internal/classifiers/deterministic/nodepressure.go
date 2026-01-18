@@ -79,9 +79,9 @@ func ClassifyNodePressure(eventSummary *v1alpha1.EventSummary, podSnapshot *v1al
 		}
 
 		return &v1alpha1.IncidentClassification{
-			Category:       "NodePressure",
-			Severity:       severity,
-			Confidence:     confidence,
+			Category:        "NodePressure",
+			Severity:        severity,
+			Confidence:      confidence,
 			PrimaryEvidence: evidence,
 		}
 	}

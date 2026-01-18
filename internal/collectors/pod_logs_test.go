@@ -91,13 +91,13 @@ func TestTruncateToSize_LineBoundary(t *testing.T) {
 	maxSize := 20
 
 	result := truncateToSize(content, maxSize)
-	
+
 	// Should truncate at first line boundary (may include truncation marker)
 	// Allow some margin for the truncation marker
 	if len(result) > maxSize+50 {
 		t.Errorf("truncateToSize() length = %d, want <= %d", len(result), maxSize+50)
 	}
-	
+
 	// Should preserve first line if it fits
 	if strings.Contains(result, "Short line") {
 		// This is acceptable
@@ -129,7 +129,7 @@ func TestSplitIntoExcerpts(t *testing.T) {
 				if len(excerpts) < 2 {
 					t.Errorf("splitIntoExcerpts() count = %d, want >= 2", len(excerpts))
 				}
-				
+
 				// Verify each excerpt is bounded
 				for i, excerpt := range excerpts {
 					if len(excerpt.Content) > 15*1024 { // Allow some margin over 10KB
@@ -202,10 +202,10 @@ func TestDefaultLogCollectionConfig(t *testing.T) {
 func TestLogCollectionConfig_SizeBoundary(t *testing.T) {
 	// Test that size limits are enforced
 	config := DefaultLogCollectionConfig()
-	
+
 	// Create content that exceeds MaxTotalSize
 	largeContent := strings.Repeat("A", config.MaxTotalSize+10000)
-	
+
 	// Simulate size checking
 	remainingSize := config.MaxTotalSize
 	if len(largeContent) > remainingSize {
@@ -218,15 +218,15 @@ func TestLogCollectionConfig_SizeBoundary(t *testing.T) {
 
 func TestLogCollectionConfig_RedactionApplied(t *testing.T) {
 	config := DefaultLogCollectionConfig()
-	
+
 	// Test that redaction is applied
 	content := "password=secret123\napi_key=abcdefghijklmnopqrstuvwxyz"
 	redacted, applied := ai.RedactLogs(content, config.RedactOptions)
-	
+
 	if !applied {
 		t.Error("Redaction should be applied")
 	}
-	
+
 	if strings.Contains(redacted, "secret123") {
 		t.Error("Redacted content should not contain password")
 	}
@@ -238,26 +238,26 @@ func TestLogCollectionConfig_RedactionApplied(t *testing.T) {
 // Test helper to verify bounding logic
 func TestBoundingLogic_TotalSize(t *testing.T) {
 	config := DefaultLogCollectionConfig()
-	
+
 	// Simulate collecting logs with size tracking
 	var totalSize int
 	preCrashContent := strings.Repeat("A", config.MaxTotalSize/2)
 	postStartContent := strings.Repeat("B", config.MaxTotalSize/2+1000) // This would exceed limit
-	
+
 	// Pre-crash logs
 	remainingSize := config.MaxTotalSize - totalSize
 	if len(preCrashContent) > remainingSize {
 		preCrashContent = truncateToSize(preCrashContent, remainingSize)
 	}
 	totalSize += len(preCrashContent)
-	
+
 	// Post-start logs (should be truncated)
 	remainingSize = config.MaxTotalSize - totalSize
 	if len(postStartContent) > remainingSize {
 		postStartContent = truncateToSize(postStartContent, remainingSize)
 	}
 	totalSize += len(postStartContent)
-	
+
 	// Verify total size is within limit
 	if totalSize > config.MaxTotalSize {
 		t.Errorf("Total size = %d, want <= %d", totalSize, config.MaxTotalSize)
@@ -266,22 +266,22 @@ func TestBoundingLogic_TotalSize(t *testing.T) {
 
 func TestBoundingLogic_LineLimits(t *testing.T) {
 	config := DefaultLogCollectionConfig()
-	
+
 	// Create content with more lines than limit
 	lines := make([]string, config.PreCrashMaxLines+100)
 	for i := range lines {
 		lines[i] = "Log line " + string(rune(i))
 	}
 	content := strings.Join(lines, "\n")
-	
+
 	// When split into excerpts, should respect line boundaries
 	excerpts := splitIntoExcerpts(content, time.Now(), false)
-	
+
 	// Verify excerpts are created (content is large)
 	if len(excerpts) == 0 {
 		t.Error("splitIntoExcerpts() should create excerpts for large content")
 	}
-	
+
 	// Count total lines across all excerpts
 	totalLines := 0
 	for _, excerpt := range excerpts {
@@ -291,7 +291,7 @@ func TestBoundingLogic_LineLimits(t *testing.T) {
 		}
 		totalLines += excerptLines
 	}
-	
+
 	// Should have all lines (or truncated appropriately)
 	// Allow some margin for edge cases in line counting
 	if totalLines > len(lines)+10 {
@@ -358,9 +358,9 @@ func TestSplitIntoExcerpts_ContentPreservation(t *testing.T) {
 		"2024-01-01 INFO: Processing request",
 	}
 	content := strings.Join(originalLines, "\n")
-	
+
 	excerpts := splitIntoExcerpts(content, time.Now(), false)
-	
+
 	// Reconstruct content from excerpts
 	var reconstructed strings.Builder
 	for i, excerpt := range excerpts {
@@ -369,9 +369,9 @@ func TestSplitIntoExcerpts_ContentPreservation(t *testing.T) {
 		}
 		reconstructed.WriteString(excerpt.Content)
 	}
-	
+
 	reconstructedStr := reconstructed.String()
-	
+
 	// Verify all original lines are present (may be split across excerpts)
 	for _, line := range originalLines {
 		if !strings.Contains(reconstructedStr, line) {
@@ -389,19 +389,19 @@ func TestBoundingLogic_MultipleExcerpts(t *testing.T) {
 		lines[i] = strings.Repeat("A", 50) // 50 bytes per line
 	}
 	content := strings.Join(lines, "\n")
-	
+
 	excerpts := splitIntoExcerpts(content, time.Now(), false)
-	
+
 	if len(excerpts) < 2 {
 		t.Errorf("splitIntoExcerpts() count = %d, want >= 2 for large content", len(excerpts))
 	}
-	
+
 	// Verify total size is reasonable (all excerpts together)
 	totalSize := 0
 	for _, excerpt := range excerpts {
 		totalSize += len(excerpt.Content)
 	}
-	
+
 	// Should be close to original size (allowing for some overhead)
 	if totalSize < len(content)/2 {
 		t.Errorf("Total excerpt size = %d, want >= %d (half of original)", totalSize, len(content)/2)
@@ -411,26 +411,26 @@ func TestBoundingLogic_MultipleExcerpts(t *testing.T) {
 // Test that bounding works with redaction (redaction may change size)
 func TestBoundingWithRedaction(t *testing.T) {
 	config := DefaultLogCollectionConfig()
-	
+
 	// Create content with secrets that will be redacted
 	// Redaction markers are longer than original secrets, so size may increase
 	content := strings.Repeat("password=secret123\n", 1000)
-	
+
 	// Apply redaction
 	redacted, _ := ai.RedactLogs(content, config.RedactOptions)
-	
+
 	// Verify redaction was applied
 	if !strings.Contains(redacted, "<REDACTED_PASSWORD>") {
 		t.Error("Redaction should be applied")
 	}
-	
+
 	// Now test truncation on redacted content
 	truncated := truncateToSize(redacted, config.MaxTotalSize)
-	
+
 	if len(truncated) > config.MaxTotalSize {
 		t.Errorf("Truncated size = %d, want <= %d", len(truncated), config.MaxTotalSize)
 	}
-	
+
 	// Verify config is used (avoid unused variable)
 	_ = config
 }
@@ -601,7 +601,7 @@ func TestTimestampPreservation(t *testing.T) {
 			hasTimestamps = true
 			// Verify timestamp is reasonable (not too far in past/future)
 			now := time.Now()
-			if parsed.timestamp.After(now.Add(1 * time.Hour)) || parsed.timestamp.Before(now.Add(-10*365*24*time.Hour)) {
+			if parsed.timestamp.After(now.Add(1*time.Hour)) || parsed.timestamp.Before(now.Add(-10*365*24*time.Hour)) {
 				t.Errorf("processLogsWithSelection() parsed invalid timestamp: %v", parsed.timestamp)
 			}
 			break
