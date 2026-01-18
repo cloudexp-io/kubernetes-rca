@@ -203,3 +203,44 @@ func DeduplicateLines(content string) string {
 
 	return result.String()
 }
+
+// DeduplicateAllRepeatedLines removes all repeated lines (not just consecutive) from log content.
+// It preserves the first occurrence of each unique line and aggregates repeat counts.
+// This helps reduce log floods while maintaining structure and preserving timestamps.
+func DeduplicateAllRepeatedLines(content string) string {
+	lines := strings.Split(content, "\n")
+	if len(lines) == 0 {
+		return content
+	}
+
+	// Track line occurrences: map[line content] -> count
+	lineCounts := make(map[string]int)
+	// Track order of first occurrence
+	firstOccurrence := make(map[string]bool)
+	var uniqueLines []string
+
+	for _, line := range lines {
+		lineCounts[line]++
+		if !firstOccurrence[line] {
+			firstOccurrence[line] = true
+			uniqueLines = append(uniqueLines, line)
+		}
+	}
+
+	var result bytes.Buffer
+	for _, line := range uniqueLines {
+		count := lineCounts[line]
+		if count > 1 {
+			result.WriteString(line)
+			result.WriteString("\n")
+			result.WriteString("... (repeated ")
+			result.WriteString(strconv.Itoa(count))
+			result.WriteString(" times)\n")
+		} else {
+			result.WriteString(line)
+			result.WriteString("\n")
+		}
+	}
+
+	return result.String()
+}

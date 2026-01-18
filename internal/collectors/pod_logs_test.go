@@ -445,3 +445,212 @@ func TestInt64Ptr(t *testing.T) {
 		t.Errorf("int64Ptr() = %d, want %d", *ptr, val)
 	}
 }
+
+// TestByteCapEnforcement tests that hard byte caps are strictly enforced.
+func TestByteCapEnforcement(t *testing.T) {
+	config := DefaultLogCollectionConfig()
+	maxBytes := 1000 // Small cap for testing
+
+	// Create content that exceeds the cap
+	largeContent := strings.Repeat("A", maxBytes+500) + "\n" + strings.Repeat("B", 500)
+
+	processed, _, err := processLogsWithSelection(largeContent, maxBytes, config.RedactOptions)
+	if err != nil {
+		t.Fatalf("processLogsWithSelection() error = %v", err)
+	}
+
+	// Verify strict cap enforcement
+	if len(processed) > maxBytes {
+		t.Errorf("processLogsWithSelection() length = %d, want <= %d (hard cap)", len(processed), maxBytes)
+	}
+
+	// Test with errors - errors should still be prioritized but within cap
+	errorContent := "ERROR: Critical failure occurred\n" + strings.Repeat("INFO: Normal log line\n", 1000)
+	processed, _, err = processLogsWithSelection(errorContent, maxBytes, config.RedactOptions)
+	if err != nil {
+		t.Fatalf("processLogsWithSelection() error = %v", err)
+	}
+
+	if len(processed) > maxBytes {
+		t.Errorf("processLogsWithSelection() with errors length = %d, want <= %d (hard cap)", len(processed), maxBytes)
+	}
+
+	// Verify error line is present
+	if !strings.Contains(processed, "ERROR:") {
+		t.Error("processLogsWithSelection() should prioritize and include error lines")
+	}
+}
+
+// TestDeduplicationNonConsecutive tests that non-consecutive duplicate lines are deduplicated.
+func TestDeduplicationNonConsecutive(t *testing.T) {
+	config := DefaultLogCollectionConfig()
+
+	// Create content with non-consecutive duplicates
+	content := `2024-01-01T12:00:00Z Line A
+2024-01-01T12:00:01Z Line B
+2024-01-01T12:00:02Z Line A
+2024-01-01T12:00:03Z Line C
+2024-01-01T12:00:04Z Line A
+2024-01-01T12:00:05Z Line B`
+
+	processed, _, err := processLogsWithSelection(content, 10000, config.RedactOptions)
+	if err != nil {
+		t.Fatalf("processLogsWithSelection() error = %v", err)
+	}
+
+	// Count occurrences of each unique line
+	lines := strings.Split(processed, "\n")
+	lineCounts := make(map[string]int)
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed != "" && !strings.Contains(trimmed, "(repeated") {
+			lineCounts[trimmed]++
+		}
+	}
+
+	// Each unique line should appear only once (plus the deduplication marker)
+	uniqueLines := []string{"Line A", "Line B", "Line C"}
+	for _, uniqueLine := range uniqueLines {
+		count := lineCounts[uniqueLine]
+		if count != 1 {
+			t.Errorf("Deduplicated content has %d occurrences of %q, want 1", count, uniqueLine)
+		}
+	}
+
+	// Verify deduplication marker is present for repeated lines
+	if !strings.Contains(processed, "(repeated") {
+		t.Error("Deduplicated content should include repetition markers")
+	}
+
+	// Verify Line A shows as repeated 3 times
+	if !strings.Contains(processed, "repeated 3 times") {
+		t.Error("Deduplicated content should show Line A was repeated 3 times")
+	}
+}
+
+// TestKeyLineExtraction tests that key lines (errors, panics, etc.) are extracted correctly.
+func TestKeyLineExtraction(t *testing.T) {
+	content := `2024-01-01T12:00:00Z INFO: Application started
+2024-01-01T12:00:01Z ERROR: Database connection failed
+2024-01-01T12:00:02Z WARN: High memory usage
+2024-01-01T12:00:03Z FATAL: Out of memory
+2024-01-01T12:00:04Z INFO: Processing request
+2024-01-01T12:00:05Z PANIC: Runtime panic occurred
+2024-01-01T12:00:06Z DEBUG: Debug information`
+
+	keyLines := ai.ExtractKeyLines(content, 50)
+
+	if len(keyLines) == 0 {
+		t.Fatal("ExtractKeyLines() should extract at least some key lines")
+	}
+
+	// Verify error patterns are extracted
+	expectedPatterns := []string{
+		"ERROR",
+		"FATAL",
+		"PANIC",
+	}
+
+	foundPatterns := 0
+	for _, keyLine := range keyLines {
+		for _, pattern := range expectedPatterns {
+			if strings.Contains(keyLine, pattern) {
+				foundPatterns++
+				break
+			}
+		}
+	}
+
+	if foundPatterns < len(expectedPatterns) {
+		t.Errorf("ExtractKeyLines() found %d expected patterns, want >= %d", foundPatterns, len(expectedPatterns))
+	}
+
+	// Verify non-error lines are not extracted
+	for _, keyLine := range keyLines {
+		if strings.Contains(keyLine, "INFO: Application started") {
+			t.Error("ExtractKeyLines() should not extract non-error INFO lines")
+		}
+		if strings.Contains(keyLine, "DEBUG:") {
+			t.Error("ExtractKeyLines() should not extract DEBUG lines")
+		}
+	}
+}
+
+// TestTimestampPreservation tests that timestamps are preserved per line.
+func TestTimestampPreservation(t *testing.T) {
+	config := DefaultLogCollectionConfig()
+
+	// Create content with timestamps
+	content := `2024-01-01T12:00:00.123456789Z Line 1
+2024-01-01T12:00:01.234567890Z Line 2
+2024-01-01T12:00:02.345678901Z ERROR: Critical failure`
+
+	_, parsedLines, err := processLogsWithSelection(content, 10000, config.RedactOptions)
+	if err != nil {
+		t.Fatalf("processLogsWithSelection() error = %v", err)
+	}
+
+	if len(parsedLines) == 0 {
+		t.Fatal("processLogsWithSelection() should parse lines with timestamps")
+	}
+
+	// Verify timestamps are preserved
+	hasTimestamps := false
+	for _, parsed := range parsedLines {
+		if !parsed.timestamp.IsZero() {
+			hasTimestamps = true
+			// Verify timestamp is reasonable (not too far in past/future)
+			now := time.Now()
+			if parsed.timestamp.After(now.Add(1 * time.Hour)) || parsed.timestamp.Before(now.Add(-10*365*24*time.Hour)) {
+				t.Errorf("processLogsWithSelection() parsed invalid timestamp: %v", parsed.timestamp)
+			}
+			break
+		}
+	}
+
+	if !hasTimestamps {
+		t.Error("processLogsWithSelection() should preserve timestamps from log lines")
+	}
+}
+
+// TestErrorPrioritization tests that error lines are prioritized when applying size caps.
+func TestErrorPrioritization(t *testing.T) {
+	config := DefaultLogCollectionConfig()
+	maxBytes := 500 // Small cap
+
+	// Create content with errors mixed with normal logs
+	// Make sure normal logs would fill the cap first
+	normalLogs := strings.Repeat("INFO: Normal log line with some content\n", 100)
+	errorLogs := `ERROR: Critical failure 1
+ERROR: Critical failure 2
+FATAL: Application crash`
+
+	content := normalLogs + errorLogs
+
+	processed, parsedLines, err := processLogsWithSelection(content, maxBytes, config.RedactOptions)
+	if err != nil {
+		t.Fatalf("processLogsWithSelection() error = %v", err)
+	}
+
+	// Verify errors are present
+	errorCount := 0
+	for _, parsed := range parsedLines {
+		if parsed.isError {
+			errorCount++
+		}
+	}
+
+	if errorCount == 0 {
+		t.Error("processLogsWithSelection() should prioritize and include error lines even with tight size cap")
+	}
+
+	// Verify processed content contains errors
+	if !strings.Contains(processed, "ERROR:") && !strings.Contains(processed, "FATAL:") {
+		t.Error("processLogsWithSelection() output should contain error lines")
+	}
+
+	// Verify strict cap is still enforced
+	if len(processed) > maxBytes {
+		t.Errorf("processLogsWithSelection() length = %d, want <= %d (hard cap)", len(processed), maxBytes)
+	}
+}

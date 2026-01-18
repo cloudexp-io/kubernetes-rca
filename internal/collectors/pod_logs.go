@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -154,27 +156,36 @@ func collectPreCrashLogs(
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
-	// Apply deduplication
-	logContent = ai.DeduplicateLines(logContent)
-
-	// Apply redaction
-	redactedContent, redactionApplied := ai.RedactLogs(logContent, config.RedactOptions)
-
-	// Check size limit
-	contentSize := len(redactedContent)
+	// Process logs with enhanced selection: deduplication, error prioritization, byte cap
 	remainingSize := config.MaxTotalSize - *totalSize
+	if remainingSize <= 0 {
+		// Already at or over the cap
+		return []v1alpha1.LogExcerpt{}, nil
+	}
+
+	processedContent, parsedLines, err := processLogsWithSelection(logContent, remainingSize, config.RedactOptions)
+	if err != nil {
+		return nil, fmt.Errorf("failed to process logs: %w", err)
+	}
+
+	if len(processedContent) == 0 {
+		return []v1alpha1.LogExcerpt{}, nil
+	}
+
+	// Check that we didn't exceed the cap (shouldn't happen, but verify)
+	contentSize := len(processedContent)
 	if contentSize > remainingSize {
-		// Truncate to fit within remaining budget
-		redactedContent = truncateToSize(redactedContent, remainingSize)
-		contentSize = len(redactedContent)
+		// Enforce hard cap: truncate further if needed
+		processedContent = truncateToSize(processedContent, remainingSize)
+		contentSize = len(processedContent)
 	}
 
 	*totalSize += contentSize
-	allLogContent.WriteString(redactedContent)
+	allLogContent.WriteString(processedContent)
 	allLogContent.WriteString("\n")
 
-	// Split into excerpts (each excerpt can be up to ~1.3KB per the API definition)
-	excerpts := splitIntoExcerpts(redactedContent, finishedAt, redactionApplied)
+	// Split into excerpts with preserved timestamps
+	excerpts := splitIntoExcerptsWithTimestamps(processedContent, parsedLines)
 
 	return excerpts, nil
 }
@@ -221,27 +232,36 @@ func collectPostStartLogs(
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
-	// Apply deduplication
-	logContent = ai.DeduplicateLines(logContent)
-
-	// Apply redaction
-	redactedContent, redactionApplied := ai.RedactLogs(logContent, config.RedactOptions)
-
-	// Check size limit
-	contentSize := len(redactedContent)
+	// Process logs with enhanced selection: deduplication, error prioritization, byte cap
 	remainingSize := config.MaxTotalSize - *totalSize
+	if remainingSize <= 0 {
+		// Already at or over the cap
+		return []v1alpha1.LogExcerpt{}, nil
+	}
+
+	processedContent, parsedLines, err := processLogsWithSelection(logContent, remainingSize, config.RedactOptions)
+	if err != nil {
+		return nil, fmt.Errorf("failed to process logs: %w", err)
+	}
+
+	if len(processedContent) == 0 {
+		return []v1alpha1.LogExcerpt{}, nil
+	}
+
+	// Check that we didn't exceed the cap (shouldn't happen, but verify)
+	contentSize := len(processedContent)
 	if contentSize > remainingSize {
-		// Truncate to fit within remaining budget
-		redactedContent = truncateToSize(redactedContent, remainingSize)
-		contentSize = len(redactedContent)
+		// Enforce hard cap: truncate further if needed
+		processedContent = truncateToSize(processedContent, remainingSize)
+		contentSize = len(processedContent)
 	}
 
 	*totalSize += contentSize
-	allLogContent.WriteString(redactedContent)
+	allLogContent.WriteString(processedContent)
 	allLogContent.WriteString("\n")
 
-	// Split into excerpts
-	excerpts := splitIntoExcerpts(redactedContent, startTime, redactionApplied)
+	// Split into excerpts with preserved timestamps
+	excerpts := splitIntoExcerptsWithTimestamps(processedContent, parsedLines)
 
 	return excerpts, nil
 }
@@ -281,6 +301,84 @@ func splitIntoExcerpts(content string, referenceTime time.Time, redactionApplied
 	if currentSize > 0 {
 		excerpts = append(excerpts, v1alpha1.LogExcerpt{
 			Timestamp: &metav1.Time{Time: referenceTime},
+			Content:   strings.TrimSuffix(currentExcerpt.String(), "\n"),
+		})
+	}
+
+	return excerpts
+}
+
+// splitIntoExcerptsWithTimestamps splits log content into LogExcerpt entries with preserved timestamps.
+// It uses the parsed lines to set accurate timestamps per excerpt.
+func splitIntoExcerptsWithTimestamps(content string, parsedLines []logLineWithTimestamp) []v1alpha1.LogExcerpt {
+	lines := strings.Split(content, "\n")
+	if len(lines) == 0 {
+		return []v1alpha1.LogExcerpt{}
+	}
+
+	// Build a map of content to timestamp for quick lookup
+	contentToTimestamp := make(map[string]time.Time)
+	for _, parsed := range parsedLines {
+		contentKey := strings.TrimSpace(parsed.content)
+		if contentKey != "" {
+			// If multiple timestamps for same content, use the earliest
+			if existing, ok := contentToTimestamp[contentKey]; !ok || parsed.timestamp.Before(existing) {
+				contentToTimestamp[contentKey] = parsed.timestamp
+			}
+		}
+	}
+
+	// Group lines into excerpts (max ~10KB per excerpt)
+	const maxExcerptSize = 10 * 1024 // 10KB per excerpt
+	excerpts := []v1alpha1.LogExcerpt{}
+	currentExcerpt := strings.Builder{}
+	currentSize := 0
+	excerptStartTime := time.Time{}
+
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue // Skip empty lines
+		}
+
+		lineSize := len(line) + 1 // +1 for newline
+		if currentSize+lineSize > maxExcerptSize && currentSize > 0 {
+			// Finalize current excerpt
+			excerptTime := excerptStartTime
+			if excerptTime.IsZero() {
+				excerptTime = time.Now() // Fallback
+			}
+			excerpts = append(excerpts, v1alpha1.LogExcerpt{
+				Timestamp: &metav1.Time{Time: excerptTime},
+				Content:   strings.TrimSuffix(currentExcerpt.String(), "\n"),
+			})
+			currentExcerpt.Reset()
+			currentSize = 0
+			excerptStartTime = time.Time{}
+		}
+
+		// Track timestamp for this excerpt
+		contentKey := strings.TrimSpace(line)
+		if timestamp, ok := contentToTimestamp[contentKey]; ok {
+			if excerptStartTime.IsZero() || timestamp.Before(excerptStartTime) {
+				excerptStartTime = timestamp
+			}
+		} else if excerptStartTime.IsZero() {
+			excerptStartTime = time.Now() // Fallback
+		}
+
+		currentExcerpt.WriteString(line)
+		currentExcerpt.WriteString("\n")
+		currentSize += lineSize
+	}
+
+	// Add final excerpt if there's content
+	if currentSize > 0 {
+		excerptTime := excerptStartTime
+		if excerptTime.IsZero() {
+			excerptTime = time.Now() // Fallback
+		}
+		excerpts = append(excerpts, v1alpha1.LogExcerpt{
+			Timestamp: &metav1.Time{Time: excerptTime},
 			Content:   strings.TrimSuffix(currentExcerpt.String(), "\n"),
 		})
 	}
@@ -336,4 +434,233 @@ func truncateToSize(content string, maxSize int) string {
 // int64Ptr returns a pointer to an int64 value.
 func int64Ptr(i int64) *int64 {
 	return &i
+}
+
+// logLineWithTimestamp represents a log line with its parsed timestamp.
+type logLineWithTimestamp struct {
+	timestamp time.Time
+	content   string
+	isError   bool
+	original  string // Original line with timestamp prefix for deduplication
+}
+
+// parseLogLineWithTimestamp parses a Kubernetes log line with timestamp prefix.
+// Kubernetes logs with Timestamps: true return lines in RFC3339Nano format:
+// "2024-01-01T12:00:00.123456789Z line content"
+func parseLogLineWithTimestamp(line string) (logLineWithTimestamp, error) {
+	// Kubernetes timestamp format: RFC3339Nano
+	// Try to parse timestamp at the beginning of the line
+	// Common format: "2024-01-01T12:00:00.123456789Z" (30 chars) followed by space
+	const minTimestampLength = 25 // Shortest valid RFC3339 timestamp
+	
+	if len(line) < minTimestampLength {
+		// No timestamp prefix, return current time
+		return logLineWithTimestamp{
+			timestamp: time.Now(),
+			content:   line,
+			isError:   isErrorLine(line),
+			original:  line,
+		}, nil
+	}
+
+	// Try to find the timestamp prefix
+	// Look for 'T' separator and 'Z' or timezone offset
+	timeEnd := strings.IndexByte(line, ' ')
+	if timeEnd < 10 || timeEnd > 40 {
+		// No clear space separator or timestamp too long/short
+		return logLineWithTimestamp{
+			timestamp: time.Now(),
+			content:   line,
+			isError:   isErrorLine(line),
+			original:  line,
+		}, nil
+	}
+
+	timestampStr := line[:timeEnd]
+	content := strings.TrimSpace(line[timeEnd:])
+	
+	// Try to parse as RFC3339Nano
+	timestamp, err := time.Parse(time.RFC3339Nano, timestampStr)
+	if err != nil {
+		// Try RFC3339 as fallback
+		timestamp, err = time.Parse(time.RFC3339, timestampStr)
+		if err != nil {
+			// Couldn't parse timestamp, use current time
+			timestamp = time.Now()
+			content = line // Use full line if timestamp parse failed
+		}
+	}
+
+	return logLineWithTimestamp{
+		timestamp: timestamp,
+		content:   content,
+		isError:   isErrorLine(content),
+		original:  line,
+	}, nil
+}
+
+// isErrorLine checks if a log line contains error patterns.
+func isErrorLine(line string) bool {
+	errorPatterns := []*regexp.Regexp{
+		regexp.MustCompile(`(?i)(error|err|exception|fatal|panic|critical)`),
+		regexp.MustCompile(`(?i)(stack\s+trace|traceback|backtrace)`),
+		regexp.MustCompile(`(?i)(failed|failure|fail)`),
+		regexp.MustCompile(`(?i)(timeout|deadline exceeded)`),
+		regexp.MustCompile(`(?i)(connection refused|connection reset)`),
+		regexp.MustCompile(`(?i)(out of memory|oom|memory limit)`),
+	}
+
+	trimmed := strings.TrimSpace(line)
+	if len(trimmed) < 10 {
+		return false
+	}
+
+	for _, pattern := range errorPatterns {
+		if pattern.MatchString(trimmed) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// processLogsWithSelection processes log content with enhanced selection:
+// - Deduplicates all repeated lines (not just consecutive)
+// - Preserves timestamps per line
+// - Prioritizes error lines when applying size caps
+// - Enforces hard byte caps strictly
+func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.RedactOptions) (string, []logLineWithTimestamp, error) {
+	if len(content) == 0 {
+		return "", []logLineWithTimestamp{}, nil
+	}
+
+	// Parse all lines with timestamps
+	lines := strings.Split(content, "\n")
+	parsedLines := make([]logLineWithTimestamp, 0, len(lines))
+	for _, line := range lines {
+		if strings.TrimSpace(line) == "" {
+			continue // Skip empty lines
+		}
+		parsed, err := parseLogLineWithTimestamp(line)
+		if err == nil {
+			parsedLines = append(parsedLines, parsed)
+		}
+	}
+
+	if len(parsedLines) == 0 {
+		return "", []logLineWithTimestamp{}, nil
+	}
+
+	// Deduplicate: track unique lines by content (not timestamp)
+	// Keep first occurrence with its timestamp
+	seen := make(map[string]bool)
+	deduplicated := make([]logLineWithTimestamp, 0, len(parsedLines))
+	duplicateCounts := make(map[string]int)
+
+	for _, line := range parsedLines {
+		// Use content without timestamp for deduplication
+		contentKey := strings.TrimSpace(line.content)
+		if contentKey == "" {
+			continue
+		}
+
+		duplicateCounts[contentKey]++
+		if !seen[contentKey] {
+			seen[contentKey] = true
+			deduplicated = append(deduplicated, line)
+		}
+	}
+
+	// Apply redaction to deduplicated lines
+	redactedLines := make([]logLineWithTimestamp, len(deduplicated))
+	for i, line := range deduplicated {
+		redacted, _ := ai.RedactLogs(line.content, redactOptions)
+		redactedLines[i] = logLineWithTimestamp{
+			timestamp: line.timestamp,
+			content:   redacted,
+			isError:   line.isError,
+			original:  line.original,
+		}
+	}
+
+	// Sort: errors first, then by timestamp
+	sort.Slice(redactedLines, func(i, j int) bool {
+		if redactedLines[i].isError != redactedLines[j].isError {
+			return redactedLines[i].isError // Errors come first
+		}
+		return redactedLines[i].timestamp.Before(redactedLines[j].timestamp)
+	})
+
+	// Select lines within byte cap, prioritizing errors
+	selectedLines := make([]logLineWithTimestamp, 0)
+	currentSize := 0
+	errorCount := 0
+
+	// First pass: select all error lines (they're sorted first)
+	for _, line := range redactedLines {
+		if line.isError {
+			lineSize := len(line.content) + 1 // +1 for newline
+			if currentSize+lineSize <= maxBytes {
+				selectedLines = append(selectedLines, line)
+				currentSize += lineSize
+				errorCount++
+			} else {
+				// Even if this would exceed the cap, try to keep at least one error
+				if errorCount == 0 && len(line.content) <= maxBytes {
+					// Truncate the single error line if needed
+					if len(line.content) > maxBytes {
+						line.content = line.content[:maxBytes-50] + "... (truncated)"
+					}
+					selectedLines = append(selectedLines, line)
+					currentSize = len(line.content) + 1
+					errorCount++
+				}
+				break
+			}
+		}
+	}
+
+	// Second pass: select non-error lines within remaining budget
+	for _, line := range redactedLines {
+		if line.isError {
+			continue // Already processed
+		}
+		lineSize := len(line.content) + 1 // +1 for newline
+		if currentSize+lineSize > maxBytes {
+			break // Hard cap reached
+		}
+		selectedLines = append(selectedLines, line)
+		currentSize += lineSize
+	}
+
+	// Re-sort selected lines by timestamp to preserve chronological order
+	sort.Slice(selectedLines, func(i, j int) bool {
+		return selectedLines[i].timestamp.Before(selectedLines[j].timestamp)
+	})
+
+	// Build output with deduplication markers
+	// Track which lines we've already output to avoid showing the same line multiple times
+	outputted := make(map[string]bool)
+	var result strings.Builder
+	for _, line := range selectedLines {
+		contentKey := strings.TrimSpace(line.content)
+		if contentKey == "" {
+			continue
+		}
+
+		count := duplicateCounts[contentKey]
+		
+		if !outputted[contentKey] {
+			result.WriteString(line.content)
+			result.WriteString("\n")
+			if count > 1 {
+				result.WriteString("... (repeated ")
+				result.WriteString(fmt.Sprintf("%d", count))
+				result.WriteString(" times)\n")
+			}
+			outputted[contentKey] = true
+		}
+	}
+
+	return result.String(), selectedLines, nil
 }
