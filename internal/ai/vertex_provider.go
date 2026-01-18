@@ -161,7 +161,7 @@ func (p *VertexClaudeProvider) Analyze(ctx context.Context, evidence *v1alpha1.E
 
 // buildPrompts constructs the system and user prompts from templates.
 // This delegates to the shared prompt builder to ensure all prompts come from PROMPT_TEMPLATES.md.
-func (p *VertexClaudeProvider) buildPrompts(evidence *v1alpha1.EvidenceSnapshot) (string, string, error) {
+func (p *VertexClaudeProvider) buildPrompts(evidence *v1alpha1.EvidenceSnapshot) (systemPrompt, userPrompt string, err error) {
 	return buildPromptsFromTemplates(evidence)
 }
 

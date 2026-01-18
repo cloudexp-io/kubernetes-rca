@@ -173,7 +173,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 // Returns: shouldProcess, triggerType, containerName
 // This is a lightweight check that identifies potential incidents.
 // Further validation (e.g., restart count increment) happens after finding existing incidents.
-func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (bool, string, string) {
+func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (shouldProcess bool, triggerType, containerName string) {
 	// Check container statuses for CrashLoopBackOff or restarts
 	for i := range pod.Status.ContainerStatuses {
 		containerStatus := &pod.Status.ContainerStatuses[i]

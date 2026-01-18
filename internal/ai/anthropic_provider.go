@@ -130,7 +130,7 @@ func (p *AnthropicProvider) Analyze(ctx context.Context, evidence *v1alpha1.Evid
 
 // buildPrompts constructs the system and user prompts from templates.
 // This delegates to the shared prompt builder to ensure all prompts come from PROMPT_TEMPLATES.md.
-func (p *AnthropicProvider) buildPrompts(evidence *v1alpha1.EvidenceSnapshot) (string, string, error) {
+func (p *AnthropicProvider) buildPrompts(evidence *v1alpha1.EvidenceSnapshot) (systemPrompt, userPrompt string, err error) {
 	return buildPromptsFromTemplates(evidence)
 }
 
@@ -171,7 +171,8 @@ func (p *AnthropicProvider) callAnthropicAPI(ctx context.Context, systemPrompt, 
 	// Extract text from response
 	// Anthropic returns content as a slice of ContentBlockUnion
 	var textParts []string
-	for _, block := range resp.Content {
+	for i := range resp.Content {
+		block := &resp.Content[i]
 		// Check if it's a text block (type == "text")
 		if block.Type == "text" && block.Text != "" {
 			textParts = append(textParts, block.Text)

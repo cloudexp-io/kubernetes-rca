@@ -89,8 +89,8 @@ func (r *Router) Route(ctx context.Context, incident *v1alpha1.Incident) ([]Rout
 
 	// Step 3: Evaluate routing rules (first match wins)
 	for _, rule := range r.config.Rules {
-		if r.ruleMatches(incident, workloadLabels, rule) {
-			return r.decisionsFromRule(incident, rule), nil
+		if r.ruleMatches(incident, workloadLabels, &rule) {
+			return r.decisionsFromRule(incident, &rule), nil
 		}
 	}
 
@@ -154,7 +154,7 @@ func (r *Router) routeFromIncidentRouting(incident *v1alpha1.Incident) []Routing
 }
 
 // ruleMatches checks if a routing rule matches the incident.
-func (r *Router) ruleMatches(incident *v1alpha1.Incident, workloadLabels map[string]string, rule RoutingRule) bool {
+func (r *Router) ruleMatches(incident *v1alpha1.Incident, workloadLabels map[string]string, rule *RoutingRule) bool {
 	// Check namespace match
 	if rule.NamespaceMatcher != "" && incident.Spec.Scope.Namespace != rule.NamespaceMatcher {
 		return false
@@ -182,7 +182,7 @@ func (r *Router) ruleMatches(incident *v1alpha1.Incident, workloadLabels map[str
 }
 
 // decisionsFromRule creates routing decisions from a matching rule.
-func (r *Router) decisionsFromRule(incident *v1alpha1.Incident, rule RoutingRule) []RoutingDecision {
+func (r *Router) decisionsFromRule(incident *v1alpha1.Incident, rule *RoutingRule) []RoutingDecision {
 	decisions := []RoutingDecision{}
 
 	// Determine target: prefer Incident.spec.routing.Channel if set, otherwise use rule default

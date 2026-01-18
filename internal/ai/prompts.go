@@ -11,7 +11,7 @@ import (
 
 // buildPromptsFromTemplates constructs the system and user prompts according to PROMPT_TEMPLATES.md.
 // This ensures all prompts come from the canonical source.
-func buildPromptsFromTemplates(evidence *v1alpha1.EvidenceSnapshot) (string, string, error) {
+func buildPromptsFromTemplates(evidence *v1alpha1.EvidenceSnapshot) (systemPrompt, userPrompt string, err error) {
 	// System prompt from PROMPT_TEMPLATES.md - RCA_ANALYZER
 	systemPrompt := `You are an SRE assistant performing root cause analysis for Kubernetes incidents.
 

@@ -65,7 +65,7 @@ func FromPodAndIncidentKey(pod *corev1.Pod, incidentKey string, workloadRef v1al
 }
 
 // WithFields adds standard fields to a logger and returns a new logger with those fields.
-func WithFields(logger logr.Logger, fields StandardFields) logr.Logger {
+func WithFields(logger logr.Logger, fields *StandardFields) logr.Logger {
 	values := []interface{}{}
 
 	if fields.IncidentKey != "" {
@@ -89,15 +89,18 @@ func WithFields(logger logr.Logger, fields StandardFields) logr.Logger {
 
 // WithIncident adds standard fields from an Incident to a logger.
 func WithIncident(logger logr.Logger, incident *v1alpha1.Incident) logr.Logger {
-	return WithFields(logger, FromIncident(incident))
+	fields := FromIncident(incident)
+	return WithFields(logger, &fields)
 }
 
 // WithPodAndWorkload adds standard fields from a Pod and WorkloadReference to a logger.
 func WithPodAndWorkload(logger logr.Logger, pod *corev1.Pod, workloadRef v1alpha1.WorkloadReference, containerName string) logr.Logger {
-	return WithFields(logger, FromPodAndWorkload(pod, workloadRef, containerName))
+	fields := FromPodAndWorkload(pod, workloadRef, containerName)
+	return WithFields(logger, &fields)
 }
 
 // WithPodAndIncidentKey adds standard fields from a Pod and incidentKey to a logger.
 func WithPodAndIncidentKey(logger logr.Logger, pod *corev1.Pod, incidentKey string, workloadRef v1alpha1.WorkloadReference, containerName string) logr.Logger {
-	return WithFields(logger, FromPodAndIncidentKey(pod, incidentKey, workloadRef, containerName))
+	fields := FromPodAndIncidentKey(pod, incidentKey, workloadRef, containerName)
+	return WithFields(logger, &fields)
 }
