@@ -112,7 +112,7 @@ func loadConfig() *config.Config {
 
 // createAnalyzer creates and returns the analyzer.
 func createAnalyzer(mgr ctrl.Manager, clientset *kubernetes.Clientset, cfg *config.Config) *worker.Analyzer {
-	aiProvider := setupAIProvider(mgr.GetClient(), cfg)
+	aiProvider := setupAIProvider(mgr.GetAPIReader(), cfg)
 	analyzerConfig := &worker.AnalyzerConfig{
 		AIProvider:            aiProvider,
 		AIEnabled:             cfg.AIEnabled,
@@ -171,7 +171,7 @@ func startManager(mgr ctrl.Manager) {
 }
 
 // setupAIProvider initializes the AI provider if enabled in the configuration.
-func setupAIProvider(k8sClient client.Client, cfg *config.Config) ai.Provider {
+func setupAIProvider(k8sClient client.Reader, cfg *config.Config) ai.Provider {
 	if !cfg.AIEnabled {
 		setupLog.Info("AI provider disabled")
 		return nil

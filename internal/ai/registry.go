@@ -14,7 +14,7 @@ import (
 // It handles credential loading from Kubernetes Secrets and Workload Identity,
 // enforces consistent timeouts, and provides unified error mapping.
 type Registry struct {
-	k8sClient  client.Client
+	k8sClient  client.Reader
 	timeout    time.Duration
 	maxRetries int
 	retryDelay time.Duration
@@ -43,7 +43,7 @@ func DefaultRegistryConfig() *RegistryConfig {
 }
 
 // NewRegistry creates a new provider registry.
-func NewRegistry(k8sClient client.Client, config *RegistryConfig) *Registry {
+func NewRegistry(k8sClient client.Reader, config *RegistryConfig) *Registry {
 	if config == nil {
 		config = DefaultRegistryConfig()
 	}
