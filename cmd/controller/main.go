@@ -84,7 +84,7 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 }
 
 // startFilteredMetricsServer starts a custom HTTP server with filtered metrics
-func startFilteredMetricsServer(addr string, mgr ctrl.Manager) {
+func startFilteredMetricsServer(addr string) {
 	// Combine controller-runtime's registry with default gatherer (for process metrics)
 	multiGatherer := prometheus.Gatherers{
 		metrics.Registry,
@@ -102,8 +102,9 @@ func startFilteredMetricsServer(addr string, mgr ctrl.Manager) {
 	mux.Handle("/metrics", handler)
 
 	server := &http.Server{
-		Addr:    addr,
-		Handler: mux,
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second, // Prevent Slowloris attacks
 	}
 
 	// Start server in a goroutine
@@ -115,7 +116,7 @@ func startFilteredMetricsServer(addr string, mgr ctrl.Manager) {
 		}
 	}()
 
-	// Gracefully shutdown when context is cancelled
+	// Gracefully shutdown when context is canceled
 	go func() {
 		ctx := ctrl.SetupSignalHandler()
 		<-ctx.Done()
@@ -170,7 +171,7 @@ func main() {
 	}
 
 	// Create our own filtered metrics HTTP server
-	startFilteredMetricsServer(metricsAddr, mgr)
+	startFilteredMetricsServer(metricsAddr)
 
 	if err = (&controller.PodReconciler{
 		Client: mgr.GetClient(),

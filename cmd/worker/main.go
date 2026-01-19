@@ -95,7 +95,7 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 }
 
 // startFilteredMetricsServer starts a custom HTTP server with filtered metrics
-func startFilteredMetricsServer(addr string, mgr ctrl.Manager) {
+func startFilteredMetricsServer(addr string) {
 	// Combine controller-runtime's registry with default gatherer (for process metrics)
 	multiGatherer := prometheus.Gatherers{
 		metrics.Registry,
@@ -113,8 +113,9 @@ func startFilteredMetricsServer(addr string, mgr ctrl.Manager) {
 	mux.Handle("/metrics", handler)
 
 	server := &http.Server{
-		Addr:    addr,
-		Handler: mux,
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second, // Prevent Slowloris attacks
 	}
 
 	// Start server in a goroutine
@@ -126,7 +127,7 @@ func startFilteredMetricsServer(addr string, mgr ctrl.Manager) {
 		}
 	}()
 
-	// Gracefully shutdown when context is cancelled
+	// Gracefully shutdown when context is canceled
 	go func() {
 		ctx := ctrl.SetupSignalHandler()
 		<-ctx.Done()
@@ -142,10 +143,10 @@ func main() {
 	setupScheme()
 
 	metricsAddr, probeAddr, enableLeaderElection := setupFlags()
-	mgr := createManager(metricsAddr, probeAddr, enableLeaderElection)
+	mgr := createManager(probeAddr, enableLeaderElection)
 
 	// Create our own filtered metrics HTTP server
-	startFilteredMetricsServer(metricsAddr, mgr)
+	startFilteredMetricsServer(metricsAddr)
 
 	clientset := createClientset(mgr)
 	cfg := loadConfig()
@@ -174,7 +175,7 @@ func setupFlags() (metricsAddr, probeAddr string, enableLeaderElection bool) {
 }
 
 // createManager creates and returns the controller manager.
-func createManager(metricsAddr, probeAddr string, enableLeaderElection bool) ctrl.Manager {
+func createManager(probeAddr string, enableLeaderElection bool) ctrl.Manager {
 	// Disable controller-runtime's built-in metrics server
 	// We'll create our own filtered metrics server instead
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
