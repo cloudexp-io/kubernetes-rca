@@ -15,6 +15,7 @@ const (
 
 // ProviderConfig holds configuration for initializing an AI provider.
 // This is kept for backward compatibility but is deprecated in favor of Registry.
+//
 // Deprecated: Use Registry.CreateProvider instead.
 type ProviderConfig struct {
 	Provider   string
@@ -29,6 +30,7 @@ type ProviderConfig struct {
 
 // NewProviderFromConfig creates an AI provider based on the configuration.
 // This function is kept for backward compatibility but delegates to Registry.
+//
 // Deprecated: Use Registry.CreateProvider instead for better credential management.
 func NewProviderFromConfig(ctx context.Context, k8sClient client.Client, config *ProviderConfig) (Provider, error) {
 	if config == nil {
@@ -91,6 +93,7 @@ func NewProviderFromConfig(ctx context.Context, k8sClient client.Client, config 
 
 // LoadAPIKeyFromSecret loads an API key from a Kubernetes Secret.
 // This is kept for backward compatibility but is deprecated.
+//
 // Deprecated: Use Registry.CreateProvider which handles secret loading automatically.
 func LoadAPIKeyFromSecret(
 	ctx context.Context,

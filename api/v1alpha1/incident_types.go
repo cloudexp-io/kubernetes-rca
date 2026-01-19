@@ -453,9 +453,8 @@ type IncidentClassification struct {
 	PrimaryEvidence []string `json:"primaryEvidence,omitempty"`
 
 	// Confidence is a value between 0.0 and 1.0 indicating classification confidence.
+	// Validation is performed in code (see internal/ai/validation.go).
 	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Minimum=0
-	// +kubebuilder:validation:Maximum=1
 	Confidence float64 `json:"confidence"`
 
 	// Timestamp is when the classification was produced.
@@ -498,9 +497,8 @@ type Hypothesis struct {
 	SuggestedFixes []string `json:"suggestedFixes,omitempty"`
 
 	// Confidence is a value between 0.0 and 1.0 indicating confidence in this hypothesis.
+	// Validation is performed in code (see internal/ai/validation.go).
 	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Minimum=0
-	// +kubebuilder:validation:Maximum=1
 	Confidence float64 `json:"confidence"`
 
 	// Title is a short title for the hypothesis.

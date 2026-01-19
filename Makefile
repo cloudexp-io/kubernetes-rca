@@ -2,7 +2,7 @@
 CONTROLLER_IMG ?= kubernetes-rca-controller:latest
 WORKER_IMG ?= kubernetes-rca-worker:latest
 # Produce CRDs that work back to Kubernetes 1.11 (no version conversion)
-CRD_OPTIONS ?= "crd:trivialVersions=true,preserveUnknownFields=false"
+CRD_OPTIONS ?= "crd:trivialVersions=true,preserveUnknownFields=false,allowDangerousTypes=true"
 
 # Get the currently used golang install path (in GOPATH/bin, unless GOBIN is set)
 ifeq (,$(shell go env GOBIN))
@@ -34,7 +34,7 @@ test: ## Run tests
 ##@ Generate
 
 manifests: controller-gen ## Generate manifests (CRDs, RBAC, etc.)
-	$(CONTROLLER_GEN) rbac:roleName=manager-role crd webhook paths="./api/..." output:crd:artifacts:config=deploy/crds
+	$(CONTROLLER_GEN) rbac:roleName=manager-role crd $(CRD_OPTIONS) webhook paths="./api/..." output:crd:artifacts:config=deploy/crds
 
 generate: controller-gen ## Generate code (deepcopy, etc.)
 	$(CONTROLLER_GEN) object paths="./api/..."
