@@ -95,7 +95,7 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 }
 
 // startFilteredMetricsServer starts a custom HTTP server with filtered metrics
-func startFilteredMetricsServer(addr string) {
+func startFilteredMetricsServer(addr string, stopCtx context.Context) {
 	// Combine controller-runtime's registry with default gatherer (for process metrics)
 	multiGatherer := prometheus.Gatherers{
 		metrics.Registry,
@@ -129,8 +129,7 @@ func startFilteredMetricsServer(addr string) {
 
 	// Gracefully shutdown when context is canceled
 	go func() {
-		ctx := ctrl.SetupSignalHandler()
-		<-ctx.Done()
+		<-stopCtx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
@@ -145,16 +144,20 @@ func main() {
 	metricsAddr, probeAddr, enableLeaderElection := setupFlags()
 	mgr := createManager(probeAddr, enableLeaderElection)
 
-	// Create our own filtered metrics HTTP server
-	startFilteredMetricsServer(metricsAddr)
-
 	clientset := createClientset(mgr)
 	cfg := loadConfig()
 	analyzer := createAnalyzer(mgr, clientset, cfg)
 	setupController(mgr, analyzer, cfg)
 	logConfiguration(cfg)
 	setupHealthChecks(mgr, clientset, cfg)
-	startManager(mgr)
+
+	// Create signal handler context once (can only be called once)
+	stopCtx := ctrl.SetupSignalHandler()
+
+	// Create our own filtered metrics HTTP server
+	startFilteredMetricsServer(metricsAddr, stopCtx)
+
+	startManager(mgr, stopCtx)
 }
 
 // setupFlags parses command-line flags and returns manager configuration.
@@ -266,13 +269,13 @@ func setupHealthChecks(mgr ctrl.Manager, clientset *kubernetes.Clientset, cfg *c
 }
 
 // startManager starts the controller manager.
-func startManager(mgr ctrl.Manager) {
+func startManager(mgr ctrl.Manager, stopCtx context.Context) {
 	setupLog.Info("starting worker manager",
 		"version", version,
 		"gitCommit", gitCommit,
 		"buildDate", buildDate,
 	)
-	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
+	if err := mgr.Start(stopCtx); err != nil {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
 	}

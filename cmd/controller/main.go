@@ -84,7 +84,7 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 }
 
 // startFilteredMetricsServer starts a custom HTTP server with filtered metrics
-func startFilteredMetricsServer(addr string) {
+func startFilteredMetricsServer(addr string, stopCtx context.Context) {
 	// Combine controller-runtime's registry with default gatherer (for process metrics)
 	multiGatherer := prometheus.Gatherers{
 		metrics.Registry,
@@ -118,8 +118,7 @@ func startFilteredMetricsServer(addr string) {
 
 	// Gracefully shutdown when context is canceled
 	go func() {
-		ctx := ctrl.SetupSignalHandler()
-		<-ctx.Done()
+		<-stopCtx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
@@ -170,9 +169,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Create our own filtered metrics HTTP server
-	startFilteredMetricsServer(metricsAddr)
-
 	if err = (&controller.PodReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
@@ -198,12 +194,18 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Create signal handler context once (can only be called once)
+	stopCtx := ctrl.SetupSignalHandler()
+
+	// Create our own filtered metrics HTTP server
+	startFilteredMetricsServer(metricsAddr, stopCtx)
+
 	setupLog.Info("starting manager",
 		"version", version,
 		"gitCommit", gitCommit,
 		"buildDate", buildDate,
 	)
-	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
+	if err := mgr.Start(stopCtx); err != nil {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
 	}
