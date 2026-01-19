@@ -5,6 +5,8 @@ import (
 	"flag"
 	"os"
 
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -28,6 +30,17 @@ func setupScheme() {
 	utilruntime.Must(v1alpha1.AddToScheme(scheme))
 }
 
+// filterVerboseMetrics reduces metrics verbosity by unregistering the default
+// verbose Go collector. This removes detailed Go runtime metrics (go_cpu_classes_*,
+// go_gc_heap_*, go_memory_classes_*, go_godebug_*, etc.) while keeping essential
+// metrics like controller_runtime_*, workqueue_*, and process_* metrics.
+func filterVerboseMetrics() {
+	// The Go collector is registered automatically by the Prometheus client library.
+	// Try to unregister it. If it returns false, the collector may not be registered yet.
+	goCollector := collectors.NewGoCollector()
+	_ = prometheus.Unregister(goCollector)
+}
+
 func main() {
 	setupScheme()
 	var metricsAddr string
@@ -47,6 +60,9 @@ func main() {
 	flag.Parse()
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+
+	// Filter out verbose Go runtime metrics to reduce metrics verbosity
+	filterVerboseMetrics()
 
 	cfg, err := config.Load()
 	if err != nil {
