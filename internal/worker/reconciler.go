@@ -336,7 +336,7 @@ func (r *IncidentReconciler) shouldProcessIncident(incident *v1alpha1.Incident, 
 //
 // Context cancellation during graceful shutdown:
 // - Controller-runtime passes a context with cancellation to Reconcile
-// - When manager shuts down (via ctrl.SetupSignalHandler()), the context is cancelled
+// - When manager shuts down (via ctrl.SetupSignalHandler()), the context is canceled
 // - All long-running operations should respect ctx.Done() to ensure graceful shutdown
 // - Status updates use client.MergeFrom() for safe partial updates, preventing inconsistent state
 func (r *IncidentReconciler) SetupWithManager(mgr ctrl.Manager, maxConcurrentReconciles int) error {

@@ -1,3 +1,4 @@
+// Package logfields provides utilities for standardizing log fields across the application.
 package logfields
 
 import (

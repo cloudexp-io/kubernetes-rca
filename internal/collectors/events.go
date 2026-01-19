@@ -1,3 +1,4 @@
+// Package collectors provides evidence collection functionality for incidents.
 package collectors
 
 import (
@@ -28,8 +29,8 @@ func CollectEvents(
 	podName string,
 ) (*v1alpha1.EventSummary, error) {
 	// Calculate time window
-	windowStart := incidentTime.Add(-timeWindow)
-	windowEnd := incidentTime.Add(timeWindow)
+	windowStart := metav1.NewTime(incidentTime.Add(-timeWindow))
+	windowEnd := metav1.NewTime(incidentTime.Add(timeWindow))
 
 	// Build list options with field selector if pod name is known
 	// Field selector: involvedObject.name=podName reduces API payload significantly
@@ -69,7 +70,7 @@ func CollectEvents(
 		}
 
 		// Check if event is within time window
-		if eventTime.Time.Before(windowStart) || eventTime.Time.After(windowEnd) {
+		if eventTime.Time.Before(windowStart.Time) || eventTime.Time.After(windowEnd.Time) {
 			continue
 		}
 
@@ -161,5 +162,5 @@ func convertEventsToEntries(
 	}
 	sort.Strings(normalizedReasons)
 
-	return
+	return eventEntries, normalizedReasons
 }

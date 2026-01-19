@@ -1,3 +1,4 @@
+// Package controller provides pod reconciliation and incident detection functionality.
 package controller
 
 import (

@@ -201,13 +201,6 @@ func collectPostStartLogs(
 	totalSize *int,
 	allLogContent *strings.Builder,
 ) ([]v1alpha1.LogExcerpt, error) {
-	// Calculate end time: startTime + PostStartWindow
-	endTime := startTime.Add(config.PostStartWindow)
-	now := time.Now()
-	if endTime.After(now) {
-		endTime = now
-	}
-
 	// Request logs with sinceTime and limit
 	opts := &corev1.PodLogOptions{
 		Container:  containerName,
@@ -711,5 +704,5 @@ func selectLogLines(
 		currentSize += lineSize
 	}
 
-	return
+	return selectedLines, currentSize
 }

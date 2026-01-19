@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-func TestPagerDutyNotifier_Notify(t *testing.T) {
+func TestNotifier_Notify(t *testing.T) {
 	tests := []struct {
 		name             string
 		incident         *v1alpha1.Incident
@@ -93,7 +93,7 @@ func TestPagerDutyNotifier_Notify(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(tt.handlerFunc))
 			t.Cleanup(server.Close)
 			k8sClient := createTestK8sClient(t, tt.secretName, tt.secretKey, tt.secretValue)
-			notifier := NewPagerDutyNotifier(k8sClient, tt.secretName, "default", tt.secretKey, tt.routingKey)
+			notifier := NewNotifier(k8sClient, tt.secretName, "default", tt.secretKey, tt.routingKey)
 			notifier.setAPIURL(server.URL)
 			deliveryContext := &notify.DeliveryContext{Target: "test-target"}
 			result, err := notifier.Notify(context.Background(), tt.incident, deliveryContext)
@@ -119,7 +119,7 @@ func createTestK8sClient(t *testing.T, secretName, secretKey, secretValue string
 }
 
 // verifyPagerDutyResult verifies the PagerDuty notification result.
-func verifyPagerDutyResult(t *testing.T, notifier *PagerDutyNotifier, incident *v1alpha1.Incident, result *notify.NotificationResult, err error, wantSuccess bool, wantError string, checkFingerprint bool) {
+func verifyPagerDutyResult(t *testing.T, notifier *Notifier, incident *v1alpha1.Incident, result *notify.NotificationResult, err error, wantSuccess bool, wantError string, checkFingerprint bool) {
 	t.Helper()
 	if wantSuccess {
 		require.NoError(t, err)
@@ -143,8 +143,8 @@ func verifyPagerDutyResult(t *testing.T, notifier *PagerDutyNotifier, incident *
 	}
 }
 
-func TestPagerDutyNotifier_computeDedupeFingerprint(t *testing.T) {
-	notifier := NewPagerDutyNotifier(nil, "", "", "", "")
+func TestNotifier_computeDedupeFingerprint(t *testing.T) {
+	notifier := NewNotifier(nil, "", "", "", "")
 
 	tests := []struct {
 		name            string

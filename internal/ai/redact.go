@@ -25,48 +25,55 @@ func DefaultRedactOptions() *RedactOptions {
 	}
 }
 
-// RedactLogs redacts sensitive information from log content.
-// It maintains line structure for readability and returns the redacted content
-// along with a flag indicating whether redaction was applied.
-func RedactLogs(content string, opts *RedactOptions) (redacted string, applied bool) {
-	if opts == nil {
-		opts = DefaultRedactOptions()
-	}
-
-	original := content
-	redacted = content
-
-	// Pattern-based redaction rules (order matters - more specific first)
-
+// redactTokens redacts JWT, OAuth, and Bearer tokens.
+func redactTokens(content string) string {
 	// JWT tokens (Bearer tokens, typically start with "eyJ")
 	jwtPattern := regexp.MustCompile(`(?i)(bearer\s+)?eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)
-	redacted = jwtPattern.ReplaceAllString(redacted, `<REDACTED_TOKEN>`)
+	content = jwtPattern.ReplaceAllString(content, `<REDACTED_TOKEN>`)
 
 	// OAuth tokens (common patterns, including Google OAuth format ya29.*)
 	oauthPattern := regexp.MustCompile(
 		`(?i)(oauth|access_token|refresh_token|token)[=:]\s*["']?(ya29\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]{20,})["']?`)
-	redacted = oauthPattern.ReplaceAllString(redacted, `$1=<REDACTED_TOKEN>`)
-
-	// API keys (common patterns: key=..., apikey=..., api_key=...)
-	apiKeyPattern := regexp.MustCompile(`(?i)(api[_-]?key|apikey)[=:]\s*["']?[A-Za-z0-9_-]{20,}["']?`)
-	redacted = apiKeyPattern.ReplaceAllString(redacted, `$1=<REDACTED_TOKEN>`)
+	content = oauthPattern.ReplaceAllString(content, `$1=<REDACTED_TOKEN>`)
 
 	// Bearer tokens (explicit bearer tokens)
 	bearerPattern := regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9_-]{20,}`)
-	redacted = bearerPattern.ReplaceAllString(redacted, `Bearer <REDACTED_TOKEN>`)
+	content = bearerPattern.ReplaceAllString(content, `Bearer <REDACTED_TOKEN>`)
 
+	return content
+}
+
+// redactCredentials redacts API keys, passwords, and secret keys.
+func redactCredentials(content string) string {
+	// API keys (common patterns: key=..., apikey=..., api_key=...)
+	apiKeyPattern := regexp.MustCompile(`(?i)(api[_-]?key|apikey)[=:]\s*["']?[A-Za-z0-9_-]{20,}["']?`)
+	content = apiKeyPattern.ReplaceAllString(content, `$1=<REDACTED_TOKEN>`)
+
+	// Passwords (common patterns: password=..., pwd=..., passwd=...)
+	passwordPattern := regexp.MustCompile(`(?i)(password|pwd|passwd|pass)[=:]\s*["']?[^\s"']+["']?`)
+	content = passwordPattern.ReplaceAllString(content, `$1=<REDACTED_PASSWORD>`)
+
+	// Secret keys (common patterns: secret=..., secret_key=...)
+	secretPattern := regexp.MustCompile(`(?i)(secret[_-]?key|secret)[=:]\s*["']?[A-Za-z0-9_-]{16,}["']?`)
+	content = secretPattern.ReplaceAllString(content, `$1=<REDACTED_SECRET>`)
+
+	return content
+}
+
+// redactPrivateKeys redacts PEM-format private keys.
+func redactPrivateKeys(content string) string {
 	// Private keys (PEM format) - handle multiline with dotall
 	// Use a more permissive pattern that handles multiline better
 	pemKeyPattern := regexp.MustCompile(
 		`(?s)-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----.*?-----END\s+(RSA\s+)?PRIVATE\s+KEY-----`)
-	redacted = pemKeyPattern.ReplaceAllString(redacted, `<REDACTED_PRIVATE_KEY>`)
+	content = pemKeyPattern.ReplaceAllString(content, `<REDACTED_PRIVATE_KEY>`)
 
 	// Also catch "BEGIN PRIVATE KEY" as a simpler pattern
 	pemKeySimplePattern := regexp.MustCompile(`(?i)(BEGIN\s+(RSA\s+)?PRIVATE\s+KEY|END\s+(RSA\s+)?PRIVATE\s+KEY)`)
 	// If we see BEGIN/END markers but they weren't caught by the multiline pattern, redact them
-	if pemKeySimplePattern.MatchString(redacted) && !strings.Contains(redacted, `<REDACTED_PRIVATE_KEY>`) {
+	if pemKeySimplePattern.MatchString(content) && !strings.Contains(content, `<REDACTED_PRIVATE_KEY>`) {
 		// Try a simpler approach: replace the entire block if we see the markers
-		lines := strings.Split(redacted, "\n")
+		lines := strings.Split(content, "\n")
 		var result strings.Builder
 		inPrivateKey := false
 		for _, line := range lines {
@@ -89,41 +96,42 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 				result.WriteString("\n")
 			}
 		}
-		redacted = strings.TrimSuffix(result.String(), "\n")
+		content = strings.TrimSuffix(result.String(), "\n")
 	}
 
-	// Passwords (common patterns: password=..., pwd=..., passwd=...)
-	passwordPattern := regexp.MustCompile(`(?i)(password|pwd|passwd|pass)[=:]\s*["']?[^\s"']+["']?`)
-	redacted = passwordPattern.ReplaceAllString(redacted, `$1=<REDACTED_PASSWORD>`)
+	return content
+}
 
-	// Secret keys (common patterns: secret=..., secret_key=...)
-	secretPattern := regexp.MustCompile(`(?i)(secret[_-]?key|secret)[=:]\s*["']?[A-Za-z0-9_-]{16,}["']?`)
-	redacted = secretPattern.ReplaceAllString(redacted, `$1=<REDACTED_SECRET>`)
-
-	// AWS-style keys (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
+// redactAWSCredentials redacts AWS access keys, secret keys, session tokens, and credentials.
+func redactAWSCredentials(content string) string {
 	// AWS access keys typically start with AKIA (20 chars) or ASIA (session tokens)
 	awsAccessKeyPattern := regexp.MustCompile(
 		`(?i)(AWS[_-]?ACCESS[_-]?KEY[_-]?ID|aws_access_key_id)[=:]\s*["']?(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16})["']?`)
-	redacted = awsAccessKeyPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_ACCESS_KEY>`)
+	content = awsAccessKeyPattern.ReplaceAllString(content, `$1=<REDACTED_AWS_ACCESS_KEY>`)
 
 	// AWS secret access keys (40-character base64-like strings)
 	awsSecretKeyPattern := regexp.MustCompile(
 		`(?i)(AWS[_-]?SECRET[_-]?ACCESS[_-]?KEY|aws_secret_access_key)[=:]\s*["']?[A-Za-z0-9/+=]{40,}["']?`)
-	redacted = awsSecretKeyPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_SECRET_KEY>`)
+	content = awsSecretKeyPattern.ReplaceAllString(content, `$1=<REDACTED_AWS_SECRET_KEY>`)
 
 	// AWS session tokens (longer base64-like strings)
 	awsSessionTokenPattern := regexp.MustCompile(
 		`(?i)(AWS[_-]?SESSION[_-]?TOKEN|aws_session_token)[=:]\s*["']?[A-Za-z0-9/+=]{100,}["']?`)
-	redacted = awsSessionTokenPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_SESSION_TOKEN>`)
+	content = awsSessionTokenPattern.ReplaceAllString(content, `$1=<REDACTED_AWS_SESSION_TOKEN>`)
 
 	// AWS temporary credentials (can appear together)
 	awsCredentialsPattern := regexp.MustCompile(`(?i)(AWS[_-]?(CREDENTIALS|CREDS))[=:]\s*["']?[A-Za-z0-9/+=]{40,}["']?`)
-	redacted = awsCredentialsPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_CREDENTIALS>`)
+	content = awsCredentialsPattern.ReplaceAllString(content, `$1=<REDACTED_AWS_CREDENTIALS>`)
 
+	return content
+}
+
+// redactOptionalContent redacts optional content based on options (emails and internal URLs).
+func redactOptionalContent(content string, opts *RedactOptions) string {
 	// Optional: Email addresses
 	if opts.RedactEmails {
 		emailPattern := regexp.MustCompile(`[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}`)
-		redacted = emailPattern.ReplaceAllString(redacted, `<REDACTED_EMAIL>`)
+		content = emailPattern.ReplaceAllString(content, `<REDACTED_EMAIL>`)
 	}
 
 	// Optional: Internal URLs (IP addresses and private domains)
@@ -131,12 +139,33 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 		// Private IP ranges
 		privateIPPattern := regexp.MustCompile(
 			`\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b`)
-		redacted = privateIPPattern.ReplaceAllString(redacted, `<REDACTED_IP>`)
+		content = privateIPPattern.ReplaceAllString(content, `<REDACTED_IP>`)
 
 		// Internal domain patterns (e.g., .local, .internal, .svc.cluster.local)
 		internalDomainPattern := regexp.MustCompile(`(?i)\b[a-zA-Z0-9.-]+\.(local|internal|svc\.cluster\.local|svc)\b`)
-		redacted = internalDomainPattern.ReplaceAllString(redacted, `<REDACTED_DOMAIN>`)
+		content = internalDomainPattern.ReplaceAllString(content, `<REDACTED_DOMAIN>`)
 	}
+
+	return content
+}
+
+// RedactLogs redacts sensitive information from log content.
+// It maintains line structure for readability and returns the redacted content
+// along with a flag indicating whether redaction was applied.
+func RedactLogs(content string, opts *RedactOptions) (redacted string, applied bool) {
+	if opts == nil {
+		opts = DefaultRedactOptions()
+	}
+
+	original := content
+	redacted = content
+
+	// Pattern-based redaction rules (order matters - more specific first)
+	redacted = redactTokens(redacted)
+	redacted = redactCredentials(redacted)
+	redacted = redactPrivateKeys(redacted)
+	redacted = redactAWSCredentials(redacted)
+	redacted = redactOptionalContent(redacted, opts)
 
 	applied = redacted != original
 	return redacted, applied

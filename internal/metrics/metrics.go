@@ -1,3 +1,4 @@
+// Package metrics provides Prometheus metrics for the controller.
 package metrics
 
 import (

@@ -1,3 +1,4 @@
+// Package pagerduty provides PagerDuty notification integration.
 package pagerduty
 
 import (
@@ -36,9 +37,9 @@ const (
 	defaultSecretKey = "service-key"
 )
 
-// PagerDutyNotifier implements the notify.Notifier interface for PagerDuty.
+// Notifier implements the notify.Notifier interface for PagerDuty.
 // It uses PagerDuty Events API v2 to create and update incidents.
-type PagerDutyNotifier struct {
+type Notifier struct {
 	// k8sClient is the Kubernetes client for accessing Secrets.
 	k8sClient client.Client
 
@@ -61,17 +62,17 @@ type PagerDutyNotifier struct {
 	httpClient *http.Client
 }
 
-// NewPagerDutyNotifier creates a new PagerDuty notifier with service key from Secret.
+// NewNotifier creates a new PagerDuty notifier with service key from Secret.
 // If secretName is empty, it falls back to using routingKey directly (legacy mode).
-func NewPagerDutyNotifier(
+func NewNotifier(
 	k8sClient client.Client,
 	secretName, secretNamespace, secretKey, routingKey string,
-) *PagerDutyNotifier {
+) *Notifier {
 	if secretKey == "" {
 		secretKey = defaultSecretKey
 	}
 
-	return &PagerDutyNotifier{
+	return &Notifier{
 		k8sClient:       k8sClient,
 		secretName:      secretName,
 		secretNamespace: secretNamespace,
@@ -85,14 +86,14 @@ func NewPagerDutyNotifier(
 }
 
 // setAPIURL sets the API URL (for testing only).
-func (n *PagerDutyNotifier) setAPIURL(url string) {
+func (n *Notifier) setAPIURL(url string) {
 	n.apiURL = url
 }
 
 // Notify sends a notification to PagerDuty.
 // It implements deduplication by using a fingerprint (incidentKey + category + severity) as the dedup_key.
 // If an existing delivery exists, it updates the incident; otherwise, it creates a new one.
-func (n *PagerDutyNotifier) Notify(
+func (n *Notifier) Notify(
 	ctx context.Context,
 	incident *v1alpha1.Incident,
 	deliveryContext *notify.DeliveryContext,
@@ -159,7 +160,7 @@ func (n *PagerDutyNotifier) Notify(
 }
 
 // getRoutingKey loads the PagerDuty service key from Secret or returns the cached value.
-func (n *PagerDutyNotifier) getRoutingKey(ctx context.Context) (string, error) {
+func (n *Notifier) getRoutingKey(ctx context.Context) (string, error) {
 	// If we have a cached routing key and no secret is configured, use it (legacy mode)
 	if n.routingKey != "" && n.secretName == "" {
 		return n.routingKey, nil
@@ -199,7 +200,7 @@ func (n *PagerDutyNotifier) getRoutingKey(ctx context.Context) (string, error) {
 
 // computeDedupeFingerprint generates a stable fingerprint for deduplication.
 // The fingerprint is based on: incidentKey + category + severity
-func (n *PagerDutyNotifier) computeDedupeFingerprint(incident *v1alpha1.Incident) string {
+func (n *Notifier) computeDedupeFingerprint(incident *v1alpha1.Incident) string {
 	incidentKey := incident.Spec.IncidentKey
 	var category, severity string
 
@@ -220,7 +221,7 @@ func (n *PagerDutyNotifier) computeDedupeFingerprint(incident *v1alpha1.Incident
 
 // buildEventPayload constructs a PagerDuty Events API v2 payload from an incident.
 // It implements severity mapping and message size bounding.
-func (n *PagerDutyNotifier) buildEventPayload(
+func (n *Notifier) buildEventPayload(
 	incident *v1alpha1.Incident,
 	eventAction, routingKey, dedupKey string,
 ) (*pagerDutyEvent, error) {
@@ -277,7 +278,7 @@ func (n *PagerDutyNotifier) buildEventPayload(
 }
 
 // buildSummary creates a concise summary of the incident.
-func (n *PagerDutyNotifier) buildSummary(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildSummary(incident *v1alpha1.Incident) string {
 	var parts []string
 
 	workload := incident.Spec.WorkloadRef
@@ -297,7 +298,7 @@ func (n *PagerDutyNotifier) buildSummary(incident *v1alpha1.Incident) string {
 }
 
 // buildDetails creates a detailed payload with incident information.
-func (n *PagerDutyNotifier) buildDetails(incident *v1alpha1.Incident) map[string]interface{} {
+func (n *Notifier) buildDetails(incident *v1alpha1.Incident) map[string]interface{} {
 	details := make(map[string]interface{})
 
 	// Basic incident info
@@ -353,14 +354,14 @@ func (n *PagerDutyNotifier) buildDetails(incident *v1alpha1.Incident) map[string
 }
 
 // buildSource creates a source identifier for the incident.
-func (n *PagerDutyNotifier) buildSource(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildSource(incident *v1alpha1.Incident) string {
 	workload := incident.Spec.WorkloadRef
 	return fmt.Sprintf("%s/%s/%s", incident.Spec.Scope.Namespace, workload.Kind, workload.Name)
 }
 
 // mapSeverity maps incident severity to PagerDuty severity.
 // PagerDuty severity values: "critical", "error", "warning", "info"
-func (n *PagerDutyNotifier) mapSeverity(incident *v1alpha1.Incident) string {
+func (n *Notifier) mapSeverity(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
 		return severityWarning // Default
 	}
@@ -378,7 +379,7 @@ func (n *PagerDutyNotifier) mapSeverity(incident *v1alpha1.Incident) string {
 }
 
 // sendEvent sends the event to PagerDuty Events API v2.
-func (n *PagerDutyNotifier) sendEvent(ctx context.Context, event *pagerDutyEvent) (*pagerDutyResponse, error) {
+func (n *Notifier) sendEvent(ctx context.Context, event *pagerDutyEvent) (*pagerDutyResponse, error) {
 	jsonData, err := json.Marshal(event)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal event: %w", err)

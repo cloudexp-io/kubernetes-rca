@@ -1,3 +1,4 @@
+// Package ai provides AI provider implementations for incident analysis.
 package ai
 
 import (

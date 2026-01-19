@@ -1,3 +1,4 @@
+// Package worker provides incident analysis and reconciliation functionality.
 package worker
 
 import (

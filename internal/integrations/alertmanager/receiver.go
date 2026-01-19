@@ -1,3 +1,4 @@
+// Package alertmanager provides Alertmanager notification integration.
 package alertmanager
 
 import (
@@ -26,17 +27,17 @@ const (
 	severityWarning = "warning"
 )
 
-// AlertmanagerNotifier implements the notify.Notifier interface for Alertmanager.
+// Notifier implements the notify.Notifier interface for Alertmanager.
 // It sends alerts to Alertmanager via webhook using the standard Alertmanager webhook payload format.
-type AlertmanagerNotifier struct {
+type Notifier struct {
 	webhookURL string
 	httpClient *http.Client
 }
 
-// NewAlertmanagerNotifier creates a new Alertmanager notifier.
+// NewNotifier creates a new Alertmanager notifier.
 // webhookURL should be the Alertmanager webhook receiver URL (e.g., http://alertmanager:9093/api/v1/alerts).
-func NewAlertmanagerNotifier(webhookURL string) *AlertmanagerNotifier {
-	return &AlertmanagerNotifier{
+func NewNotifier(webhookURL string) *Notifier {
+	return &Notifier{
 		webhookURL: webhookURL,
 		httpClient: &http.Client{
 			Timeout: alertmanagerWebhookTimeout,
@@ -46,7 +47,7 @@ func NewAlertmanagerNotifier(webhookURL string) *AlertmanagerNotifier {
 
 // Notify sends a notification to Alertmanager via webhook.
 // It implements deduplication by using a fingerprint (incidentKey + category + severity) as the fingerprint.
-func (n *AlertmanagerNotifier) Notify(
+func (n *Notifier) Notify(
 	ctx context.Context,
 	incident *v1alpha1.Incident,
 	deliveryContext *notify.DeliveryContext,
@@ -92,7 +93,7 @@ func (n *AlertmanagerNotifier) Notify(
 
 // computeDedupeFingerprint generates a stable fingerprint for deduplication.
 // The fingerprint is based on: incidentKey + category + severity
-func (n *AlertmanagerNotifier) computeDedupeFingerprint(incident *v1alpha1.Incident) string {
+func (n *Notifier) computeDedupeFingerprint(incident *v1alpha1.Incident) string {
 	incidentKey := incident.Spec.IncidentKey
 	var category, severity string
 
@@ -113,7 +114,7 @@ func (n *AlertmanagerNotifier) computeDedupeFingerprint(incident *v1alpha1.Incid
 
 // buildWebhookPayload constructs an Alertmanager webhook payload from an incident.
 // The payload follows the Alertmanager webhook format (version 4).
-func (n *AlertmanagerNotifier) buildWebhookPayload(
+func (n *Notifier) buildWebhookPayload(
 	incident *v1alpha1.Incident,
 	fingerprint string,
 	deliveryContext *notify.DeliveryContext,
@@ -177,7 +178,7 @@ func (n *AlertmanagerNotifier) buildWebhookPayload(
 }
 
 // buildLabels builds Alertmanager labels from an incident.
-func (n *AlertmanagerNotifier) buildLabels(incident *v1alpha1.Incident, fingerprint string) map[string]string {
+func (n *Notifier) buildLabels(incident *v1alpha1.Incident, fingerprint string) map[string]string {
 	labels := make(map[string]string)
 
 	// Standard Alertmanager labels
@@ -206,7 +207,7 @@ func (n *AlertmanagerNotifier) buildLabels(incident *v1alpha1.Incident, fingerpr
 }
 
 // buildAnnotations builds Alertmanager annotations from an incident.
-func (n *AlertmanagerNotifier) buildAnnotations(incident *v1alpha1.Incident) map[string]string {
+func (n *Notifier) buildAnnotations(incident *v1alpha1.Incident) map[string]string {
 	annotations := make(map[string]string)
 
 	// Summary annotation
@@ -235,7 +236,7 @@ func (n *AlertmanagerNotifier) buildAnnotations(incident *v1alpha1.Incident) map
 }
 
 // buildSummary creates a concise summary for the alert.
-func (n *AlertmanagerNotifier) buildSummary(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildSummary(incident *v1alpha1.Incident) string {
 	workload := incident.Spec.WorkloadRef
 	var parts []string
 
@@ -254,7 +255,7 @@ func (n *AlertmanagerNotifier) buildSummary(incident *v1alpha1.Incident) string 
 }
 
 // buildDescription creates a detailed description for the alert.
-func (n *AlertmanagerNotifier) buildDescription(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildDescription(incident *v1alpha1.Incident) string {
 	var parts []string
 
 	workload := incident.Spec.WorkloadRef
@@ -289,7 +290,7 @@ func (n *AlertmanagerNotifier) buildDescription(incident *v1alpha1.Incident) str
 
 // mapSeverityToAlertmanager maps incident severity to Alertmanager severity.
 // Alertmanager uses lowercase severity values: "critical", "warning", "info"
-func (n *AlertmanagerNotifier) mapSeverityToAlertmanager(incident *v1alpha1.Incident) string {
+func (n *Notifier) mapSeverityToAlertmanager(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
 		return severityWarning // Default
 	}
@@ -307,7 +308,7 @@ func (n *AlertmanagerNotifier) mapSeverityToAlertmanager(incident *v1alpha1.Inci
 }
 
 // buildGroupKey creates a group key for alert grouping.
-func (n *AlertmanagerNotifier) buildGroupKey(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildGroupKey(incident *v1alpha1.Incident) string {
 	var category, severity string
 
 	if incident.Status.Classification != nil {
@@ -320,7 +321,7 @@ func (n *AlertmanagerNotifier) buildGroupKey(incident *v1alpha1.Incident) string
 }
 
 // sendWebhook sends the payload to Alertmanager via HTTP POST.
-func (n *AlertmanagerNotifier) sendWebhook(ctx context.Context, payload *alertmanagerWebhookPayload) error {
+func (n *Notifier) sendWebhook(ctx context.Context, payload *alertmanagerWebhookPayload) error {
 	jsonData, err := json.Marshal(payload)
 	if err != nil {
 		return fmt.Errorf("failed to marshal payload: %w", err)

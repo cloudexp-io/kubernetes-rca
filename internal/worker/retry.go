@@ -104,7 +104,7 @@ func RetryWithBackoff(ctx context.Context, fn func() error, config RetryConfig) 
 		// Wait with context cancellation support
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("context cancelled: %w", lastErr)
+			return fmt.Errorf("context canceled: %w", lastErr)
 		case <-time.After(delay):
 		}
 

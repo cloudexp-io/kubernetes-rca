@@ -1,3 +1,4 @@
+// Package notify provides notification delivery interfaces and utilities.
 package notify
 
 import (

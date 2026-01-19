@@ -82,34 +82,34 @@ func checkKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) 
 	if isConnectionRefusedOrReset(lineLower) {
 		confidence = maxConfidence(currentConfidence, 0.85)
 		evidence = evidenceBase
-		return
+		return confidence, evidence
 	}
 	if isDNSFailure(lineLower) {
 		confidence = maxConfidence(currentConfidence, 0.85)
 		evidence = evidenceBase
-		return
+		return confidence, evidence
 	}
 	if isHostResolutionError(lineLower) {
 		confidence = maxConfidence(currentConfidence, 0.85)
 		evidence = evidenceBase
-		return
+		return confidence, evidence
 	}
 
 	// Medium-high confidence (0.8)
 	if isConnectionTimeout(lineLower) {
 		confidence = maxConfidence(currentConfidence, 0.8)
 		evidence = evidenceBase
-		return
+		return confidence, evidence
 	}
 
 	// Medium confidence (0.75)
 	if isServiceUnavailable(lineLower) {
 		confidence = maxConfidence(currentConfidence, 0.75)
 		evidence = evidenceBase
-		return
+		return confidence, evidence
 	}
 
-	return
+	return confidence, evidence
 }
 
 // isConnectionRefusedOrReset checks if the line indicates connection refused or reset.

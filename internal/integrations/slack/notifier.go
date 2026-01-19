@@ -1,3 +1,4 @@
+// Package slack provides Slack notification integration.
 package slack
 
 import (
@@ -23,17 +24,17 @@ const (
 	slackAPIURL = "https://hooks.slack.com/services"
 )
 
-// SlackNotifier implements the notify.Notifier interface for Slack.
+// Notifier implements the notify.Notifier interface for Slack.
 // It uses Slack webhooks to send messages and maintains thread-based deduplication.
-type SlackNotifier struct {
+type Notifier struct {
 	webhookURL string
 	httpClient *http.Client
 }
 
-// NewSlackNotifier creates a new Slack notifier.
+// NewNotifier creates a new Slack notifier.
 // webhookURL should be a Slack webhook URL (e.g., from environment variable or Secret).
-func NewSlackNotifier(webhookURL string) *SlackNotifier {
-	return &SlackNotifier{
+func NewNotifier(webhookURL string) *Notifier {
+	return &Notifier{
 		webhookURL: webhookURL,
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
@@ -44,7 +45,7 @@ func NewSlackNotifier(webhookURL string) *SlackNotifier {
 // Notify sends a notification to Slack.
 // It implements deduplication by using thread replies when an existing delivery exists.
 // Idempotency: If a successful delivery already exists, this method returns early without sending.
-func (n *SlackNotifier) Notify(
+func (n *Notifier) Notify(
 	ctx context.Context,
 	incident *v1alpha1.Incident,
 	deliveryContext *notify.DeliveryContext,
@@ -118,7 +119,7 @@ func (n *SlackNotifier) Notify(
 
 // buildMessage constructs a Slack message payload from an incident.
 // It implements severity mapping and message size bounding.
-func (n *SlackNotifier) buildMessage(
+func (n *Notifier) buildMessage(
 	incident *v1alpha1.Incident,
 	deliveryContext *notify.DeliveryContext,
 ) (*slackPayload, error) {
@@ -149,7 +150,7 @@ func (n *SlackNotifier) buildMessage(
 }
 
 // buildMessageText creates a concise text summary of the incident.
-func (n *SlackNotifier) buildMessageText(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildMessageText(incident *v1alpha1.Incident) string {
 	var parts []string
 
 	// Severity and category
@@ -191,7 +192,7 @@ func (n *SlackNotifier) buildMessageText(incident *v1alpha1.Incident) string {
 }
 
 // buildBlocks creates Slack block kit blocks for rich formatting.
-func (n *SlackNotifier) buildBlocks(incident *v1alpha1.Incident) []block {
+func (n *Notifier) buildBlocks(incident *v1alpha1.Incident) []block {
 	blocks := n.buildClassificationBlocks(incident)
 
 	// Ensure total message size is bounded
@@ -203,7 +204,7 @@ func (n *SlackNotifier) buildBlocks(incident *v1alpha1.Incident) []block {
 }
 
 // buildClassificationBlocks builds blocks for incident classification details.
-func (n *SlackNotifier) buildClassificationBlocks(incident *v1alpha1.Incident) []block {
+func (n *Notifier) buildClassificationBlocks(incident *v1alpha1.Incident) []block {
 	var blocks []block
 
 	if incident.Status.Classification == nil {
@@ -254,7 +255,7 @@ func (n *SlackNotifier) buildClassificationBlocks(incident *v1alpha1.Incident) [
 }
 
 // createTextSectionBlock creates a section block with markdown text.
-func (n *SlackNotifier) createTextSectionBlock(text string) block {
+func (n *Notifier) createTextSectionBlock(text string) block {
 	return block{
 		Type: "section",
 		Text: &textBlock{
@@ -265,7 +266,7 @@ func (n *SlackNotifier) createTextSectionBlock(text string) block {
 }
 
 // calculateBlocksSize calculates the total size of blocks in bytes.
-func (n *SlackNotifier) calculateBlocksSize(blocks []block) int {
+func (n *Notifier) calculateBlocksSize(blocks []block) int {
 	totalSize := 0
 	for _, b := range blocks {
 		//nolint:errcheck // json.Marshal can't fail for valid structs, size check is best-effort
@@ -276,7 +277,7 @@ func (n *SlackNotifier) calculateBlocksSize(blocks []block) int {
 }
 
 // buildSimpleTextBlock returns a single text block with the summary.
-func (n *SlackNotifier) buildSimpleTextBlock(incident *v1alpha1.Incident) []block {
+func (n *Notifier) buildSimpleTextBlock(incident *v1alpha1.Incident) []block {
 	simpleText := n.buildMessageText(incident)
 	return []block{
 		{
@@ -290,7 +291,7 @@ func (n *SlackNotifier) buildSimpleTextBlock(incident *v1alpha1.Incident) []bloc
 }
 
 // buildSummary creates a 1-2 sentence summary of the incident.
-func (n *SlackNotifier) buildSummary(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildSummary(incident *v1alpha1.Incident) string {
 	var parts []string
 
 	workload := incident.Spec.WorkloadRef
@@ -311,7 +312,7 @@ func (n *SlackNotifier) buildSummary(incident *v1alpha1.Incident) string {
 }
 
 // buildEvidenceText creates a bulleted list of top evidence (max 3 items).
-func (n *SlackNotifier) buildEvidenceText(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
 		return ""
 	}
@@ -350,7 +351,7 @@ func (n *SlackNotifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 }
 
 // buildNextStep creates a suggested next step based on the incident.
-func (n *SlackNotifier) buildNextStep(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildNextStep(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
 		return "Review incident details in Kubernetes"
 	}
@@ -385,7 +386,7 @@ func (n *SlackNotifier) buildNextStep(incident *v1alpha1.Incident) string {
 }
 
 // getSeverityEmoji returns an emoji based on severity.
-func (n *SlackNotifier) getSeverityEmoji(incident *v1alpha1.Incident) string {
+func (n *Notifier) getSeverityEmoji(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
 		return ":question:"
 	}
@@ -403,7 +404,7 @@ func (n *SlackNotifier) getSeverityEmoji(incident *v1alpha1.Incident) string {
 }
 
 // getSeverityColor returns a color hex code based on severity (for attachments, if used).
-func (n *SlackNotifier) getSeverityColor(incident *v1alpha1.Incident) string {
+func (n *Notifier) getSeverityColor(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
 		return "#808080" // Gray
 	}
@@ -421,7 +422,7 @@ func (n *SlackNotifier) getSeverityColor(incident *v1alpha1.Incident) string {
 }
 
 // sendMessage sends the payload to Slack via webhook.
-func (n *SlackNotifier) sendMessage(ctx context.Context, payload *slackPayload) (*http.Response, error) {
+func (n *Notifier) sendMessage(ctx context.Context, payload *slackPayload) (*http.Response, error) {
 	jsonData, err := json.Marshal(payload)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal payload: %w", err)

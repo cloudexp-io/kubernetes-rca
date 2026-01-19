@@ -1,3 +1,4 @@
+// Package config provides configuration management for the controller.
 package config
 
 import (
@@ -526,7 +527,7 @@ func validateNotifierConfig(c *Config) error {
 	}
 	for _, notifier := range c.Notifiers {
 		if !validNotifiers[notifier] {
-			return fmt.Errorf("Notifiers must be one or more of [slack, pagerduty, alertmanager], got %q", notifier)
+			return fmt.Errorf("notifiers must be one or more of [slack, pagerduty, alertmanager], got %q", notifier)
 		}
 	}
 	return nil

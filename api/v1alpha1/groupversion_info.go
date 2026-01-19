@@ -19,6 +19,8 @@ var (
 )
 
 const (
-	Group   = "rca.aimarjs.io"
+	// Group is the API group name for this API version.
+	Group = "rca.aimarjs.io"
+	// Version is the API version.
 	Version = "v1alpha1"
 )

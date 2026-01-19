@@ -15,7 +15,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-func TestAlertmanagerNotifier_Notify(t *testing.T) {
+func TestNotifier_Notify(t *testing.T) {
 	tests := []struct {
 		name             string
 		incident         *v1alpha1.Incident
@@ -81,7 +81,7 @@ func TestAlertmanagerNotifier_Notify(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			webhookURL := setupTestServer(t, tt.webhookURL, tt.handlerFunc)
-			notifier := NewAlertmanagerNotifier(webhookURL)
+			notifier := NewNotifier(webhookURL)
 			deliveryContext := &notify.DeliveryContext{Target: "test-receiver"}
 			result, err := notifier.Notify(context.Background(), tt.incident, deliveryContext)
 			verifyNotificationResult(t, notifier, tt.incident, result, err, tt.wantSuccess, tt.wantError, tt.checkFingerprint)
@@ -101,7 +101,7 @@ func setupTestServer(t *testing.T, webhookURL string, handlerFunc func(http.Resp
 }
 
 // verifyNotificationResult verifies the notification result matches expectations.
-func verifyNotificationResult(t *testing.T, notifier *AlertmanagerNotifier, incident *v1alpha1.Incident, result *notify.NotificationResult, err error, wantSuccess bool, wantError string, checkFingerprint bool) {
+func verifyNotificationResult(t *testing.T, notifier *Notifier, incident *v1alpha1.Incident, result *notify.NotificationResult, err error, wantSuccess bool, wantError string, checkFingerprint bool) {
 	t.Helper()
 	if wantSuccess {
 		require.NoError(t, err)
@@ -125,8 +125,8 @@ func verifyNotificationResult(t *testing.T, notifier *AlertmanagerNotifier, inci
 	}
 }
 
-func TestAlertmanagerNotifier_computeDedupeFingerprint(t *testing.T) {
-	notifier := NewAlertmanagerNotifier("http://test")
+func TestNotifier_computeDedupeFingerprint(t *testing.T) {
+	notifier := NewNotifier("http://test")
 	baseIncident := createTestIncidentForFingerprint("test-key-123", "OOMKilled", "Critical")
 
 	tests := []struct {

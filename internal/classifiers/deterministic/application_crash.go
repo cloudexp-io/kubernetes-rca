@@ -1,3 +1,4 @@
+// Package deterministic provides deterministic incident classification based on patterns and heuristics.
 package deterministic
 
 import (

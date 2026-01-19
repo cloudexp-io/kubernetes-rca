@@ -1,3 +1,4 @@
+// Package main provides the worker entry point for the Kubernetes RCA operator.
 package main
 
 import (

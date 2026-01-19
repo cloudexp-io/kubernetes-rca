@@ -201,10 +201,9 @@ func (p *VertexClaudeProvider) callVertexAI(ctx context.Context, systemPrompt, u
 	}
 
 	// Check for prompt feedback (content filtering, etc.)
-	if resp.PromptFeedback != nil {
-		// Log or handle prompt feedback if needed
-		// This can indicate content was blocked
-	}
+	// Note: PromptFeedback can indicate content was blocked, but we continue processing
+	// as the response may still contain valid content. If needed, this can be logged or handled.
+	_ = resp.PromptFeedback
 
 	// Extract text from response
 	if len(resp.Candidates) == 0 {
