@@ -85,14 +85,9 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 
 // startFilteredMetricsServer starts a custom HTTP server with filtered metrics
 func startFilteredMetricsServer(addr string, stopCtx context.Context) {
-	// Combine controller-runtime's registry with default gatherer (for process metrics)
-	multiGatherer := prometheus.Gatherers{
-		metrics.Registry,
-		prometheus.DefaultGatherer,
-	}
-
-	// Wrap with our filtered gatherer
-	filtered := &filteredGatherer{gatherer: multiGatherer}
+	// Use controller-runtime's registry which already includes all metrics
+	// Wrap with our filtered gatherer to only expose application-specific metrics
+	filtered := &filteredGatherer{gatherer: metrics.Registry}
 
 	// Create HTTP handler with filtered metrics
 	handler := promhttp.HandlerFor(filtered, promhttp.HandlerOpts{})
