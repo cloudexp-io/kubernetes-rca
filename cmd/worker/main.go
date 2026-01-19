@@ -38,7 +38,7 @@ const (
 var (
 	scheme   = runtime.NewScheme()
 	setupLog = ctrl.Log.WithName("setup")
-	
+
 	// Version information set at build time via -ldflags
 	// Example: go build -ldflags "-X main.version=1.0.0 -X main.gitCommit=abc123"
 	version   = "dev"
@@ -63,7 +63,7 @@ func filterVerboseMetrics() {
 		if err != nil {
 			return
 		}
-		
+
 		// Find and unregister Go collectors by checking metric names
 		hasGoMetrics := false
 		for _, mf := range metricFamilies {
@@ -73,7 +73,7 @@ func filterVerboseMetrics() {
 				break
 			}
 		}
-		
+
 		// If Go metrics are present, try to unregister the collector
 		if hasGoMetrics {
 			// Try multiple times with different collector instances
@@ -98,11 +98,11 @@ func main() {
 
 	metricsAddr, probeAddr, enableLeaderElection := setupFlags()
 	mgr := createManager(metricsAddr, probeAddr, enableLeaderElection)
-	
+
 	// Filter out verbose Go runtime metrics after manager is created
 	// (controller-runtime may register collectors during manager creation)
 	filterVerboseMetrics()
-	
+
 	clientset := createClientset(mgr)
 	cfg := loadConfig()
 	analyzer := createAnalyzer(mgr, clientset, cfg)
