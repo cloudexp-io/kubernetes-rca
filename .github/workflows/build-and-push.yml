@@ -1,16 +1,13 @@
 name: Build and Push Container Images
 
 on:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
   push:
-    branches:
-      - main
-      - master
     tags:
       - "v*.*.*"
-  pull_request:
-    branches:
-      - main
-      - master
 
 env:
   REGISTRY: ghcr.io
@@ -19,6 +16,8 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    # Only run if CI workflow completed successfully, or for tag pushes
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
     permissions:
       contents: read
       packages: write
@@ -30,12 +29,16 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # Use the commit from the workflow_run event, or the current ref for tag pushes
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
+        # Always push for workflow_run (CI passed) and tag pushes, never for PRs
+        if: github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/v')
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
@@ -49,7 +52,6 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}
           tags: |
             type=ref,event=branch
-            type=ref,event=pr
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
@@ -61,7 +63,8 @@ jobs:
         with:
           context: .
           file: ./cmd/${{ matrix.component }}/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          # Push when triggered by successful CI workflow_run or tag push
+          push: ${{ github.event_name == 'workflow_run' || startsWith(github.ref, 'refs/tags/v') }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.component }}
