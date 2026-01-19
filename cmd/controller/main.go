@@ -42,17 +42,13 @@ func setupScheme() {
 	utilruntime.Must(v1alpha1.AddToScheme(scheme))
 }
 
-// filteredGatherer wraps a prometheus.Gatherer and only includes application-specific metrics
+// filteredGatherer collects from multiple gatherers, deduplicates, and filters metrics
 type filteredGatherer struct {
-	gatherer prometheus.Gatherer
+	controllerRuntimeRegistry prometheus.Gatherer
+	defaultGatherer           prometheus.Gatherer
 }
 
 func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
-	metricFamilies, err := fg.gatherer.Gather()
-	if err != nil {
-		return nil, err
-	}
-
 	// Only include metrics we care about: incidents, AI, notifications, and essential controller metrics
 	allowedPrefixes := []string{
 		"incidents_",           // incidents_created_total, incidents_analyzed_total
@@ -65,16 +61,25 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 		"process_",             // Essential process metrics (CPU, memory, etc.)
 	}
 
-	// Deduplicate by metric name (keep first occurrence)
-	seen := make(map[string]bool)
-	filtered := make([]*dto.MetricFamily, 0, len(metricFamilies))
-	for _, mf := range metricFamilies {
-		name := mf.GetName()
-		// Skip if we've already seen this metric name (deduplication)
-		if seen[name] {
-			continue
-		}
+	// Collect from both gatherers separately to avoid MultiGatherer duplicate errors
+	allFamilies := make([]*dto.MetricFamily, 0)
 
+	// Collect from controller-runtime registry
+	if crFamilies, err := fg.controllerRuntimeRegistry.Gather(); err == nil {
+		allFamilies = append(allFamilies, crFamilies...)
+	}
+
+	// Collect from default gatherer (includes application metrics from promauto)
+	if defFamilies, err := fg.defaultGatherer.Gather(); err == nil {
+		allFamilies = append(allFamilies, defFamilies...)
+	}
+
+	// Deduplicate by metric name (keep first occurrence) and filter
+	seen := make(map[string]*dto.MetricFamily)
+	for _, mf := range allFamilies {
+		name := mf.GetName()
+
+		// Check if this metric should be included
 		shouldInclude := false
 		for _, prefix := range allowedPrefixes {
 			if strings.HasPrefix(name, prefix) {
@@ -82,10 +87,19 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 				break
 			}
 		}
+
 		if shouldInclude {
-			seen[name] = true
-			filtered = append(filtered, mf)
+			// Only keep the first occurrence (deduplication)
+			if _, exists := seen[name]; !exists {
+				seen[name] = mf
+			}
 		}
+	}
+
+	// Convert map values to slice
+	filtered := make([]*dto.MetricFamily, 0, len(seen))
+	for _, mf := range seen {
+		filtered = append(filtered, mf)
 	}
 
 	return filtered, nil
@@ -93,13 +107,12 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 
 // startFilteredMetricsServer starts a custom HTTP server with filtered metrics
 func startFilteredMetricsServer(addr string, stopCtx context.Context) {
-	// Combine both registries: controller-runtime's and default (for application metrics via promauto)
-	// The filtered gatherer will deduplicate and filter
-	multiGatherer := prometheus.Gatherers{
-		metrics.Registry,
-		prometheus.DefaultGatherer,
+	// Use a gatherer that collects from both registries separately and deduplicates
+	// This avoids the MultiGatherer duplicate error by handling deduplication ourselves
+	filtered := &filteredGatherer{
+		controllerRuntimeRegistry: metrics.Registry,
+		defaultGatherer:           prometheus.DefaultGatherer,
 	}
-	filtered := &filteredGatherer{gatherer: multiGatherer}
 
 	// Create HTTP handler with filtered metrics
 	handler := promhttp.HandlerFor(filtered, promhttp.HandlerOpts{})
