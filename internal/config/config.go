@@ -148,14 +148,39 @@ func Load() (*Config, error) {
 		},
 	}
 
+	if err := loadBasicConfig(cfg); err != nil {
+		return nil, err
+	}
+
+	if err := loadAIConfig(cfg); err != nil {
+		return nil, err
+	}
+
+	if err := loadWorkerConfig(cfg); err != nil {
+		return nil, err
+	}
+
+	if err := loadEvidenceCaps(cfg); err != nil {
+		return nil, err
+	}
+
+	loadNotifierConfig(cfg)
+
+	// Validate the configuration
+	if err := cfg.Validate(); err != nil {
+		return nil, fmt.Errorf("configuration validation failed: %w", err)
+	}
+
+	return cfg, nil
+}
+
+// loadBasicConfig loads basic configuration values.
+func loadBasicConfig(cfg *Config) error {
 	// Parse dedupe window
 	if val := os.Getenv("DEDUPE_WINDOW_SECONDS"); val != "" {
-		seconds, err := strconv.ParseInt(val, 10, 64)
+		seconds, err := parseInt64FromEnv("DEDUPE_WINDOW_SECONDS", val, 0)
 		if err != nil {
-			return nil, fmt.Errorf("invalid DEDUPE_WINDOW_SECONDS %q: %w", val, err)
-		}
-		if seconds < 0 {
-			return nil, fmt.Errorf("DEDUPE_WINDOW_SECONDS must be >= 0, got %d", seconds)
+			return err
 		}
 		cfg.DefaultDedupeWindowSeconds = seconds
 	}
@@ -167,16 +192,23 @@ func Load() (*Config, error) {
 
 	// Parse AI confidence threshold
 	if val := os.Getenv("AI_CONFIDENCE_THRESHOLD"); val != "" {
-		threshold, err := strconv.ParseFloat(val, 64)
+		threshold, err := parseFloat64FromEnv("AI_CONFIDENCE_THRESHOLD", val, 0.0, 1.0)
 		if err != nil {
-			return nil, fmt.Errorf("invalid AI_CONFIDENCE_THRESHOLD %q: %w", val, err)
-		}
-		if threshold < 0.0 || threshold > 1.0 {
-			return nil, fmt.Errorf("AI_CONFIDENCE_THRESHOLD must be between 0.0 and 1.0, got %f", threshold)
+			return err
 		}
 		cfg.AIConfidenceThreshold = threshold
 	}
 
+	// Severity threshold configuration
+	if val := os.Getenv("SEVERITY_THRESHOLD"); val != "" {
+		cfg.SeverityThreshold = val
+	}
+
+	return nil
+}
+
+// loadAIConfig loads AI-related configuration.
+func loadAIConfig(cfg *Config) error {
 	// AI Provider configuration
 	if val := os.Getenv("AI_PROVIDER"); val != "" {
 		cfg.AIProvider = val
@@ -202,164 +234,174 @@ func Load() (*Config, error) {
 	if val := os.Getenv("AI_MODEL"); val != "" {
 		cfg.AIModel = val
 	} else {
-		// Default model per provider
-		switch cfg.AIProvider {
-		case providerVertex:
-			cfg.AIModel = "claude-3-5-sonnet@20241022"
-		case "openai":
-			cfg.AIModel = "gpt-4"
-		case "anthropic":
-			cfg.AIModel = "claude-3-5-sonnet-20241022"
-		default:
-			cfg.AIModel = "claude-3-5-sonnet@20241022"
-		}
+		cfg.AIModel = getDefaultModel(cfg.AIProvider)
 	}
 
+	return nil
+}
+
+// getDefaultModel returns the default model for a given provider.
+func getDefaultModel(provider string) string {
+	switch provider {
+	case providerVertex:
+		return "claude-3-5-sonnet@20241022"
+	case "openai":
+		return "gpt-4"
+	case "anthropic":
+		return "claude-3-5-sonnet-20241022"
+	default:
+		return "claude-3-5-sonnet@20241022"
+	}
+}
+
+// loadWorkerConfig loads worker-related configuration.
+func loadWorkerConfig(cfg *Config) error {
 	// Worker configuration
 	if val := os.Getenv("WORKER_MAX_INCIDENT_AGE_SECONDS"); val != "" {
-		seconds, err := strconv.ParseInt(val, 10, 64)
+		seconds, err := parseInt64FromEnv("WORKER_MAX_INCIDENT_AGE_SECONDS", val, 0)
 		if err != nil {
-			return nil, fmt.Errorf("invalid WORKER_MAX_INCIDENT_AGE_SECONDS %q: %w", val, err)
-		}
-		if seconds < 0 {
-			return nil, fmt.Errorf("WORKER_MAX_INCIDENT_AGE_SECONDS must be >= 0, got %d", seconds)
+			return err
 		}
 		cfg.MaxIncidentAgeSeconds = seconds
 	}
 
 	// Target namespaces configuration (comma-separated list)
 	if val := os.Getenv("TARGET_NAMESPACES"); val != "" {
-		namespaces := strings.Split(val, ",")
-		// Trim whitespace from each namespace
-		for i, ns := range namespaces {
-			namespaces[i] = strings.TrimSpace(ns)
-		}
-		// Filter out empty strings
-		cfg.TargetNamespaces = make([]string, 0, len(namespaces))
-		for _, ns := range namespaces {
-			if ns != "" {
-				cfg.TargetNamespaces = append(cfg.TargetNamespaces, ns)
-			}
-		}
+		cfg.TargetNamespaces = parseCommaSeparatedList(val)
 	}
 
 	// Worker concurrency configuration
 	if val := os.Getenv("WORKER_MAX_CONCURRENT_RECONCILES"); val != "" {
-		reconciles, err := strconv.Atoi(val)
+		reconciles, err := parseIntFromEnv("WORKER_MAX_CONCURRENT_RECONCILES", val, 1)
 		if err != nil {
-			return nil, fmt.Errorf("invalid WORKER_MAX_CONCURRENT_RECONCILES %q: %w", val, err)
-		}
-		if reconciles < 1 {
-			return nil, fmt.Errorf("WORKER_MAX_CONCURRENT_RECONCILES must be >= 1, got %d", reconciles)
+			return err
 		}
 		cfg.MaxConcurrentReconciles = reconciles
 	}
 
-	// Evidence caps configuration
+	return nil
+}
+
+// loadEvidenceCaps loads evidence caps configuration.
+func loadEvidenceCaps(cfg *Config) error {
 	if val := os.Getenv("EVIDENCE_EVENT_TIME_WINDOW_SECONDS"); val != "" {
-		seconds, err := strconv.ParseInt(val, 10, 64)
+		seconds, err := parseInt64FromEnv("EVIDENCE_EVENT_TIME_WINDOW_SECONDS", val, 0)
 		if err != nil {
-			return nil, fmt.Errorf("invalid EVIDENCE_EVENT_TIME_WINDOW_SECONDS %q: %w", val, err)
-		}
-		if seconds < 0 {
-			return nil, fmt.Errorf("EVIDENCE_EVENT_TIME_WINDOW_SECONDS must be >= 0, got %d", seconds)
+			return err
 		}
 		cfg.EvidenceCaps.EventTimeWindowSeconds = seconds
 	}
 
 	if val := os.Getenv("EVIDENCE_MAX_EVENTS"); val != "" {
-		maxEvents, err := strconv.Atoi(val)
+		maxEvents, err := parseIntFromEnv("EVIDENCE_MAX_EVENTS", val, 1)
 		if err != nil {
-			return nil, fmt.Errorf("invalid EVIDENCE_MAX_EVENTS %q: %w", val, err)
-		}
-		if maxEvents < 1 {
-			return nil, fmt.Errorf("EVIDENCE_MAX_EVENTS must be >= 1, got %d", maxEvents)
+			return err
 		}
 		cfg.EvidenceCaps.MaxEvents = maxEvents
 	}
 
 	if val := os.Getenv("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS"); val != "" {
-		seconds, err := strconv.ParseInt(val, 10, 64)
+		seconds, err := parseInt64FromEnv("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS", val, 0)
 		if err != nil {
-			return nil, fmt.Errorf("invalid EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS %q: %w", val, err)
-		}
-		if seconds < 0 {
-			return nil, fmt.Errorf("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS must be >= 0, got %d", seconds)
+			return err
 		}
 		cfg.EvidenceCaps.LogPreCrashWindowSeconds = seconds
 	}
 
 	if val := os.Getenv("EVIDENCE_LOG_PRE_CRASH_MAX_LINES"); val != "" {
-		maxLines, err := strconv.Atoi(val)
+		maxLines, err := parseIntFromEnv("EVIDENCE_LOG_PRE_CRASH_MAX_LINES", val, 1)
 		if err != nil {
-			return nil, fmt.Errorf("invalid EVIDENCE_LOG_PRE_CRASH_MAX_LINES %q: %w", val, err)
-		}
-		if maxLines < 1 {
-			return nil, fmt.Errorf("EVIDENCE_LOG_PRE_CRASH_MAX_LINES must be >= 1, got %d", maxLines)
+			return err
 		}
 		cfg.EvidenceCaps.LogPreCrashMaxLines = maxLines
 	}
 
 	if val := os.Getenv("EVIDENCE_LOG_POST_START_WINDOW_SECONDS"); val != "" {
-		seconds, err := strconv.ParseInt(val, 10, 64)
+		seconds, err := parseInt64FromEnv("EVIDENCE_LOG_POST_START_WINDOW_SECONDS", val, 0)
 		if err != nil {
-			return nil, fmt.Errorf("invalid EVIDENCE_LOG_POST_START_WINDOW_SECONDS %q: %w", val, err)
-		}
-		if seconds < 0 {
-			return nil, fmt.Errorf("EVIDENCE_LOG_POST_START_WINDOW_SECONDS must be >= 0, got %d", seconds)
+			return err
 		}
 		cfg.EvidenceCaps.LogPostStartWindowSeconds = seconds
 	}
 
 	if val := os.Getenv("EVIDENCE_LOG_POST_START_MAX_LINES"); val != "" {
-		maxLines, err := strconv.Atoi(val)
+		maxLines, err := parseIntFromEnv("EVIDENCE_LOG_POST_START_MAX_LINES", val, 1)
 		if err != nil {
-			return nil, fmt.Errorf("invalid EVIDENCE_LOG_POST_START_MAX_LINES %q: %w", val, err)
-		}
-		if maxLines < 1 {
-			return nil, fmt.Errorf("EVIDENCE_LOG_POST_START_MAX_LINES must be >= 1, got %d", maxLines)
+			return err
 		}
 		cfg.EvidenceCaps.LogPostStartMaxLines = maxLines
 	}
 
 	if val := os.Getenv("EVIDENCE_LOG_MAX_TOTAL_SIZE_BYTES"); val != "" {
-		maxBytes, err := strconv.Atoi(val)
+		maxBytes, err := parseIntFromEnv("EVIDENCE_LOG_MAX_TOTAL_SIZE_BYTES", val, 1024)
 		if err != nil {
-			return nil, fmt.Errorf("invalid EVIDENCE_LOG_MAX_TOTAL_SIZE_BYTES %q: %w", val, err)
-		}
-		if maxBytes < 1024 {
-			return nil, fmt.Errorf("EVIDENCE_LOG_MAX_TOTAL_SIZE_BYTES must be >= 1024, got %d", maxBytes)
+			return err
 		}
 		cfg.EvidenceCaps.LogMaxTotalSizeBytes = maxBytes
 	}
 
-	// Severity threshold configuration
-	if val := os.Getenv("SEVERITY_THRESHOLD"); val != "" {
-		cfg.SeverityThreshold = val
-	}
+	return nil
+}
 
+// loadNotifierConfig loads notifier configuration.
+func loadNotifierConfig(cfg *Config) {
 	// Notifier selection configuration (comma-separated list)
 	if val := os.Getenv("NOTIFIERS"); val != "" {
-		notifiers := strings.Split(val, ",")
-		// Trim whitespace from each notifier
-		for i, n := range notifiers {
-			notifiers[i] = strings.TrimSpace(n)
-		}
-		// Filter out empty strings
-		cfg.Notifiers = make([]string, 0, len(notifiers))
-		for _, n := range notifiers {
-			if n != "" {
-				cfg.Notifiers = append(cfg.Notifiers, n)
-			}
+		cfg.Notifiers = parseCommaSeparatedList(val)
+	}
+}
+
+// parseInt64FromEnv parses an int64 from an environment variable value with minimum validation.
+func parseInt64FromEnv(envName, val string, min int64) (int64, error) {
+	parsed, err := strconv.ParseInt(val, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid %s %q: %w", envName, val, err)
+	}
+	if parsed < min {
+		return 0, fmt.Errorf("%s must be >= %d, got %d", envName, min, parsed)
+	}
+	return parsed, nil
+}
+
+// parseIntFromEnv parses an int from an environment variable value with minimum validation.
+func parseIntFromEnv(envName, val string, min int) (int, error) {
+	parsed, err := strconv.Atoi(val)
+	if err != nil {
+		return 0, fmt.Errorf("invalid %s %q: %w", envName, val, err)
+	}
+	if parsed < min {
+		return 0, fmt.Errorf("%s must be >= %d, got %d", envName, min, parsed)
+	}
+	return parsed, nil
+}
+
+// parseFloat64FromEnv parses a float64 from an environment variable value with range validation.
+func parseFloat64FromEnv(envName, val string, min, max float64) (float64, error) {
+	parsed, err := strconv.ParseFloat(val, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid %s %q: %w", envName, val, err)
+	}
+	if parsed < min || parsed > max {
+		return 0, fmt.Errorf("%s must be between %f and %f, got %f", envName, min, max, parsed)
+	}
+	return parsed, nil
+}
+
+// parseCommaSeparatedList parses a comma-separated list from an environment variable value.
+func parseCommaSeparatedList(val string) []string {
+	items := strings.Split(val, ",")
+	// Trim whitespace from each item
+	for i, item := range items {
+		items[i] = strings.TrimSpace(item)
+	}
+	// Filter out empty strings
+	result := make([]string, 0, len(items))
+	for _, item := range items {
+		if item != "" {
+			result = append(result, item)
 		}
 	}
-
-	// Validate the configuration
-	if err := cfg.Validate(); err != nil {
-		return nil, fmt.Errorf("configuration validation failed: %w", err)
-	}
-
-	return cfg, nil
+	return result
 }
 
 // Validate validates the configuration and returns an error if invalid.

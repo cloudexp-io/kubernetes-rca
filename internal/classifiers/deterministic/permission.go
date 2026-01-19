@@ -2,6 +2,7 @@ package deterministic
 
 import (
 	"fmt"
+
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
@@ -14,79 +15,18 @@ func ClassifyPermissionDenied(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 
 	// Check events for permission-related errors
 	if eventSummary != nil {
-		for _, event := range eventSummary.Events {
-			msg := event.Message
-			reason := event.Reason
-
-			// Check for explicit permission errors in events
-			if containsPermissionKeywords(msg) || containsPermissionKeywords(reason) {
-				if contains(msg, "Forbidden") || contains(msg, "forbidden") {
-					confidence = 1.0
-					evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-				} else if contains(msg, "permission") || contains(msg, "Permission") || contains(msg, "unauthorized") || contains(msg, "Unauthorized") {
-					if confidence < 0.9 {
-						confidence = 0.9
-						evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-					}
-				}
-			}
-
-			// Check for RBAC or service account errors
-			if contains(msg, "ServiceAccount") && (contains(msg, "not found") || contains(msg, "cannot")) {
-				if confidence < 0.9 {
-					confidence = 0.9
-					evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-				}
-			}
-		}
+		confidence, evidence = checkPermissionEvents(eventSummary.Events, confidence, evidence)
 	}
 
 	// Check logs for permission-related errors
 	if logSummary != nil {
-		// Check key lines (errors, panics)
-		for _, keyLine := range logSummary.KeyLines {
-			if containsPermissionKeywords(keyLine) {
-				if contains(keyLine, "403") || contains(keyLine, "Forbidden") || contains(keyLine, "forbidden") {
-					if confidence < 0.85 {
-						confidence = 0.85
-					}
-					evidence = append(evidence, "logSummary.keyLines:"+keyLine)
-				} else if contains(keyLine, "permission denied") || contains(keyLine, "PermissionDenied") || contains(keyLine, "unauthorized") {
-					if confidence < 0.8 {
-						confidence = 0.8
-					}
-					evidence = append(evidence, "logSummary.keyLines:"+keyLine)
-				}
-			}
-		}
-
-		// Check log excerpts
-		for i, excerpt := range logSummary.Excerpts {
-			if containsPermissionKeywords(excerpt.Content) {
-				if contains(excerpt.Content, "403") || contains(excerpt.Content, "Forbidden") {
-					if confidence < 0.85 {
-						confidence = 0.85
-					}
-					evidence = append(evidence, "logSummary.excerpts["+fmt.Sprintf("%d", i)+"]:content")
-				} else if contains(excerpt.Content, "permission denied") || contains(excerpt.Content, "unauthorized") {
-					if confidence < 0.75 {
-						confidence = 0.75
-					}
-					evidence = append(evidence, "logSummary.excerpts["+fmt.Sprintf("%d", i)+"]:content")
-				}
-			}
-		}
+		confidence, evidence = checkPermissionLogKeyLines(logSummary.KeyLines, confidence, evidence)
+		confidence, evidence = checkPermissionLogExcerpts(logSummary.Excerpts, confidence, evidence)
 	}
 
 	// Check pod snapshot for config errors that might indicate permission issues
 	if podSnapshot != nil {
-		// If pod never reached running state and we have permission signals, increase confidence
-		if len(evidence) > 0 && podSnapshot.TerminationReason == "CreateContainerConfigError" {
-			if confidence < 0.9 {
-				confidence = 0.9
-				evidence = append(evidence, "podSnapshot.terminationReason=CreateContainerConfigError")
-			}
-		}
+		confidence, evidence = checkPermissionPodSnapshot(podSnapshot, confidence, evidence)
 	}
 
 	// Return classification if we have sufficient evidence
@@ -110,6 +50,92 @@ func ClassifyPermissionDenied(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 	}
 
 	return nil
+}
+
+// checkPermissionEvents checks events for permission-related errors.
+func checkPermissionEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (float64, []string) {
+	for _, event := range events {
+		msg := event.Message
+		reason := event.Reason
+
+		// Check for explicit permission errors in events
+		if containsPermissionKeywords(msg) || containsPermissionKeywords(reason) {
+			if contains(msg, "Forbidden") || contains(msg, "forbidden") {
+				confidence = 1.0
+				evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+			} else if contains(msg, "permission") || contains(msg, "Permission") || contains(msg, "unauthorized") || contains(msg, "Unauthorized") {
+				if confidence < 0.9 {
+					confidence = 0.9
+					evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+				}
+			}
+		}
+
+		// Check for RBAC or service account errors
+		if contains(msg, "ServiceAccount") && (contains(msg, "not found") || contains(msg, "cannot")) {
+			if confidence < 0.9 {
+				confidence = 0.9
+				evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+			}
+		}
+	}
+	return confidence, evidence
+}
+
+// checkPermissionLogKeyLines checks key lines for permission-related errors.
+func checkPermissionLogKeyLines(keyLines []string, confidence float64, evidence []string) (float64, []string) {
+	for _, keyLine := range keyLines {
+		if !containsPermissionKeywords(keyLine) {
+			continue
+		}
+
+		if contains(keyLine, "403") || contains(keyLine, "Forbidden") || contains(keyLine, "forbidden") {
+			if confidence < 0.85 {
+				confidence = 0.85
+			}
+			evidence = append(evidence, "logSummary.keyLines:"+keyLine)
+		} else if contains(keyLine, "permission denied") || contains(keyLine, "PermissionDenied") || contains(keyLine, "unauthorized") {
+			if confidence < 0.8 {
+				confidence = 0.8
+			}
+			evidence = append(evidence, "logSummary.keyLines:"+keyLine)
+		}
+	}
+	return confidence, evidence
+}
+
+// checkPermissionLogExcerpts checks log excerpts for permission-related errors.
+func checkPermissionLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (float64, []string) {
+	for i, excerpt := range excerpts {
+		if !containsPermissionKeywords(excerpt.Content) {
+			continue
+		}
+
+		if contains(excerpt.Content, "403") || contains(excerpt.Content, "Forbidden") {
+			if confidence < 0.85 {
+				confidence = 0.85
+			}
+			evidence = append(evidence, fmt.Sprintf("logSummary.excerpts[%d]:content", i))
+		} else if contains(excerpt.Content, "permission denied") || contains(excerpt.Content, "unauthorized") {
+			if confidence < 0.75 {
+				confidence = 0.75
+			}
+			evidence = append(evidence, fmt.Sprintf("logSummary.excerpts[%d]:content", i))
+		}
+	}
+	return confidence, evidence
+}
+
+// checkPermissionPodSnapshot checks pod snapshot for permission-related config errors.
+func checkPermissionPodSnapshot(podSnapshot *v1alpha1.PodSnapshot, confidence float64, evidence []string) (float64, []string) {
+	// If pod never reached running state and we have permission signals, increase confidence
+	if len(evidence) > 0 && podSnapshot.TerminationReason == "CreateContainerConfigError" {
+		if confidence < 0.9 {
+			confidence = 0.9
+			evidence = append(evidence, "podSnapshot.terminationReason=CreateContainerConfigError")
+		}
+	}
+	return confidence, evidence
 }
 
 // containsPermissionKeywords checks if a string contains permission-related keywords.

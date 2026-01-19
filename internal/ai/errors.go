@@ -77,131 +77,108 @@ func MapError(provider string, err error) *ProviderError {
 
 	// Check for context timeout/cancellation
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
-		return &ProviderError{
-			Type:          ErrorTypeTimeout,
-			Message:       "request timeout or cancellation",
-			Provider:      provider,
-			Retryable:     true,
-			OriginalError: err,
-		}
+		return newProviderError(ErrorTypeTimeout, "request timeout or cancellation", provider, true, err)
 	}
 
 	// Check for ValidationError (from JSON validation)
 	var validationErr *ValidationError
 	if errors.As(err, &validationErr) {
-		return &ProviderError{
-			Type:          ErrorTypeValidation,
-			Message:       "response validation failed",
-			Provider:      provider,
-			Retryable:     false, // Validation errors are not retryable
-			OriginalError: err,
-		}
+		return newProviderError(ErrorTypeValidation, "response validation failed", provider, false, err)
 	}
 
 	// Map HTTP errors (if available)
 	// Note: Provider SDKs may wrap HTTP errors differently
 	errStr := strings.ToLower(err.Error())
 
-	// Rate limit errors
-	if strings.Contains(errStr, "rate limit") ||
-		strings.Contains(errStr, "rate_limit") ||
-		strings.Contains(errStr, "429") ||
-		strings.Contains(errStr, "too many requests") {
-		return &ProviderError{
-			Type:          ErrorTypeRateLimit,
-			Message:       "rate limit exceeded",
-			Provider:      provider,
-			Retryable:     true,
-			OriginalError: err,
-		}
+	// Check error types in priority order
+	if isRateLimitError(errStr) {
+		return newProviderError(ErrorTypeRateLimit, "rate limit exceeded", provider, true, err)
+	}
+	if isAuthenticationError(errStr) {
+		return newProviderError(ErrorTypeAuthentication, "authentication or authorization failed", provider, false, err)
+	}
+	if isQuotaError(errStr) {
+		return newProviderError(ErrorTypeQuota, "quota exceeded", provider, false, err)
+	}
+	if isServerError(errStr) {
+		return newProviderError(ErrorTypeServer, "server error", provider, true, err)
+	}
+	if isNetworkError(errStr) {
+		return newProviderError(ErrorTypeNetwork, "network or connectivity error", provider, true, err)
+	}
+	if isClientError(errStr) {
+		return newProviderError(ErrorTypeClient, "client error", provider, false, err)
 	}
 
-	// Authentication errors
-	if strings.Contains(errStr, "unauthorized") ||
+	// Default to unknown
+	return newProviderError(ErrorTypeUnknown, "unknown error", provider, false, err)
+}
+
+// newProviderError creates a new ProviderError with the given parameters.
+func newProviderError(errType ErrorType, message, provider string, retryable bool, originalErr error) *ProviderError {
+	return &ProviderError{
+		Type:          errType,
+		Message:       message,
+		Provider:      provider,
+		Retryable:     retryable,
+		OriginalError: originalErr,
+	}
+}
+
+// isRateLimitError checks if the error string indicates a rate limit error.
+func isRateLimitError(errStr string) bool {
+	return strings.Contains(errStr, "rate limit") ||
+		strings.Contains(errStr, "rate_limit") ||
+		strings.Contains(errStr, "429") ||
+		strings.Contains(errStr, "too many requests")
+}
+
+// isAuthenticationError checks if the error string indicates an authentication error.
+func isAuthenticationError(errStr string) bool {
+	return strings.Contains(errStr, "unauthorized") ||
 		strings.Contains(errStr, "401") ||
 		strings.Contains(errStr, "authentication") ||
 		strings.Contains(errStr, "invalid api key") ||
 		strings.Contains(errStr, "api key") ||
 		strings.Contains(errStr, "permission denied") ||
 		strings.Contains(errStr, "403") ||
-		strings.Contains(errStr, "forbidden") {
-		return &ProviderError{
-			Type:          ErrorTypeAuthentication,
-			Message:       "authentication or authorization failed",
-			Provider:      provider,
-			Retryable:     false,
-			OriginalError: err,
-		}
-	}
+		strings.Contains(errStr, "forbidden")
+}
 
-	// Quota errors
-	if strings.Contains(errStr, "quota") ||
+// isQuotaError checks if the error string indicates a quota error.
+func isQuotaError(errStr string) bool {
+	return strings.Contains(errStr, "quota") ||
 		strings.Contains(errStr, "quota exceeded") ||
-		strings.Contains(errStr, "insufficient quota") {
-		return &ProviderError{
-			Type:          ErrorTypeQuota,
-			Message:       "quota exceeded",
-			Provider:      provider,
-			Retryable:     false,
-			OriginalError: err,
-		}
-	}
+		strings.Contains(errStr, "insufficient quota")
+}
 
-	// Server errors (5xx) - check before network errors to catch "gateway timeout"
-	if strings.Contains(errStr, "500") ||
+// isServerError checks if the error string indicates a server error (5xx).
+func isServerError(errStr string) bool {
+	return strings.Contains(errStr, "500") ||
 		strings.Contains(errStr, "502") ||
 		strings.Contains(errStr, "503") ||
 		strings.Contains(errStr, "504") ||
 		strings.Contains(errStr, "internal server error") ||
 		strings.Contains(errStr, "bad gateway") ||
 		strings.Contains(errStr, "service unavailable") ||
-		strings.Contains(errStr, "gateway timeout") {
-		return &ProviderError{
-			Type:          ErrorTypeServer,
-			Message:       "server error",
-			Provider:      provider,
-			Retryable:     true,
-			OriginalError: err,
-		}
-	}
+		strings.Contains(errStr, "gateway timeout")
+}
 
-	// Network errors (check after server errors to avoid false matches)
-	if strings.Contains(errStr, "network") ||
+// isNetworkError checks if the error string indicates a network error.
+func isNetworkError(errStr string) bool {
+	return strings.Contains(errStr, "network") ||
 		strings.Contains(errStr, "connection") ||
 		strings.Contains(errStr, "timeout") ||
 		strings.Contains(errStr, "dial") ||
-		strings.Contains(errStr, "no such host") {
-		return &ProviderError{
-			Type:          ErrorTypeNetwork,
-			Message:       "network or connectivity error",
-			Provider:      provider,
-			Retryable:     true,
-			OriginalError: err,
-		}
-	}
+		strings.Contains(errStr, "no such host")
+}
 
-	// Client errors (4xx, excluding auth which is handled above)
-	if strings.Contains(errStr, "400") ||
+// isClientError checks if the error string indicates a client error (4xx, excluding auth).
+func isClientError(errStr string) bool {
+	return strings.Contains(errStr, "400") ||
 		strings.Contains(errStr, "404") ||
 		strings.Contains(errStr, "bad request") ||
-		strings.Contains(errStr, "not found") {
-		return &ProviderError{
-			Type:          ErrorTypeClient,
-			Message:       "client error",
-			Provider:      provider,
-			Retryable:     false,
-			OriginalError: err,
-		}
-	}
-
-	// Default to unknown
-	return &ProviderError{
-		Type:          ErrorTypeUnknown,
-		Message:       "unknown error",
-		Provider:      provider,
-		Retryable:     false, // Conservative: don't retry unknown errors
-		OriginalError: err,
-	}
+		strings.Contains(errStr, "not found")
 }
 
 // MapHTTPError maps HTTP response errors to ProviderError.

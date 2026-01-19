@@ -15,84 +15,13 @@ func ClassifyDependencyUnavailable(eventSummary *v1alpha1.EventSummary, logSumma
 
 	// Check logs for dependency-related errors (primary evidence)
 	if logSummary != nil {
-		// Check key lines first (they contain errors)
-		for _, keyLine := range logSummary.KeyLines {
-			if containsDependencyKeywords(keyLine) {
-				lineLower := toLower(keyLine)
-
-				// High confidence signals
-				if contains(lineLower, "connection refused") || contains(lineLower, "connection reset") {
-					if confidence < 0.85 {
-						confidence = 0.85
-					}
-					evidence = append(evidence, "logSummary.keyLines:"+keyLine)
-				} else if contains(lineLower, "dns") && (contains(lineLower, "fail") || contains(lineLower, "error") || contains(lineLower, "timeout")) {
-					if confidence < 0.85 {
-						confidence = 0.85
-					}
-					evidence = append(evidence, "logSummary.keyLines:"+keyLine)
-				} else if contains(lineLower, "timeout") && (contains(lineLower, "connection") || contains(lineLower, "dial") || contains(lineLower, "service")) {
-					if confidence < 0.8 {
-						confidence = 0.8
-					}
-					evidence = append(evidence, "logSummary.keyLines:"+keyLine)
-				} else if contains(lineLower, "no such host") || contains(lineLower, "name resolution") {
-					if confidence < 0.85 {
-						confidence = 0.85
-					}
-					evidence = append(evidence, "logSummary.keyLines:"+keyLine)
-				} else if contains(lineLower, "unavailable") || contains(lineLower, "service unavailable") || contains(lineLower, "503") {
-					if confidence < 0.75 {
-						confidence = 0.75
-					}
-					evidence = append(evidence, "logSummary.keyLines:"+keyLine)
-				}
-			}
-		}
-
-		// Check log excerpts for additional signals
-		for i, excerpt := range logSummary.Excerpts {
-			if containsDependencyKeywords(excerpt.Content) {
-				contentLower := toLower(excerpt.Content)
-
-				if contains(contentLower, "connection refused") || contains(contentLower, "connection reset") {
-					if confidence < 0.8 {
-						confidence = 0.8
-					}
-					evidence = append(evidence, "logSummary.excerpts["+fmt.Sprintf("%d", i)+"]:content")
-				} else if contains(contentLower, "dns") && (contains(contentLower, "fail") || contains(contentLower, "error")) {
-					if confidence < 0.8 {
-						confidence = 0.8
-					}
-					evidence = append(evidence, "logSummary.excerpts["+fmt.Sprintf("%d", i)+"]:content")
-				}
-			}
-		}
+		confidence, evidence = checkLogKeyLines(logSummary.KeyLines, confidence, evidence)
+		confidence, evidence = checkLogExcerpts(logSummary.Excerpts, confidence, evidence)
 	}
 
 	// Check events for network-related issues
 	if eventSummary != nil {
-		for _, event := range eventSummary.Events {
-			msg := event.Message
-			reason := event.Reason
-			msgLower := toLower(msg)
-
-			// Check for network-related event reasons
-			if reason == "Failed" && (contains(msgLower, "connection") || contains(msgLower, "network") || contains(msgLower, "service")) {
-				if confidence < 0.75 {
-					confidence = 0.75
-				}
-				evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-			}
-
-			// Check message content for dependency signals
-			if contains(msgLower, "unreachable") || contains(msgLower, "unavailable") {
-				if confidence < 0.7 {
-					confidence = 0.7
-				}
-				evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-			}
-		}
+		confidence, evidence = checkEvents(eventSummary.Events, confidence, evidence)
 	}
 
 	// Return classification if we have sufficient evidence
@@ -117,6 +46,106 @@ func ClassifyDependencyUnavailable(eventSummary *v1alpha1.EventSummary, logSumma
 	}
 
 	return nil
+}
+
+// checkLogKeyLines checks key lines for dependency-related errors.
+func checkLogKeyLines(keyLines []string, confidence float64, evidence []string) (float64, []string) {
+	for _, keyLine := range keyLines {
+		if !containsDependencyKeywords(keyLine) {
+			continue
+		}
+
+		lineLower := toLower(keyLine)
+		newConfidence, ev := checkKeyLinePatterns(keyLine, lineLower, confidence)
+		if newConfidence > confidence {
+			confidence = newConfidence
+			evidence = append(evidence, ev)
+		}
+	}
+	return confidence, evidence
+}
+
+// checkKeyLinePatterns checks a key line for various dependency error patterns.
+func checkKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) (float64, string) {
+	// High confidence signals
+	if contains(lineLower, "connection refused") || contains(lineLower, "connection reset") {
+		return maxConfidence(currentConfidence, 0.85), "logSummary.keyLines:" + keyLine
+	}
+	if contains(lineLower, "dns") && (contains(lineLower, "fail") || contains(lineLower, "error") || contains(lineLower, "timeout")) {
+		return maxConfidence(currentConfidence, 0.85), "logSummary.keyLines:" + keyLine
+	}
+	if contains(lineLower, "no such host") || contains(lineLower, "name resolution") {
+		return maxConfidence(currentConfidence, 0.85), "logSummary.keyLines:" + keyLine
+	}
+	if contains(lineLower, "timeout") && (contains(lineLower, "connection") || contains(lineLower, "dial") || contains(lineLower, "service")) {
+		return maxConfidence(currentConfidence, 0.8), "logSummary.keyLines:" + keyLine
+	}
+	if contains(lineLower, "unavailable") || contains(lineLower, "service unavailable") || contains(lineLower, "503") {
+		return maxConfidence(currentConfidence, 0.75), "logSummary.keyLines:" + keyLine
+	}
+	return currentConfidence, ""
+}
+
+// checkLogExcerpts checks log excerpts for dependency-related errors.
+func checkLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (float64, []string) {
+	for i, excerpt := range excerpts {
+		if !containsDependencyKeywords(excerpt.Content) {
+			continue
+		}
+
+		contentLower := toLower(excerpt.Content)
+		newConfidence, ev := checkExcerptPatterns(i, contentLower, confidence)
+		if newConfidence > confidence {
+			confidence = newConfidence
+			evidence = append(evidence, ev)
+		}
+	}
+	return confidence, evidence
+}
+
+// checkExcerptPatterns checks an excerpt for dependency error patterns.
+func checkExcerptPatterns(index int, contentLower string, currentConfidence float64) (float64, string) {
+	if contains(contentLower, "connection refused") || contains(contentLower, "connection reset") {
+		return maxConfidence(currentConfidence, 0.8), fmt.Sprintf("logSummary.excerpts[%d]:content", index)
+	}
+	if contains(contentLower, "dns") && (contains(contentLower, "fail") || contains(contentLower, "error")) {
+		return maxConfidence(currentConfidence, 0.8), fmt.Sprintf("logSummary.excerpts[%d]:content", index)
+	}
+	return currentConfidence, ""
+}
+
+// checkEvents checks events for network-related issues.
+func checkEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (float64, []string) {
+	for _, event := range events {
+		msg := event.Message
+		reason := event.Reason
+		msgLower := toLower(msg)
+
+		// Check for network-related event reasons
+		if reason == "Failed" && (contains(msgLower, "connection") || contains(msgLower, "network") || contains(msgLower, "service")) {
+			if confidence < 0.75 {
+				confidence = 0.75
+			}
+			evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+		}
+
+		// Check message content for dependency signals
+		if contains(msgLower, "unreachable") || contains(msgLower, "unavailable") {
+			if confidence < 0.7 {
+				confidence = 0.7
+			}
+			evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+		}
+	}
+	return confidence, evidence
+}
+
+// maxConfidence returns the maximum of two confidence values.
+func maxConfidence(a, b float64) float64 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 // containsDependencyKeywords checks if a string contains dependency-related keywords.
