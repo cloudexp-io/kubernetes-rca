@@ -151,6 +151,37 @@ jobs:
           git push origin "$NEXT_TAG"
           echo "Tag $NEXT_TAG pushed successfully"
 
+      - name: Generate release notes
+        id: release_notes
+        if: steps.next_version.outputs.skip != 'true' && steps.check_tag.outputs.exists != 'true'
+        run: |
+          CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
+          NEXT_VERSION="${{ steps.next_version.outputs.next_version }}"
+          BUMP_TYPE="${{ steps.next_version.outputs.bump_type }}"
+          
+          # Generate release notes from commits since last tag
+          RELEASE_NOTES="## Release v${NEXT_VERSION}
+          
+          **Type:** ${BUMP_TYPE} bump
+          
+          ### Changes since ${CURRENT_TAG}
+          
+          "
+          
+          # Get commits since last tag and format them
+          COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"- %s (%h)" 2>/dev/null)
+          
+          if [ -n "$COMMITS" ]; then
+            RELEASE_NOTES="${RELEASE_NOTES}${COMMITS}"
+          else
+            RELEASE_NOTES="${RELEASE_NOTES}No commits found"
+          fi
+          
+          # Output as multiline string
+          echo "notes<<EOF" >> $GITHUB_OUTPUT
+          echo "$RELEASE_NOTES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
       - name: Create GitHub Release
         if: steps.next_version.outputs.skip != 'true' && steps.check_tag.outputs.exists != 'true'
         uses: actions/create-release@v1
@@ -159,13 +190,7 @@ jobs:
         with:
           tag_name: v${{ steps.next_version.outputs.next_version }}
           release_name: Release v${{ steps.next_version.outputs.next_version }}
-          body: |
-            ## Release v${{ steps.next_version.outputs.next_version }}
-            
-            **Type:** ${{ steps.next_version.outputs.bump_type }} bump
-            
-            ### Changes
-            ${{ github.event.head_commit.message || 'See commit history for details' }}
+          body: ${{ steps.release_notes.outputs.notes }}
           draft: false
           prerelease: false
 
