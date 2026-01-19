@@ -126,6 +126,13 @@ jobs:
           echo "Generated tags:"
           echo "$TAGS"
 
+      - name: Set build date
+        id: build_date
+        run: |
+          BUILD_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          echo "build_date=$BUILD_DATE" >> $GITHUB_OUTPUT
+          echo "Build date: $BUILD_DATE"
+
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
         with:
@@ -136,6 +143,10 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
           platforms: linux/amd64
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            GIT_COMMIT=${{ github.sha }}
+            BUILD_DATE=${{ steps.build_date.outputs.build_date }}
 
       - name: Image digest
         run: |

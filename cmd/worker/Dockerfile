@@ -14,9 +14,16 @@ RUN go mod download
 # Copy the source
 COPY . .
 
-# Build the binary
+# Build arguments for version information
+ARG VERSION=dev
+ARG GIT_COMMIT=unknown
+ARG BUILD_DATE=unknown
+
+# Build the binary with version information
 WORKDIR /workspace/cmd/worker
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a -o worker main.go
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -a \
+    -ldflags "-X main.version=${VERSION} -X main.gitCommit=${GIT_COMMIT} -X main.buildDate=${BUILD_DATE}" \
+    -o worker main.go
 
 # Final stage
 FROM alpine:latest
