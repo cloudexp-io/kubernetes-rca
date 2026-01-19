@@ -76,9 +76,16 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 		"process_",             // Essential process metrics (CPU, memory, etc.)
 	}
 
+	// Deduplicate by metric name (keep first occurrence)
+	seen := make(map[string]bool)
 	filtered := make([]*dto.MetricFamily, 0, len(metricFamilies))
 	for _, mf := range metricFamilies {
 		name := mf.GetName()
+		// Skip if we've already seen this metric name (deduplication)
+		if seen[name] {
+			continue
+		}
+		
 		shouldInclude := false
 		for _, prefix := range allowedPrefixes {
 			if strings.HasPrefix(name, prefix) {
@@ -87,6 +94,7 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 			}
 		}
 		if shouldInclude {
+			seen[name] = true
 			filtered = append(filtered, mf)
 		}
 	}
@@ -96,9 +104,13 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 
 // startFilteredMetricsServer starts a custom HTTP server with filtered metrics
 func startFilteredMetricsServer(addr string, stopCtx context.Context) {
-	// Use controller-runtime's registry which already includes all metrics
-	// Wrap with our filtered gatherer to only expose application-specific metrics
-	filtered := &filteredGatherer{gatherer: metrics.Registry}
+	// Combine both registries: controller-runtime's and default (for application metrics via promauto)
+	// The filtered gatherer will deduplicate and filter
+	multiGatherer := prometheus.Gatherers{
+		metrics.Registry,
+		prometheus.DefaultGatherer,
+	}
+	filtered := &filteredGatherer{gatherer: multiGatherer}
 
 	// Create HTTP handler with filtered metrics
 	handler := promhttp.HandlerFor(filtered, promhttp.HandlerOpts{})
