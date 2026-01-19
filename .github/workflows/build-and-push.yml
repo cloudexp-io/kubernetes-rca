@@ -107,8 +107,13 @@ jobs:
           TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR"
           
-          # Add latest only for tag pushes
+          # Add latest for tag pushes and workflow_run (releases), but not for manual triggers
           if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            # Tag push - add latest
+            TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
+          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+            # Triggered by release workflow - add latest
             TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
           fi
