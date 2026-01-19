@@ -42,6 +42,19 @@ func setupScheme() {
 
 func main() {
 	setupScheme()
+	metricsAddr, probeAddr, enableLeaderElection := setupFlags()
+	mgr := createManager(metricsAddr, probeAddr, enableLeaderElection)
+	clientset := createClientset(mgr)
+	cfg := loadConfig()
+	analyzer := createAnalyzer(mgr, clientset, cfg)
+	setupController(mgr, analyzer, cfg)
+	logConfiguration(cfg)
+	setupHealthChecks(mgr, clientset, cfg)
+	startManager(mgr)
+}
+
+// setupFlags parses command-line flags and returns manager configuration.
+func setupFlags() (string, string, bool) {
 	var metricsAddr string
 	var enableLeaderElection bool
 	var probeAddr string
@@ -54,9 +67,12 @@ func main() {
 	}
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
-
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+	return metricsAddr, probeAddr, enableLeaderElection
+}
 
+// createManager creates and returns the controller manager.
+func createManager(metricsAddr, probeAddr string, enableLeaderElection bool) ctrl.Manager {
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme: scheme,
 		Metrics: metricsserver.Options{
@@ -70,25 +86,32 @@ func main() {
 		setupLog.Error(err, "unable to start manager")
 		os.Exit(1)
 	}
+	return mgr
+}
 
-	// Create Kubernetes clientset for log collection
+// createClientset creates and returns the Kubernetes clientset.
+func createClientset(mgr ctrl.Manager) *kubernetes.Clientset {
 	clientset, err := kubernetes.NewForConfig(mgr.GetConfig())
 	if err != nil {
 		setupLog.Error(err, "unable to create clientset")
 		os.Exit(1)
 	}
+	return clientset
+}
 
-	// Load configuration
+// loadConfig loads and returns the configuration.
+func loadConfig() *config.Config {
 	cfg, err := config.Load()
 	if err != nil {
 		setupLog.Error(err, "failed to load configuration")
 		os.Exit(1)
 	}
+	return cfg
+}
 
-	// Initialize AI provider if enabled
+// createAnalyzer creates and returns the analyzer.
+func createAnalyzer(mgr ctrl.Manager, clientset *kubernetes.Clientset, cfg *config.Config) *worker.Analyzer {
 	aiProvider := setupAIProvider(mgr.GetClient(), cfg)
-
-	// Create analyzer with AI configuration
 	analyzerConfig := &worker.AnalyzerConfig{
 		AIProvider:            aiProvider,
 		AIEnabled:             cfg.AIEnabled,
@@ -96,9 +119,12 @@ func main() {
 		AIProviderName:        cfg.AIProvider,
 		AIModel:               cfg.AIModel,
 	}
-	analyzer := worker.NewAnalyzer(mgr.GetClient(), clientset, analyzerConfig)
+	return worker.NewAnalyzer(mgr.GetClient(), clientset, analyzerConfig)
+}
 
-	if err = (&worker.IncidentReconciler{
+// setupController sets up the incident controller.
+func setupController(mgr ctrl.Manager, analyzer *worker.Analyzer, cfg *config.Config) {
+	if err := (&worker.IncidentReconciler{
 		Client:           mgr.GetClient(),
 		Scheme:           mgr.GetScheme(),
 		Analyzer:         analyzer,
@@ -109,31 +135,33 @@ func main() {
 		setupLog.Error(err, "unable to create controller", "controller", "Incident")
 		os.Exit(1)
 	}
+}
 
-	// Log namespace filtering configuration
+// logConfiguration logs the worker configuration.
+func logConfiguration(cfg *config.Config) {
 	if len(cfg.TargetNamespaces) > 0 {
 		setupLog.Info("namespace filtering enabled", "targetNamespaces", cfg.TargetNamespaces)
 	} else {
 		setupLog.Info("processing incidents from all namespaces (no filter configured)")
 	}
+	setupLog.Info("worker concurrency configured", "maxConcurrentReconciles", cfg.MaxConcurrentReconciles)
+}
 
-	// Log concurrency configuration
-	setupLog.Info("worker concurrency configured",
-		"maxConcurrentReconciles", cfg.MaxConcurrentReconciles)
-
-	// Health check: basic liveness probe
+// setupHealthChecks sets up health and readiness checks.
+func setupHealthChecks(mgr ctrl.Manager, clientset *kubernetes.Clientset, cfg *config.Config) {
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "unable to set up health check")
 		os.Exit(1)
 	}
-
-	// Readiness check: verify required components are initialized
 	readinessCheck := createReadinessCheck(mgr.GetClient(), clientset, cfg)
 	if err := mgr.AddReadyzCheck("readyz", readinessCheck); err != nil {
 		setupLog.Error(err, "unable to set up ready check")
 		os.Exit(1)
 	}
+}
 
+// startManager starts the controller manager.
+func startManager(mgr ctrl.Manager) {
 	setupLog.Info("starting worker manager")
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "problem running manager")

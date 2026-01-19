@@ -547,7 +547,22 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 		return "", []logLineWithTimestamp{}, nil
 	}
 
-	// Parse all lines with timestamps
+	parsedLines := parseLogLines(content)
+	if len(parsedLines) == 0 {
+		return "", []logLineWithTimestamp{}, nil
+	}
+
+	deduplicated, duplicateCounts := deduplicateLogLines(parsedLines)
+	redactedLines := applyRedactionToLines(deduplicated, redactOptions)
+	sortedLines := sortLogLinesByPriority(redactedLines)
+	selectedLines := selectAndResortLogLines(sortedLines, maxBytes)
+	output := buildLogOutput(selectedLines, duplicateCounts)
+
+	return output, selectedLines, nil
+}
+
+// parseLogLines parses log content into lines with timestamps.
+func parseLogLines(content string) []logLineWithTimestamp {
 	lines := strings.Split(content, "\n")
 	parsedLines := make([]logLineWithTimestamp, 0, len(lines))
 	for _, line := range lines {
@@ -559,19 +574,16 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 			parsedLines = append(parsedLines, parsed)
 		}
 	}
+	return parsedLines
+}
 
-	if len(parsedLines) == 0 {
-		return "", []logLineWithTimestamp{}, nil
-	}
-
-	// Deduplicate: track unique lines by content (not timestamp)
-	// Keep first occurrence with its timestamp
+// deduplicateLogLines deduplicates log lines by content.
+func deduplicateLogLines(parsedLines []logLineWithTimestamp) ([]logLineWithTimestamp, map[string]int) {
 	seen := make(map[string]bool)
 	deduplicated := make([]logLineWithTimestamp, 0, len(parsedLines))
 	duplicateCounts := make(map[string]int)
 
 	for _, line := range parsedLines {
-		// Use content without timestamp for deduplication
 		contentKey := strings.TrimSpace(line.content)
 		if contentKey == "" {
 			continue
@@ -584,9 +596,13 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 		}
 	}
 
-	// Apply redaction to deduplicated lines
-	redactedLines := make([]logLineWithTimestamp, len(deduplicated))
-	for i, line := range deduplicated {
+	return deduplicated, duplicateCounts
+}
+
+// applyRedactionToLines applies redaction to log lines.
+func applyRedactionToLines(lines []logLineWithTimestamp, redactOptions *ai.RedactOptions) []logLineWithTimestamp {
+	redactedLines := make([]logLineWithTimestamp, len(lines))
+	for i, line := range lines {
 		redacted, _ := ai.RedactLogs(line.content, redactOptions)
 		redactedLines[i] = logLineWithTimestamp{
 			timestamp: line.timestamp,
@@ -595,25 +611,31 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 			original:  line.original,
 		}
 	}
+	return redactedLines
+}
 
-	// Sort: errors first, then by timestamp
+// sortLogLinesByPriority sorts log lines with errors first, then by timestamp.
+func sortLogLinesByPriority(redactedLines []logLineWithTimestamp) []logLineWithTimestamp {
 	sort.Slice(redactedLines, func(i, j int) bool {
 		if redactedLines[i].isError != redactedLines[j].isError {
 			return redactedLines[i].isError // Errors come first
 		}
 		return redactedLines[i].timestamp.Before(redactedLines[j].timestamp)
 	})
+	return redactedLines
+}
 
-	// Select lines within byte cap, prioritizing errors
-	selectedLines, _ := selectLogLines(redactedLines, maxBytes)
-
-	// Re-sort selected lines by timestamp to preserve chronological order
+// selectAndResortLogLines selects lines within byte cap and resorts by timestamp.
+func selectAndResortLogLines(sortedLines []logLineWithTimestamp, maxBytes int) []logLineWithTimestamp {
+	selectedLines, _ := selectLogLines(sortedLines, maxBytes)
 	sort.Slice(selectedLines, func(i, j int) bool {
 		return selectedLines[i].timestamp.Before(selectedLines[j].timestamp)
 	})
+	return selectedLines
+}
 
-	// Build output with deduplication markers
-	// Track which lines we've already output to avoid showing the same line multiple times
+// buildLogOutput builds the output string with deduplication markers.
+func buildLogOutput(selectedLines []logLineWithTimestamp, duplicateCounts map[string]int) string {
 	outputted := make(map[string]bool)
 	var result strings.Builder
 	for _, line := range selectedLines {
@@ -623,7 +645,6 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 		}
 
 		count := duplicateCounts[contentKey]
-
 		if !outputted[contentKey] {
 			result.WriteString(line.content)
 			result.WriteString("\n")
@@ -635,8 +656,7 @@ func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.Re
 			outputted[contentKey] = true
 		}
 	}
-
-	return result.String(), selectedLines, nil
+	return result.String()
 }
 
 // selectLogLines selects log lines within byte cap, prioritizing errors.
