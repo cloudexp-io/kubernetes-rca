@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	severityWarning = "Warning"
+	severityWarning  = "Warning"
 	severityCritical = "Critical"
 )
 

@@ -100,7 +100,7 @@ func (p *OpenAIProvider) Analyze(ctx context.Context, evidence *v1alpha1.Evidenc
 		if attempt > 0 {
 			// Exponential backoff with jitter
 			delay := p.retryDelay * time.Duration(math.Pow(2, float64(attempt-1)))
-			jitter := time.Duration(rand.Intn(500)) * time.Millisecond
+			jitter := time.Duration(rand.Intn(500)) * time.Millisecond //nolint:gosec // G404: jitter for retry delays doesn't need cryptographic randomness
 			select {
 			case <-timeoutCtx.Done():
 				return nil, fmt.Errorf("timeout waiting for retry: %w", timeoutCtx.Err())

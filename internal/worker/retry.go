@@ -51,7 +51,7 @@ func RetrySchedule(attempt int, config RetryConfig) time.Duration {
 	exponentialDelay := float64(config.BaseDelay) * math.Pow(2, float64(attempt))
 
 	// Apply jitter: random value between (1 - JitterFraction) and (1 + JitterFraction)
-	jitterMultiplier := 1.0 - JitterFraction + (rand.Float64() * 2 * JitterFraction)
+	jitterMultiplier := 1.0 - JitterFraction + (rand.Float64() * 2 * JitterFraction) //nolint:gosec // G404: jitter for retry delays doesn't need cryptographic randomness
 
 	// Calculate delay with jitter
 	delay := time.Duration(exponentialDelay * jitterMultiplier)
