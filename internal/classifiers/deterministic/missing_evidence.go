@@ -32,25 +32,30 @@ func DetectMissingEvidence(evidence *v1alpha1.EvidenceSnapshot) MissingEvidenceS
 	// Check for missing pod snapshot
 	if evidence.PodSnapshot == nil {
 		summary.MissingPodInfo = true
-		summary.Limitations = append(summary.Limitations, "pod snapshot not available - cannot determine termination reason or exit code")
+		summary.Limitations = append(summary.Limitations,
+			"pod snapshot not available - cannot determine termination reason or exit code")
 	} else if evidence.PodSnapshot.TerminationReason == "" && evidence.PodSnapshot.ExitCode == nil {
 		// Check if pod snapshot has minimal information
-		summary.Limitations = append(summary.Limitations, "pod snapshot missing termination reason and exit code")
+		summary.Limitations = append(summary.Limitations,
+			"pod snapshot missing termination reason and exit code")
 	}
 
 	// Check for missing events
 	if evidence.EventSummary == nil {
 		summary.MissingEvents = true
-		summary.Limitations = append(summary.Limitations, "Kubernetes events not available - cannot detect cluster-level actions or probe failures")
+		summary.Limitations = append(summary.Limitations,
+			"Kubernetes events not available - cannot detect cluster-level actions or probe failures")
 	} else if len(evidence.EventSummary.Events) == 0 {
 		summary.MissingEvents = true
-		summary.Limitations = append(summary.Limitations, "no Kubernetes events found - may indicate rapid failure or event retention issues")
+		summary.Limitations = append(summary.Limitations,
+			"no Kubernetes events found - may indicate rapid failure or event retention issues")
 	}
 
 	// Check for missing logs
 	if evidence.LogSummary == nil {
 		summary.MissingLogs = true
-		summary.Limitations = append(summary.Limitations, "application logs not available - cannot detect application-level failures or error messages")
+		summary.Limitations = append(summary.Limitations,
+			"application logs not available - cannot detect application-level failures or error messages")
 	} else {
 		hasLogContent := false
 		if len(evidence.LogSummary.Excerpts) > 0 {
@@ -63,14 +68,16 @@ func DetectMissingEvidence(evidence *v1alpha1.EvidenceSnapshot) MissingEvidenceS
 		}
 		if !hasLogContent && len(evidence.LogSummary.KeyLines) == 0 {
 			summary.MissingLogs = true
-			summary.Limitations = append(summary.Limitations, "logs collected but contain no content - may indicate log retention or collection timing issues")
+			summary.Limitations = append(summary.Limitations,
+				"logs collected but contain no content - may indicate log retention or collection timing issues")
 		}
 	}
 
 	// Check for missing metrics (resource snapshot)
 	if evidence.ResourceSnapshot == nil {
 		summary.MissingMetrics = true
-		summary.Limitations = append(summary.Limitations, "resource usage metrics not available - cannot correlate failures with resource pressure")
+		summary.Limitations = append(summary.Limitations,
+			"resource usage metrics not available - cannot correlate failures with resource pressure")
 	}
 
 	return summary

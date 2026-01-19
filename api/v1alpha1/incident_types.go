@@ -465,6 +465,7 @@ type IncidentClassification struct {
 	// Category is the deterministic category of the incident.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:Enum=OOMKilled;ProbeFailure;ConfigError;ImagePullError;DependencyUnavailable;StorageMountError;PermissionDenied;NodePressure;ApplicationCrash;Unknown
+	//nolint:lll // kubebuilder enum tag must be on single line
 	Category string `json:"category"`
 
 	// Severity is the severity level.

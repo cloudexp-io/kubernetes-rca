@@ -11,7 +11,11 @@ import (
 )
 
 // CollectPodSnapshot collects pod status information and creates a PodSnapshot.
-func CollectPodSnapshot(ctx context.Context, k8sClient client.Client, namespace, podName, containerName string) (*v1alpha1.PodSnapshot, error) {
+func CollectPodSnapshot(
+	ctx context.Context,
+	k8sClient client.Client,
+	namespace, podName, containerName string,
+) (*v1alpha1.PodSnapshot, error) {
 	var pod corev1.Pod
 	if err := k8sClient.Get(ctx, client.ObjectKey{Namespace: namespace, Name: podName}, &pod); err != nil {
 		return nil, err

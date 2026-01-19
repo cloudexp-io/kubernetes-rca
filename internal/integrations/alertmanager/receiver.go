@@ -46,7 +46,11 @@ func NewAlertmanagerNotifier(webhookURL string) *AlertmanagerNotifier {
 
 // Notify sends a notification to Alertmanager via webhook.
 // It implements deduplication by using a fingerprint (incidentKey + category + severity) as the fingerprint.
-func (n *AlertmanagerNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*notify.NotificationResult, error) {
+func (n *AlertmanagerNotifier) Notify(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	deliveryContext *notify.DeliveryContext,
+) (*notify.NotificationResult, error) {
 	if n.webhookURL == "" {
 		metrics.RecordNotificationFailed("alertmanager")
 		return &notify.NotificationResult{
@@ -109,7 +113,11 @@ func (n *AlertmanagerNotifier) computeDedupeFingerprint(incident *v1alpha1.Incid
 
 // buildWebhookPayload constructs an Alertmanager webhook payload from an incident.
 // The payload follows the Alertmanager webhook format (version 4).
-func (n *AlertmanagerNotifier) buildWebhookPayload(incident *v1alpha1.Incident, fingerprint string, deliveryContext *notify.DeliveryContext) (*alertmanagerWebhookPayload, error) {
+func (n *AlertmanagerNotifier) buildWebhookPayload(
+	incident *v1alpha1.Incident,
+	fingerprint string,
+	deliveryContext *notify.DeliveryContext,
+) (*alertmanagerWebhookPayload, error) {
 	// Determine alert status
 	alertStatus := "firing"
 	if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {

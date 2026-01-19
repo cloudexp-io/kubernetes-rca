@@ -54,7 +54,9 @@ Required JSON schema:
 
 {
   "summary": "1-3 sentences explaining what happened and why.",
-  "primary_category": "OOMKilled | ProbeFailure | ConfigError | ImagePullError | DependencyUnavailable | StorageMountError | PermissionDenied | NodePressure | ApplicationCrash | Unknown",
+  "primary_category": "OOMKilled | ProbeFailure | ConfigError | ImagePullError | " +
+		"DependencyUnavailable | StorageMountError | PermissionDenied | NodePressure | " +
+		"ApplicationCrash | Unknown",
   "severity": "Info | Warning | Critical",
   "confidence": 0.0,
   "top_evidence": [

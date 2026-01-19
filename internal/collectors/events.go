@@ -18,7 +18,15 @@ import (
 //
 // podName is optional - if provided, uses field selector to filter events by involvedObject.name
 // This reduces API payload when we know which pod the incident is about.
-func CollectEvents(ctx context.Context, k8sClient client.Client, namespace string, incidentTime metav1.Time, timeWindow time.Duration, maxEvents int, podName string) (*v1alpha1.EventSummary, error) {
+func CollectEvents(
+	ctx context.Context,
+	k8sClient client.Client,
+	namespace string,
+	incidentTime metav1.Time,
+	timeWindow time.Duration,
+	maxEvents int,
+	podName string,
+) (*v1alpha1.EventSummary, error) {
 	// Calculate time window
 	windowStart := incidentTime.Add(-timeWindow)
 	windowEnd := incidentTime.Add(timeWindow)
@@ -110,7 +118,9 @@ func sortEventsByTimestamp(relevantEvents []corev1.Event) {
 }
 
 // convertEventsToEntries converts events to EventEntry and collects normalized reasons.
-func convertEventsToEntries(relevantEvents []corev1.Event) (eventEntries []v1alpha1.EventEntry, normalizedReasons []string) {
+func convertEventsToEntries(
+	relevantEvents []corev1.Event,
+) (eventEntries []v1alpha1.EventEntry, normalizedReasons []string) {
 	eventEntries = make([]v1alpha1.EventEntry, 0, len(relevantEvents))
 	reasonsSet := make(map[string]bool)
 

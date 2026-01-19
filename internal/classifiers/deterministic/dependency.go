@@ -9,7 +9,10 @@ import (
 // ClassifyDependencyUnavailable determines if an incident is due to unavailable dependencies.
 // Returns classification if detected, nil otherwise.
 // Basic implementation based on FAILURE_PLAYBOOKS.md: connection errors, DNS failures, timeouts.
-func ClassifyDependencyUnavailable(eventSummary *v1alpha1.EventSummary, logSummary *v1alpha1.LogSummary) *v1alpha1.IncidentClassification {
+func ClassifyDependencyUnavailable(
+	eventSummary *v1alpha1.EventSummary,
+	logSummary *v1alpha1.LogSummary,
+) *v1alpha1.IncidentClassification {
 	evidence := []string{}
 	confidence := 0.0
 
@@ -49,7 +52,11 @@ func ClassifyDependencyUnavailable(eventSummary *v1alpha1.EventSummary, logSumma
 }
 
 // checkLogKeyLines checks key lines for dependency-related errors.
-func checkLogKeyLines(keyLines []string, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkLogKeyLines(
+	keyLines []string,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	for _, keyLine := range keyLines {
 		if !containsDependencyKeywords(keyLine) {
 			continue
@@ -112,7 +119,8 @@ func isConnectionRefusedOrReset(lineLower string) bool {
 
 // isDNSFailure checks if the line indicates a DNS failure.
 func isDNSFailure(lineLower string) bool {
-	return contains(lineLower, "dns") && (contains(lineLower, "fail") || contains(lineLower, "error") || contains(lineLower, "timeout"))
+	return contains(lineLower, "dns") &&
+		(contains(lineLower, "fail") || contains(lineLower, "error") || contains(lineLower, "timeout"))
 }
 
 // isHostResolutionError checks if the line indicates a host resolution error.
@@ -122,7 +130,8 @@ func isHostResolutionError(lineLower string) bool {
 
 // isConnectionTimeout checks if the line indicates a connection timeout.
 func isConnectionTimeout(lineLower string) bool {
-	return contains(lineLower, "timeout") && (contains(lineLower, "connection") || contains(lineLower, "dial") || contains(lineLower, "service"))
+	return contains(lineLower, "timeout") &&
+		(contains(lineLower, "connection") || contains(lineLower, "dial") || contains(lineLower, "service"))
 }
 
 // isServiceUnavailable checks if the line indicates service unavailable.
@@ -131,7 +140,11 @@ func isServiceUnavailable(lineLower string) bool {
 }
 
 // checkLogExcerpts checks log excerpts for dependency-related errors.
-func checkLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkLogExcerpts(
+	excerpts []v1alpha1.LogExcerpt,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	newConfidence = confidence
 	newEvidence = evidence
 	for i, excerpt := range excerpts {
@@ -150,7 +163,11 @@ func checkLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, eviden
 }
 
 // checkExcerptPatterns checks an excerpt for dependency error patterns.
-func checkExcerptPatterns(index int, contentLower string, currentConfidence float64) (confidence float64, evidence string) {
+func checkExcerptPatterns(
+	index int,
+	contentLower string,
+	currentConfidence float64,
+) (confidence float64, evidence string) {
 	confidence = currentConfidence
 	evidence = ""
 	evidenceBase := fmt.Sprintf("logSummary.excerpts[%d]:content", index)
@@ -169,14 +186,19 @@ func checkExcerptPatterns(index int, contentLower string, currentConfidence floa
 }
 
 // checkEvents checks events for network-related issues.
-func checkEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkEvents(
+	events []v1alpha1.EventEntry,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	for _, event := range events {
 		msg := event.Message
 		reason := event.Reason
 		msgLower := toLower(msg)
 
 		// Check for network-related event reasons
-		if reason == "Failed" && (contains(msgLower, "connection") || contains(msgLower, "network") || contains(msgLower, "service")) {
+		if reason == "Failed" &&
+			(contains(msgLower, "connection") || contains(msgLower, "network") || contains(msgLower, "service")) {
 			if confidence < 0.75 {
 				confidence = 0.75
 			}

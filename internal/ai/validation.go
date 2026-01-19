@@ -101,7 +101,11 @@ func validatePrimaryCategory(category string) error {
 		"Unknown":               true,
 	}
 	if !validCategories[category] {
-		return fmt.Errorf("invalid primary_category: %s (must be one of: OOMKilled, ProbeFailure, ConfigError, ImagePullError, DependencyUnavailable, StorageMountError, PermissionDenied, NodePressure, ApplicationCrash, Unknown)", category)
+		return fmt.Errorf(
+			"invalid primary_category: %s (must be one of: OOMKilled, ProbeFailure, ConfigError, "+
+				"ImagePullError, DependencyUnavailable, StorageMountError, PermissionDenied, "+
+				"NodePressure, ApplicationCrash, Unknown)",
+			category)
 	}
 	return nil
 }
@@ -150,7 +154,9 @@ func validateTopEvidence(evidence []EvidenceItem) error {
 			"changeContext": true,
 		}
 		if !validSources[ev.Source] {
-			return fmt.Errorf("top_evidence[%d].source must be one of: podStatus, events, logs, resources, changeContext, got: %s", i, ev.Source)
+			return fmt.Errorf(
+				"top_evidence[%d].source must be one of: podStatus, events, logs, resources, changeContext, got: %s",
+				i, ev.Source)
 		}
 		if strings.TrimSpace(ev.Reference) == "" {
 			return fmt.Errorf("top_evidence[%d].reference is required", i)
@@ -182,7 +188,9 @@ func validateHypotheses(hypotheses []Hypothesis) error {
 			return fmt.Errorf("hypothesis[%d].confidence must be between 0.0 and 1.0, got %f", i, hyp.Confidence)
 		}
 		if len(hyp.VerificationSteps) > 6 {
-			return fmt.Errorf("hypothesis[%d].verification_steps exceeds maximum of 6 items, got %d", i, len(hyp.VerificationSteps))
+			return fmt.Errorf(
+				"hypothesis[%d].verification_steps exceeds maximum of 6 items, got %d",
+				i, len(hyp.VerificationSteps))
 		}
 		if len(hyp.SuggestedFixes) > 6 {
 			return fmt.Errorf("hypothesis[%d].suggested_fixes exceeds maximum of 6 items, got %d", i, len(hyp.SuggestedFixes))

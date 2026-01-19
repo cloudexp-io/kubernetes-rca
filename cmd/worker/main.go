@@ -57,8 +57,11 @@ func main() {
 // setupFlags parses command-line flags and returns manager configuration.
 func setupFlags() (metricsAddr, probeAddr string, enableLeaderElection bool) {
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metric endpoint binds to.")
-	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
-	flag.BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager. Enabling this will ensure there is only one active controller manager.")
+	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081",
+		"The address the probe endpoint binds to.")
+	flag.BoolVar(&enableLeaderElection, "leader-elect", false,
+		"Enable leader election for controller manager. "+
+			"Enabling this will ensure there is only one active controller manager.")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -256,7 +259,11 @@ func buildProviderRequest(cfg *config.Config, secretNamespace string) *ai.Provid
 }
 
 // createReadinessCheck returns a readiness check function that verifies required components are initialized.
-func createReadinessCheck(k8sClient client.Client, clientset *kubernetes.Clientset, cfg *config.Config) healthz.Checker {
+func createReadinessCheck(
+	k8sClient client.Client,
+	clientset *kubernetes.Clientset,
+	cfg *config.Config,
+) healthz.Checker {
 	return func(req *http.Request) error {
 		// Check 1: Verify controller-runtime client is working
 		// Use Incident CRs which the worker definitely needs access to

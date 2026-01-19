@@ -106,7 +106,8 @@ func HasNotificationForFingerprint(incident *v1alpha1.Incident, notifierType, ta
 
 		// Check if ExternalID ends with "|fp:fingerprint"
 		fingerprintSuffix := "|fp:" + fingerprint
-		if len(externalID) >= len(fingerprintSuffix) && externalID[len(externalID)-len(fingerprintSuffix):] == fingerprintSuffix {
+		if len(externalID) >= len(fingerprintSuffix) &&
+			externalID[len(externalID)-len(fingerprintSuffix):] == fingerprintSuffix {
 			return true
 		}
 	}

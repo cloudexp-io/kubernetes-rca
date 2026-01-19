@@ -14,7 +14,11 @@ const (
 // ClassifyApplicationCrash determines if an incident is due to an application crash.
 // Returns classification if detected, nil otherwise.
 // Based on FAILURE_PLAYBOOKS.md: non-zero exit codes, stack traces, panics, no Kubernetes-level kill reason.
-func ClassifyApplicationCrash(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v1alpha1.EventSummary, logSummary *v1alpha1.LogSummary) *v1alpha1.IncidentClassification {
+func ClassifyApplicationCrash(
+	podSnapshot *v1alpha1.PodSnapshot,
+	eventSummary *v1alpha1.EventSummary,
+	logSummary *v1alpha1.LogSummary,
+) *v1alpha1.IncidentClassification {
 	evidence := []string{}
 	confidence := 0.0
 
@@ -53,7 +57,11 @@ func ClassifyApplicationCrash(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 }
 
 // checkExitCode checks for non-zero exit codes indicating application crash.
-func checkExitCode(podSnapshot *v1alpha1.PodSnapshot, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkExitCode(
+	podSnapshot *v1alpha1.PodSnapshot,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	newConfidence = confidence
 	newEvidence = evidence
 	exitCode := *podSnapshot.ExitCode
@@ -82,7 +90,11 @@ func checkExitCode(podSnapshot *v1alpha1.PodSnapshot, confidence float64, eviden
 }
 
 // checkCrashLogKeyLines checks key lines for crash indicators.
-func checkCrashLogKeyLines(keyLines []string, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkCrashLogKeyLines(
+	keyLines []string,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	newConfidence = confidence
 	newEvidence = evidence
 	for _, keyLine := range keyLines {
@@ -101,7 +113,10 @@ func checkCrashLogKeyLines(keyLines []string, confidence float64, evidence []str
 }
 
 // checkCrashKeyLinePatterns checks a key line for crash patterns.
-func checkCrashKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) (confidence float64, evidence string) {
+func checkCrashKeyLinePatterns(
+	keyLine, lineLower string,
+	currentConfidence float64,
+) (confidence float64, evidence string) {
 	confidence = currentConfidence
 	evidence = ""
 	// High confidence: explicit crash indicators
@@ -129,7 +144,11 @@ func checkCrashKeyLinePatterns(keyLine, lineLower string, currentConfidence floa
 }
 
 // checkCrashLogExcerpts checks log excerpts for crash patterns.
-func checkCrashLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkCrashLogExcerpts(
+	excerpts []v1alpha1.LogExcerpt,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	newConfidence = confidence
 	newEvidence = evidence
 	for i, excerpt := range excerpts {

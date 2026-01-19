@@ -43,7 +43,8 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 	redacted = jwtPattern.ReplaceAllString(redacted, `<REDACTED_TOKEN>`)
 
 	// OAuth tokens (common patterns, including Google OAuth format ya29.*)
-	oauthPattern := regexp.MustCompile(`(?i)(oauth|access_token|refresh_token|token)[=:]\s*["']?(ya29\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]{20,})["']?`)
+	oauthPattern := regexp.MustCompile(
+		`(?i)(oauth|access_token|refresh_token|token)[=:]\s*["']?(ya29\.[A-Za-z0-9_-]+|[A-Za-z0-9_-]{20,})["']?`)
 	redacted = oauthPattern.ReplaceAllString(redacted, `$1=<REDACTED_TOKEN>`)
 
 	// API keys (common patterns: key=..., apikey=..., api_key=...)
@@ -56,7 +57,8 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 
 	// Private keys (PEM format) - handle multiline with dotall
 	// Use a more permissive pattern that handles multiline better
-	pemKeyPattern := regexp.MustCompile(`(?s)-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----.*?-----END\s+(RSA\s+)?PRIVATE\s+KEY-----`)
+	pemKeyPattern := regexp.MustCompile(
+		`(?s)-----BEGIN\s+(RSA\s+)?PRIVATE\s+KEY-----.*?-----END\s+(RSA\s+)?PRIVATE\s+KEY-----`)
 	redacted = pemKeyPattern.ReplaceAllString(redacted, `<REDACTED_PRIVATE_KEY>`)
 
 	// Also catch "BEGIN PRIVATE KEY" as a simpler pattern
@@ -68,11 +70,17 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 		var result strings.Builder
 		inPrivateKey := false
 		for _, line := range lines {
-			if strings.Contains(strings.ToUpper(line), "BEGIN") && strings.Contains(strings.ToUpper(line), "PRIVATE") && strings.Contains(strings.ToUpper(line), "KEY") {
+			upperLine := strings.ToUpper(line)
+			if strings.Contains(upperLine, "BEGIN") &&
+				strings.Contains(upperLine, "PRIVATE") &&
+				strings.Contains(upperLine, "KEY") {
 				result.WriteString(`<REDACTED_PRIVATE_KEY>`)
 				result.WriteString("\n")
 				inPrivateKey = true
-			} else if inPrivateKey && strings.Contains(strings.ToUpper(line), "END") && strings.Contains(strings.ToUpper(line), "PRIVATE") && strings.Contains(strings.ToUpper(line), "KEY") {
+			} else if inPrivateKey &&
+				strings.Contains(upperLine, "END") &&
+				strings.Contains(upperLine, "PRIVATE") &&
+				strings.Contains(upperLine, "KEY") {
 				result.WriteString(`<REDACTED_PRIVATE_KEY>`)
 				result.WriteString("\n")
 				inPrivateKey = false
@@ -94,15 +102,18 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 
 	// AWS-style keys (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN)
 	// AWS access keys typically start with AKIA (20 chars) or ASIA (session tokens)
-	awsAccessKeyPattern := regexp.MustCompile(`(?i)(AWS[_-]?ACCESS[_-]?KEY[_-]?ID|aws_access_key_id)[=:]\s*["']?(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16})["']?`)
+	awsAccessKeyPattern := regexp.MustCompile(
+		`(?i)(AWS[_-]?ACCESS[_-]?KEY[_-]?ID|aws_access_key_id)[=:]\s*["']?(AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16})["']?`)
 	redacted = awsAccessKeyPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_ACCESS_KEY>`)
 
 	// AWS secret access keys (40-character base64-like strings)
-	awsSecretKeyPattern := regexp.MustCompile(`(?i)(AWS[_-]?SECRET[_-]?ACCESS[_-]?KEY|aws_secret_access_key)[=:]\s*["']?[A-Za-z0-9/+=]{40,}["']?`)
+	awsSecretKeyPattern := regexp.MustCompile(
+		`(?i)(AWS[_-]?SECRET[_-]?ACCESS[_-]?KEY|aws_secret_access_key)[=:]\s*["']?[A-Za-z0-9/+=]{40,}["']?`)
 	redacted = awsSecretKeyPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_SECRET_KEY>`)
 
 	// AWS session tokens (longer base64-like strings)
-	awsSessionTokenPattern := regexp.MustCompile(`(?i)(AWS[_-]?SESSION[_-]?TOKEN|aws_session_token)[=:]\s*["']?[A-Za-z0-9/+=]{100,}["']?`)
+	awsSessionTokenPattern := regexp.MustCompile(
+		`(?i)(AWS[_-]?SESSION[_-]?TOKEN|aws_session_token)[=:]\s*["']?[A-Za-z0-9/+=]{100,}["']?`)
 	redacted = awsSessionTokenPattern.ReplaceAllString(redacted, `$1=<REDACTED_AWS_SESSION_TOKEN>`)
 
 	// AWS temporary credentials (can appear together)
@@ -118,7 +129,8 @@ func RedactLogs(content string, opts *RedactOptions) (redacted string, applied b
 	// Optional: Internal URLs (IP addresses and private domains)
 	if opts.RedactInternalURLs {
 		// Private IP ranges
-		privateIPPattern := regexp.MustCompile(`\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b`)
+		privateIPPattern := regexp.MustCompile(
+			`\b(10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b`)
 		redacted = privateIPPattern.ReplaceAllString(redacted, `<REDACTED_IP>`)
 
 		// Internal domain patterns (e.g., .local, .internal, .svc.cluster.local)
@@ -293,7 +305,10 @@ func DeduplicateAllRepeatedLines(content string) string {
 // RedactEvidenceSnapshot redacts sensitive information from an entire evidence snapshot.
 // This ensures all text fields (logs, events, etc.) are redacted before storage or AI calls.
 // Returns the redacted evidence and a flag indicating whether redaction was applied.
-func RedactEvidenceSnapshot(evidence *v1alpha1.EvidenceSnapshot, opts *RedactOptions) (*v1alpha1.EvidenceSnapshot, bool) {
+func RedactEvidenceSnapshot(
+	evidence *v1alpha1.EvidenceSnapshot,
+	opts *RedactOptions,
+) (*v1alpha1.EvidenceSnapshot, bool) {
 	if evidence == nil {
 		return nil, false
 	}

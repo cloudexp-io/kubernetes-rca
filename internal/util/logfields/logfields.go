@@ -50,7 +50,12 @@ func FromPodAndWorkload(pod *corev1.Pod, workloadRef v1alpha1.WorkloadReference,
 
 // FromPodAndIncidentKey extracts standard log fields from a Pod and incidentKey.
 // Used when we have a pod and incidentKey but not a full Incident yet.
-func FromPodAndIncidentKey(pod *corev1.Pod, incidentKey string, workloadRef v1alpha1.WorkloadReference, containerName string) StandardFields {
+func FromPodAndIncidentKey(
+	pod *corev1.Pod,
+	incidentKey string,
+	workloadRef v1alpha1.WorkloadReference,
+	containerName string,
+) StandardFields {
 	namespace := ""
 	if pod != nil {
 		namespace = pod.Namespace
@@ -95,13 +100,24 @@ func WithIncident(logger logr.Logger, incident *v1alpha1.Incident) logr.Logger {
 }
 
 // WithPodAndWorkload adds standard fields from a Pod and WorkloadReference to a logger.
-func WithPodAndWorkload(logger logr.Logger, pod *corev1.Pod, workloadRef v1alpha1.WorkloadReference, containerName string) logr.Logger {
+func WithPodAndWorkload(
+	logger logr.Logger,
+	pod *corev1.Pod,
+	workloadRef v1alpha1.WorkloadReference,
+	containerName string,
+) logr.Logger {
 	fields := FromPodAndWorkload(pod, workloadRef, containerName)
 	return WithFields(logger, &fields)
 }
 
 // WithPodAndIncidentKey adds standard fields from a Pod and incidentKey to a logger.
-func WithPodAndIncidentKey(logger logr.Logger, pod *corev1.Pod, incidentKey string, workloadRef v1alpha1.WorkloadReference, containerName string) logr.Logger {
+func WithPodAndIncidentKey(
+	logger logr.Logger,
+	pod *corev1.Pod,
+	incidentKey string,
+	workloadRef v1alpha1.WorkloadReference,
+	containerName string,
+) logr.Logger {
 	fields := FromPodAndIncidentKey(pod, incidentKey, workloadRef, containerName)
 	return WithFields(logger, &fields)
 }

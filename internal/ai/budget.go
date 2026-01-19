@@ -56,7 +56,10 @@ func EstimateTokenCount(evidence *v1alpha1.EvidenceSnapshot) (int, error) {
 // 3. Trim logs last (excerpts and key lines)
 //
 // Returns the truncated evidence and a boolean indicating if truncation occurred.
-func TruncateEvidenceForBudget(evidence *v1alpha1.EvidenceSnapshot, config *TokenBudgetConfig) (*v1alpha1.EvidenceSnapshot, bool, error) {
+func TruncateEvidenceForBudget(
+	evidence *v1alpha1.EvidenceSnapshot,
+	config *TokenBudgetConfig,
+) (*v1alpha1.EvidenceSnapshot, bool, error) {
 	if config == nil {
 		config = DefaultTokenBudgetConfig()
 	}
@@ -179,7 +182,10 @@ func applyAggressiveTruncation(truncated *v1alpha1.EvidenceSnapshot, config *Tok
 
 		// If we still can't fit, the budget is unrealistically small
 		if finalTokens > config.MaxInputTokens {
-			return 0, fmt.Errorf("evidence packet still exceeds budget after aggressive truncation: %d tokens > %d tokens (budget may be too small for minimal pod status)", finalTokens, config.MaxInputTokens)
+			return 0, fmt.Errorf(
+				"evidence packet still exceeds budget after aggressive truncation: "+
+					"%d tokens > %d tokens (budget may be too small for minimal pod status)",
+				finalTokens, config.MaxInputTokens)
 		}
 	}
 
@@ -187,7 +193,11 @@ func applyAggressiveTruncation(truncated *v1alpha1.EvidenceSnapshot, config *Tok
 }
 
 // truncateLogSummary truncates log excerpts and key lines to fit within the budget.
-func truncateLogSummary(logSummary *v1alpha1.LogSummary, targetBytes int, evidence *v1alpha1.EvidenceSnapshot) *v1alpha1.LogSummary {
+func truncateLogSummary(
+	logSummary *v1alpha1.LogSummary,
+	targetBytes int,
+	evidence *v1alpha1.EvidenceSnapshot,
+) *v1alpha1.LogSummary {
 	if logSummary == nil {
 		return nil
 	}
@@ -313,7 +323,11 @@ func truncateExcerptToFit(excerpt v1alpha1.LogExcerpt, maxBytes int) *v1alpha1.L
 }
 
 // truncateEventSummary truncates events to fit within the budget while keeping the most recent ones.
-func truncateEventSummary(eventSummary *v1alpha1.EventSummary, targetBytes int, evidence *v1alpha1.EvidenceSnapshot) *v1alpha1.EventSummary {
+func truncateEventSummary(
+	eventSummary *v1alpha1.EventSummary,
+	targetBytes int,
+	evidence *v1alpha1.EvidenceSnapshot,
+) *v1alpha1.EventSummary {
 	if eventSummary == nil || len(eventSummary.Events) == 0 {
 		return eventSummary
 	}

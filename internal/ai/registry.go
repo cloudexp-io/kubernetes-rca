@@ -117,7 +117,11 @@ func (r *Registry) CreateProvider(ctx context.Context, req *ProviderRequest) (Pr
 }
 
 // createVertexProvider creates a Vertex AI provider using Workload Identity.
-func (r *Registry) createVertexProvider(ctx context.Context, req *ProviderRequest, baseConfig *ProviderConfig) (Provider, error) {
+func (r *Registry) createVertexProvider(
+	ctx context.Context,
+	req *ProviderRequest,
+	baseConfig *ProviderConfig,
+) (Provider, error) {
 	if req.ProjectID == "" {
 		return nil, fmt.Errorf("project ID is required for vertex provider")
 	}
@@ -150,7 +154,11 @@ func (r *Registry) createVertexProvider(ctx context.Context, req *ProviderReques
 }
 
 // createOpenAIProvider creates an OpenAI provider using API key from Kubernetes Secret.
-func (r *Registry) createOpenAIProvider(ctx context.Context, req *ProviderRequest, baseConfig *ProviderConfig) (Provider, error) {
+func (r *Registry) createOpenAIProvider(
+	ctx context.Context,
+	req *ProviderRequest,
+	baseConfig *ProviderConfig,
+) (Provider, error) {
 	apiKey, err := r.loadAPIKeyFromSecret(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load API key for OpenAI: %w", err)
@@ -173,7 +181,11 @@ func (r *Registry) createOpenAIProvider(ctx context.Context, req *ProviderReques
 }
 
 // createAnthropicProvider creates an Anthropic provider using API key from Kubernetes Secret.
-func (r *Registry) createAnthropicProvider(ctx context.Context, req *ProviderRequest, baseConfig *ProviderConfig) (Provider, error) {
+func (r *Registry) createAnthropicProvider(
+	ctx context.Context,
+	req *ProviderRequest,
+	baseConfig *ProviderConfig,
+) (Provider, error) {
 	apiKey, err := r.loadAPIKeyFromSecret(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load API key for Anthropic: %w", err)
@@ -221,12 +233,14 @@ func (r *Registry) loadAPIKeyFromSecret(ctx context.Context, req *ProviderReques
 
 	apiKeyBytes, ok := secret.Data[secretKey]
 	if !ok {
-		return "", fmt.Errorf("secret %s/%s does not contain key %s", req.APIKeySecretNamespace, req.APIKeySecretName, secretKey)
+		return "", fmt.Errorf("secret %s/%s does not contain key %s",
+			req.APIKeySecretNamespace, req.APIKeySecretName, secretKey)
 	}
 
 	apiKey := string(apiKeyBytes)
 	if apiKey == "" {
-		return "", fmt.Errorf("API key in secret %s/%s key %s is empty", req.APIKeySecretNamespace, req.APIKeySecretName, secretKey)
+		return "", fmt.Errorf("API key in secret %s/%s key %s is empty",
+			req.APIKeySecretNamespace, req.APIKeySecretName, secretKey)
 	}
 
 	return apiKey, nil

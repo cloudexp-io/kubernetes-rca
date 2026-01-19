@@ -100,7 +100,8 @@ func (p *OpenAIProvider) Analyze(ctx context.Context, evidence *v1alpha1.Evidenc
 		if attempt > 0 {
 			// Exponential backoff with jitter
 			delay := p.retryDelay * time.Duration(math.Pow(2, float64(attempt-1)))
-			jitter := time.Duration(rand.Intn(500)) * time.Millisecond //nolint:gosec // G404: jitter for retry delays doesn't need cryptographic randomness
+			//nolint:gosec // G404: jitter for retry delays doesn't need cryptographic randomness
+			jitter := time.Duration(rand.Intn(500)) * time.Millisecond
 			select {
 			case <-timeoutCtx.Done():
 				return nil, fmt.Errorf("timeout waiting for retry: %w", timeoutCtx.Err())
@@ -132,7 +133,9 @@ func (p *OpenAIProvider) Analyze(ctx context.Context, evidence *v1alpha1.Evidenc
 
 // buildPrompts constructs the system and user prompts from templates.
 // This delegates to the shared prompt builder to ensure all prompts come from PROMPT_TEMPLATES.md.
-func (p *OpenAIProvider) buildPrompts(evidence *v1alpha1.EvidenceSnapshot) (systemPrompt, userPrompt string, err error) {
+func (p *OpenAIProvider) buildPrompts(
+	evidence *v1alpha1.EvidenceSnapshot,
+) (systemPrompt, userPrompt string, err error) {
 	return buildPromptsFromTemplates(evidence)
 }
 

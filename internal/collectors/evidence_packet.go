@@ -82,7 +82,8 @@ func (b *EvidencePacketBuilder) Build(ctx context.Context) (*v1alpha1.EvidenceSn
 	// 2. Collect events (required)
 	// Prefer the most recent observation time if available, because Kubernetes events are often short-lived.
 	incidentTime := b.incident.Spec.Trigger.FirstObservedAt
-	if b.incident.Status.Summary.LastObservedAt != nil && b.incident.Status.Summary.LastObservedAt.After(incidentTime.Time) {
+	if b.incident.Status.Summary.LastObservedAt != nil &&
+		b.incident.Status.Summary.LastObservedAt.After(incidentTime.Time) {
 		incidentTime = *b.incident.Status.Summary.LastObservedAt
 	}
 	var eventWindowDuration time.Duration
@@ -92,7 +93,8 @@ func (b *EvidencePacketBuilder) Build(ctx context.Context) (*v1alpha1.EvidenceSn
 		eventWindowDuration = 10 * time.Minute // default
 	}
 
-	eventSummary, err := CollectEvents(ctx, b.k8sClient, b.namespace, incidentTime, eventWindowDuration, b.config.MaxEvents, b.podName)
+	eventSummary, err := CollectEvents(
+		ctx, b.k8sClient, b.namespace, incidentTime, eventWindowDuration, b.config.MaxEvents, b.podName)
 	if err != nil {
 		// Continue even if events collection fails, but record the failure
 		metrics.RecordEvidenceCollectionFailure()

@@ -9,7 +9,10 @@ import (
 // ClassifyNodePressure determines if an incident is due to node resource pressure.
 // Returns classification if detected, nil otherwise.
 // Based on FAILURE_PLAYBOOKS.md: Node pressure events, multiple pod failures on same node.
-func ClassifyNodePressure(eventSummary *v1alpha1.EventSummary, podSnapshot *v1alpha1.PodSnapshot) *v1alpha1.IncidentClassification {
+func ClassifyNodePressure(
+	eventSummary *v1alpha1.EventSummary,
+	podSnapshot *v1alpha1.PodSnapshot,
+) *v1alpha1.IncidentClassification {
 	if eventSummary == nil {
 		return nil
 	}
@@ -51,7 +54,11 @@ func ClassifyNodePressure(eventSummary *v1alpha1.EventSummary, podSnapshot *v1al
 }
 
 // checkNodePressureEvents checks events for node pressure indicators.
-func checkNodePressureEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkNodePressureEvents(
+	events []v1alpha1.EventEntry,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	for _, event := range events {
 		reason := event.Reason
 		msg := event.Message
@@ -92,7 +99,11 @@ func isExplicitNodePressureReason(reason string) bool {
 }
 
 // checkEvictedEvent checks an evicted event for node pressure indicators.
-func checkEvictedEvent(msg, reason string, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkEvictedEvent(
+	msg, reason string,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	if contains(msg, "memory") || contains(msg, "Memory") || contains(msg, "disk") || contains(msg, "Disk") {
 		if confidence < 0.95 {
 			confidence = 0.95
@@ -106,7 +117,11 @@ func checkEvictedEvent(msg, reason string, confidence float64, evidence []string
 }
 
 // checkFailedSchedulingEvent checks a failed scheduling event for node pressure indicators.
-func checkFailedSchedulingEvent(msg, reason string, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+func checkFailedSchedulingEvent(
+	msg, reason string,
+	confidence float64,
+	evidence []string,
+) (newConfidence float64, newEvidence []string) {
 	if contains(msg, "Insufficient") || contains(msg, "insufficient") {
 		if confidence < 0.9 {
 			confidence = 0.9

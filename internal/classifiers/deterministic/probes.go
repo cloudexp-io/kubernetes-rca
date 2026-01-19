@@ -6,7 +6,10 @@ import (
 
 // ClassifyProbeFailure determines if an incident is due to probe failures.
 // Returns classification if detected, nil otherwise.
-func ClassifyProbeFailure(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v1alpha1.EventSummary) *v1alpha1.IncidentClassification {
+func ClassifyProbeFailure(
+	podSnapshot *v1alpha1.PodSnapshot,
+	eventSummary *v1alpha1.EventSummary,
+) *v1alpha1.IncidentClassification {
 	if eventSummary == nil {
 		return nil
 	}

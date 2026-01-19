@@ -6,7 +6,10 @@ import (
 
 // ClassifyOOMKilled determines if an incident is due to OOMKilled.
 // Returns classification if detected, nil otherwise.
-func ClassifyOOMKilled(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v1alpha1.EventSummary) *v1alpha1.IncidentClassification {
+func ClassifyOOMKilled(
+	podSnapshot *v1alpha1.PodSnapshot,
+	eventSummary *v1alpha1.EventSummary,
+) *v1alpha1.IncidentClassification {
 	if podSnapshot == nil {
 		return nil
 	}

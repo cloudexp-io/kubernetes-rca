@@ -100,13 +100,20 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 }
 
 // handleMaxRetriesExceeded transitions the incident to NeedsReview when max retries are exceeded.
-func (r *IncidentReconciler) handleMaxRetriesExceeded(ctx context.Context, logger logr.Logger, incident *v1alpha1.Incident, retryCount int, retryConfig RetryConfig) (ctrl.Result, error) {
+func (r *IncidentReconciler) handleMaxRetriesExceeded(
+	ctx context.Context,
+	logger logr.Logger,
+	incident *v1alpha1.Incident,
+	retryCount int,
+	retryConfig RetryConfig,
+) (ctrl.Result, error) {
 	logger.Info("max retries exceeded, transitioning incident to NeedsReview",
 		"incident", incident.Name,
 		"retryCount", retryCount,
 		"maxRetries", retryConfig.MaxRetries)
 
-	if err := r.patchIncidentToNeedsReview(ctx, incident, fmt.Sprintf("max retries (%d) exceeded", retryConfig.MaxRetries)); err != nil {
+	if err := r.patchIncidentToNeedsReview(
+		ctx, incident, fmt.Sprintf("max retries (%d) exceeded", retryConfig.MaxRetries)); err != nil {
 		logger.Error(err, "failed to transition incident to NeedsReview", "incident", incident.Name)
 		return ctrl.Result{}, err
 	}
@@ -114,7 +121,13 @@ func (r *IncidentReconciler) handleMaxRetriesExceeded(ctx context.Context, logge
 }
 
 // handleRetry handles retry logic with exponential backoff.
-func (r *IncidentReconciler) handleRetry(ctx context.Context, logger logr.Logger, incident *v1alpha1.Incident, retryCount int, retryConfig RetryConfig) (ctrl.Result, error) {
+func (r *IncidentReconciler) handleRetry(
+	ctx context.Context,
+	logger logr.Logger,
+	incident *v1alpha1.Incident,
+	retryCount int,
+	retryConfig RetryConfig,
+) (ctrl.Result, error) {
 	delay := RetrySchedule(retryCount-1, retryConfig)
 	logger.Info("retrying incident analysis with exponential backoff",
 		"incident", incident.Name,
@@ -130,7 +143,14 @@ func (r *IncidentReconciler) handleRetry(ctx context.Context, logger logr.Logger
 }
 
 // handleAnalysisFailure handles analysis failure and retry logic.
-func (r *IncidentReconciler) handleAnalysisFailure(ctx context.Context, logger logr.Logger, incident *v1alpha1.Incident, retryCount int, retryConfig RetryConfig, err error) (ctrl.Result, error) {
+func (r *IncidentReconciler) handleAnalysisFailure(
+	ctx context.Context,
+	logger logr.Logger,
+	incident *v1alpha1.Incident,
+	retryCount int,
+	retryConfig RetryConfig,
+	err error,
+) (ctrl.Result, error) {
 	logger.Error(err, "failed to analyze incident", "incident", incident.Name, "retryCount", retryCount)
 
 	newRetryCount := retryCount + 1
@@ -144,7 +164,8 @@ func (r *IncidentReconciler) handleAnalysisFailure(ctx context.Context, logger l
 			"retryCount", newRetryCount,
 			"maxRetries", retryConfig.MaxRetries)
 
-		if patchErr := r.patchIncidentToNeedsReview(ctx, incident, fmt.Sprintf("analysis failed after %d retries: %v", newRetryCount, err)); patchErr != nil {
+		if patchErr := r.patchIncidentToNeedsReview(
+			ctx, incident, fmt.Sprintf("analysis failed after %d retries: %v", newRetryCount, err)); patchErr != nil {
 			logger.Error(patchErr, "failed to transition incident to NeedsReview", "incident", incident.Name)
 			return ctrl.Result{}, fmt.Errorf("analysis failed and failed to transition to NeedsReview: %w", patchErr)
 		}
@@ -156,7 +177,12 @@ func (r *IncidentReconciler) handleAnalysisFailure(ctx context.Context, logger l
 }
 
 // handleAnalysisSuccess handles successful analysis.
-func (r *IncidentReconciler) handleAnalysisSuccess(ctx context.Context, logger logr.Logger, incident *v1alpha1.Incident, retryCount int) (ctrl.Result, error) {
+func (r *IncidentReconciler) handleAnalysisSuccess(
+	ctx context.Context,
+	logger logr.Logger,
+	incident *v1alpha1.Incident,
+	retryCount int,
+) (ctrl.Result, error) {
 	if retryCount > 0 {
 		if err := r.clearRetryAnnotations(ctx, incident); err != nil {
 			logger.Error(err, "failed to clear retry annotations after success", "incident", incident.Name)
@@ -180,7 +206,12 @@ func (r *IncidentReconciler) getRetryCount(incident *v1alpha1.Incident) int {
 }
 
 // updateRetryAnnotations updates retry-related annotations on the incident
-func (r *IncidentReconciler) updateRetryAnnotations(ctx context.Context, incident *v1alpha1.Incident, retryCount int, lastRetryAt time.Time) error {
+func (r *IncidentReconciler) updateRetryAnnotations(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	retryCount int,
+	lastRetryAt time.Time,
+) error {
 	key := client.ObjectKeyFromObject(incident)
 	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
 		var current v1alpha1.Incident
@@ -220,7 +251,11 @@ func (r *IncidentReconciler) clearRetryAnnotations(ctx context.Context, incident
 }
 
 // patchIncidentToNeedsReview transitions the incident to NeedsReview state
-func (r *IncidentReconciler) patchIncidentToNeedsReview(ctx context.Context, incident *v1alpha1.Incident, reason string) error {
+func (r *IncidentReconciler) patchIncidentToNeedsReview(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	reason string,
+) error {
 	key := client.ObjectKeyFromObject(incident)
 	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
 		var current v1alpha1.Incident

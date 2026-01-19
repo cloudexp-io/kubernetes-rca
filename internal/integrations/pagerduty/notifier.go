@@ -63,7 +63,10 @@ type PagerDutyNotifier struct {
 
 // NewPagerDutyNotifier creates a new PagerDuty notifier with service key from Secret.
 // If secretName is empty, it falls back to using routingKey directly (legacy mode).
-func NewPagerDutyNotifier(k8sClient client.Client, secretName, secretNamespace, secretKey, routingKey string) *PagerDutyNotifier {
+func NewPagerDutyNotifier(
+	k8sClient client.Client,
+	secretName, secretNamespace, secretKey, routingKey string,
+) *PagerDutyNotifier {
 	if secretKey == "" {
 		secretKey = defaultSecretKey
 	}
@@ -89,7 +92,11 @@ func (n *PagerDutyNotifier) setAPIURL(url string) {
 // Notify sends a notification to PagerDuty.
 // It implements deduplication by using a fingerprint (incidentKey + category + severity) as the dedup_key.
 // If an existing delivery exists, it updates the incident; otherwise, it creates a new one.
-func (n *PagerDutyNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*notify.NotificationResult, error) {
+func (n *PagerDutyNotifier) Notify(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	deliveryContext *notify.DeliveryContext,
+) (*notify.NotificationResult, error) {
 	// Load routing key from Secret if configured
 	routingKey, err := n.getRoutingKey(ctx)
 	if err != nil {
@@ -213,7 +220,10 @@ func (n *PagerDutyNotifier) computeDedupeFingerprint(incident *v1alpha1.Incident
 
 // buildEventPayload constructs a PagerDuty Events API v2 payload from an incident.
 // It implements severity mapping and message size bounding.
-func (n *PagerDutyNotifier) buildEventPayload(incident *v1alpha1.Incident, eventAction, routingKey, dedupKey string) (*pagerDutyEvent, error) {
+func (n *PagerDutyNotifier) buildEventPayload(
+	incident *v1alpha1.Incident,
+	eventAction, routingKey, dedupKey string,
+) (*pagerDutyEvent, error) {
 
 	// Build summary (bounded)
 	summary := n.buildSummary(incident)

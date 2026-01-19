@@ -498,13 +498,15 @@ func validateEvidenceCaps(c *Config) error {
 		return fmt.Errorf("EvidenceCaps.MaxEvents must be >= 1, got %d", c.EvidenceCaps.MaxEvents)
 	}
 	if c.EvidenceCaps.LogPreCrashWindowSeconds < 0 {
-		return fmt.Errorf("EvidenceCaps.LogPreCrashWindowSeconds must be >= 0, got %d", c.EvidenceCaps.LogPreCrashWindowSeconds)
+		return fmt.Errorf("EvidenceCaps.LogPreCrashWindowSeconds must be >= 0, got %d",
+			c.EvidenceCaps.LogPreCrashWindowSeconds)
 	}
 	if c.EvidenceCaps.LogPreCrashMaxLines < 1 {
 		return fmt.Errorf("EvidenceCaps.LogPreCrashMaxLines must be >= 1, got %d", c.EvidenceCaps.LogPreCrashMaxLines)
 	}
 	if c.EvidenceCaps.LogPostStartWindowSeconds < 0 {
-		return fmt.Errorf("EvidenceCaps.LogPostStartWindowSeconds must be >= 0, got %d", c.EvidenceCaps.LogPostStartWindowSeconds)
+		return fmt.Errorf("EvidenceCaps.LogPostStartWindowSeconds must be >= 0, got %d",
+			c.EvidenceCaps.LogPostStartWindowSeconds)
 	}
 	if c.EvidenceCaps.LogPostStartMaxLines < 1 {
 		return fmt.Errorf("EvidenceCaps.LogPostStartMaxLines must be >= 1, got %d", c.EvidenceCaps.LogPostStartMaxLines)

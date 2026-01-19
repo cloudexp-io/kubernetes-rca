@@ -80,7 +80,9 @@ func NewProviderFromConfig(ctx context.Context, k8sClient client.Client, config 
 			}
 		}
 		// If no API key, return error (registry will handle secret loading)
-		return nil, fmt.Errorf("API key is required for %s provider (use Registry.CreateProvider for secret-based auth)", config.Provider)
+		return nil, fmt.Errorf(
+			"API key is required for %s provider (use Registry.CreateProvider for secret-based auth)",
+			config.Provider)
 	}
 
 	// For Vertex or if using registry path, use registry
@@ -90,7 +92,11 @@ func NewProviderFromConfig(ctx context.Context, k8sClient client.Client, config 
 // LoadAPIKeyFromSecret loads an API key from a Kubernetes Secret.
 // This is kept for backward compatibility but is deprecated.
 // Deprecated: Use Registry.CreateProvider which handles secret loading automatically.
-func LoadAPIKeyFromSecret(ctx context.Context, k8sClient client.Client, secretName, secretNamespace, secretKey string) (string, error) {
+func LoadAPIKeyFromSecret(
+	ctx context.Context,
+	k8sClient client.Client,
+	secretName, secretNamespace, secretKey string,
+) (string, error) {
 	registry := NewRegistry(k8sClient, nil)
 	req := &ProviderRequest{
 		APIKeySecretName:      secretName,

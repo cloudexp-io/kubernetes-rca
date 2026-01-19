@@ -543,7 +543,11 @@ func isErrorLine(line string) bool {
 // - Preserves timestamps per line
 // - Prioritizes error lines when applying size caps
 // - Enforces hard byte caps strictly
-func processLogsWithSelection(content string, maxBytes int, redactOptions *ai.RedactOptions) (string, []logLineWithTimestamp, error) {
+func processLogsWithSelection(
+	content string,
+	maxBytes int,
+	redactOptions *ai.RedactOptions,
+) (string, []logLineWithTimestamp, error) {
 	if content == "" {
 		return "", []logLineWithTimestamp{}, nil
 	}
@@ -579,7 +583,9 @@ func parseLogLines(content string) []logLineWithTimestamp {
 }
 
 // deduplicateLogLines deduplicates log lines by content.
-func deduplicateLogLines(parsedLines []logLineWithTimestamp) (deduplicated []logLineWithTimestamp, duplicateCounts map[string]int) {
+func deduplicateLogLines(
+	parsedLines []logLineWithTimestamp,
+) (deduplicated []logLineWithTimestamp, duplicateCounts map[string]int) {
 	seen := make(map[string]bool)
 	deduplicated = make([]logLineWithTimestamp, 0, len(parsedLines))
 	duplicateCounts = make(map[string]int)
@@ -661,7 +667,10 @@ func buildLogOutput(selectedLines []logLineWithTimestamp, duplicateCounts map[st
 }
 
 // selectLogLines selects log lines within byte cap, prioritizing errors.
-func selectLogLines(redactedLines []logLineWithTimestamp, maxBytes int) (selectedLines []logLineWithTimestamp, currentSize int) {
+func selectLogLines(
+	redactedLines []logLineWithTimestamp,
+	maxBytes int,
+) (selectedLines []logLineWithTimestamp, currentSize int) {
 	selectedLines = make([]logLineWithTimestamp, 0)
 	currentSize = 0
 	errorCount := 0

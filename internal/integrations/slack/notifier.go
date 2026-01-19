@@ -44,7 +44,11 @@ func NewSlackNotifier(webhookURL string) *SlackNotifier {
 // Notify sends a notification to Slack.
 // It implements deduplication by using thread replies when an existing delivery exists.
 // Idempotency: If a successful delivery already exists, this method returns early without sending.
-func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*notify.NotificationResult, error) {
+func (n *SlackNotifier) Notify(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	deliveryContext *notify.DeliveryContext,
+) (*notify.NotificationResult, error) {
 	if n.webhookURL == "" {
 		metrics.RecordNotificationFailed("slack")
 		return &notify.NotificationResult{
@@ -114,7 +118,10 @@ func (n *SlackNotifier) Notify(ctx context.Context, incident *v1alpha1.Incident,
 
 // buildMessage constructs a Slack message payload from an incident.
 // It implements severity mapping and message size bounding.
-func (n *SlackNotifier) buildMessage(incident *v1alpha1.Incident, deliveryContext *notify.DeliveryContext) (*slackPayload, error) {
+func (n *SlackNotifier) buildMessage(
+	incident *v1alpha1.Incident,
+	deliveryContext *notify.DeliveryContext,
+) (*slackPayload, error) {
 	// Determine if this is a thread reply
 	// Use ThreadTS from ExistingDelivery if available (for thread replies)
 	// Otherwise, leave empty for new root message
@@ -154,7 +161,8 @@ func (n *SlackNotifier) buildMessageText(incident *v1alpha1.Incident) string {
 
 	// Workload info
 	workload := incident.Spec.WorkloadRef
-	parts = append(parts, fmt.Sprintf("Workload: %s/%s in %s", workload.Kind, workload.Name, incident.Spec.Scope.Namespace))
+	parts = append(parts, fmt.Sprintf("Workload: %s/%s in %s",
+		workload.Kind, workload.Name, incident.Spec.Scope.Namespace))
 
 	// Incident key (shortened)
 	incidentKey := incident.Spec.IncidentKey
@@ -286,7 +294,8 @@ func (n *SlackNotifier) buildSummary(incident *v1alpha1.Incident) string {
 	var parts []string
 
 	workload := incident.Spec.WorkloadRef
-	parts = append(parts, fmt.Sprintf("Workload *%s/%s* in namespace `%s`", workload.Kind, workload.Name, incident.Spec.Scope.Namespace))
+	parts = append(parts, fmt.Sprintf("Workload *%s/%s* in namespace `%s`",
+		workload.Kind, workload.Name, incident.Spec.Scope.Namespace))
 
 	if incident.Status.Classification != nil {
 		category := incident.Status.Classification.Category
@@ -321,7 +330,8 @@ func (n *SlackNotifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 		// Fall back to evidence from snapshot
 		if incident.Status.Evidence.PodSnapshot != nil {
 			if incident.Status.Evidence.PodSnapshot.TerminationReason != "" {
-				evidenceItems = append(evidenceItems, fmt.Sprintf("• Termination: %s", incident.Status.Evidence.PodSnapshot.TerminationReason))
+				evidenceItems = append(evidenceItems,
+					fmt.Sprintf("• Termination: %s", incident.Status.Evidence.PodSnapshot.TerminationReason))
 			}
 		}
 		if incident.Status.Evidence.EventSummary != nil && len(incident.Status.Evidence.EventSummary.Events) > 0 {
@@ -350,9 +360,11 @@ func (n *SlackNotifier) buildNextStep(incident *v1alpha1.Incident) string {
 	// Provide category-specific suggestions
 	switch category {
 	case "OOMKilled":
-		return "Check memory limits and usage. Consider increasing memory limits or optimizing memory usage."
+		return "Check memory limits and usage. " +
+			"Consider increasing memory limits or optimizing memory usage."
 	case "ProbeFailure":
-		return "Review probe configuration and application health endpoints. Check if the application is responding correctly."
+		return "Review probe configuration and application health endpoints. " +
+			"Check if the application is responding correctly."
 	case "ImagePullError":
 		return "Verify image pull secrets and image availability. Check network connectivity to the image registry."
 	case "ConfigError":

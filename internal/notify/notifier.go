@@ -113,7 +113,12 @@ func RecordDelivery(incident *v1alpha1.Incident, notifierType, target string, re
 //
 // The fingerprint is combined with ExternalID in the format: "externalID|fp:fingerprint"
 // If ExternalID is empty, only the fingerprint is stored.
-func RecordDeliveryWithFingerprint(incident *v1alpha1.Incident, notifierType, target string, result *NotificationResult, fingerprint string) {
+func RecordDeliveryWithFingerprint(
+	incident *v1alpha1.Incident,
+	notifierType, target string,
+	result *NotificationResult,
+	fingerprint string,
+) {
 	// Combine external ID with fingerprint for deduplication
 	combinedExternalID := result.ExternalID
 	if fingerprint != "" {

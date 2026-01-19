@@ -142,7 +142,8 @@ func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (shouldProcess bool, t
 				freshness = time.Duration(r.Config.DefaultDedupeWindowSeconds) * time.Second
 			}
 
-			if containerStatus.LastTerminationState.Terminated != nil && !containerStatus.LastTerminationState.Terminated.FinishedAt.IsZero() {
+			if containerStatus.LastTerminationState.Terminated != nil &&
+				!containerStatus.LastTerminationState.Terminated.FinishedAt.IsZero() {
 				finishedAt := containerStatus.LastTerminationState.Terminated.FinishedAt.Time
 				if time.Since(finishedAt) <= freshness {
 					return true, "Restart", containerStatus.Name
@@ -163,7 +164,11 @@ func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (shouldProcess bool, t
 // Returns true if:
 //   - No existing incident exists (first time seeing this restart)
 //   - Existing incident's RestartCountDelta is less than current pod restart count
-func (r *PodReconciler) hasRestartIncrement(pod *corev1.Pod, containerName string, existingIncident *v1alpha1.Incident) bool {
+func (r *PodReconciler) hasRestartIncrement(
+	pod *corev1.Pod,
+	containerName string,
+	existingIncident *v1alpha1.Incident,
+) bool {
 	// Find current restart count for the container
 	var currentRestartCount int32
 	for i := range pod.Status.ContainerStatuses {
@@ -254,7 +259,11 @@ func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) 
 }
 
 // computeIncidentKey computes a stable incident key from pod, workload, container, and trigger.
-func (r *PodReconciler) computeIncidentKey(pod *corev1.Pod, workloadRef v1alpha1.WorkloadReference, containerName, triggerType string) (string, error) {
+func (r *PodReconciler) computeIncidentKey(
+	pod *corev1.Pod,
+	workloadRef v1alpha1.WorkloadReference,
+	containerName, triggerType string,
+) (string, error) {
 	// Base key components
 	keyParts := []string{
 		pod.Namespace,
@@ -306,7 +315,10 @@ func (r *PodReconciler) computeIncidentKey(pod *corev1.Pod, workloadRef v1alpha1
 //   - Client-side filtering by IncidentKey and time window
 //   - Early termination after finding first match to reduce processing
 //   - Impact is bounded: incidents should transition to Resolved or be cleaned up
-func (r *PodReconciler) findExistingIncident(ctx context.Context, namespace, incidentKey string) (*v1alpha1.Incident, error) {
+func (r *PodReconciler) findExistingIncident(
+	ctx context.Context,
+	namespace, incidentKey string,
+) (*v1alpha1.Incident, error) {
 	var incidentList v1alpha1.IncidentList
 	// List all incidents in namespace - this is necessary because:
 	// 1. IncidentKey is in spec (not indexable via field selectors)
@@ -351,7 +363,12 @@ func (r *PodReconciler) findExistingIncident(ctx context.Context, namespace, inc
 }
 
 // newIncident creates a new Incident resource.
-func (r *PodReconciler) newIncident(pod *corev1.Pod, workloadRef v1alpha1.WorkloadReference, containerName, triggerType, incidentKey string, now metav1.Time) *v1alpha1.Incident {
+func (r *PodReconciler) newIncident(
+	pod *corev1.Pod,
+	workloadRef v1alpha1.WorkloadReference,
+	containerName, triggerType, incidentKey string,
+	now metav1.Time,
+) *v1alpha1.Incident {
 	incident := &v1alpha1.Incident{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      fmt.Sprintf("%s-%s-%d", pod.Name, containerName, now.Unix()),
@@ -383,7 +400,13 @@ func (r *PodReconciler) newIncident(pod *corev1.Pod, workloadRef v1alpha1.Worklo
 }
 
 // updateIncident updates an existing incident with new information.
-func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.Incident, pod *corev1.Pod, containerName, triggerType string, now metav1.Time) error {
+func (r *PodReconciler) updateIncident(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	pod *corev1.Pod,
+	containerName, triggerType string,
+	now metav1.Time,
+) error {
 	// Patch only the status summary fields we changed, and retry on optimistic-lock conflicts.
 	// This prevents clobbering fields written by the worker (e.g. evidence/classification/ai).
 	key := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
@@ -442,7 +465,13 @@ func (r *PodReconciler) updateIncident(ctx context.Context, incident *v1alpha1.I
 }
 
 // createIncidentWithStatus creates an incident and sets its status after creation.
-func (r *PodReconciler) createIncidentWithStatus(ctx context.Context, logger logr.Logger, incident *v1alpha1.Incident, pod *corev1.Pod, now metav1.Time) error {
+func (r *PodReconciler) createIncidentWithStatus(
+	ctx context.Context,
+	logger logr.Logger,
+	incident *v1alpha1.Incident,
+	pod *corev1.Pod,
+	now metav1.Time,
+) error {
 	if err := r.Create(ctx, incident); err != nil {
 		logger.Error(err, "failed to create incident", "pod", pod.Name, "incident", incident.Name)
 		return err

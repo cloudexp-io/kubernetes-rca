@@ -70,7 +70,11 @@ func NewAnalyzer(k8sClient client.Client, clientset kubernetes.Interface, config
 
 // patchIncidentStatus applies a status-only change via Patch() and retries on conflict.
 // This avoids clobbering other status writers (e.g. controller updating summary fields).
-func (a *Analyzer) patchIncidentStatus(ctx context.Context, key client.ObjectKey, apply func(current *v1alpha1.Incident)) error {
+func (a *Analyzer) patchIncidentStatus(
+	ctx context.Context,
+	key client.ObjectKey,
+	apply func(current *v1alpha1.Incident),
+) error {
 	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
 		var current v1alpha1.Incident
 		if err := a.client.Get(ctx, key, &current); err != nil {
@@ -141,7 +145,8 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 	// Update incident status with complete evidence packet
 	evidence = a.applyFinalRedaction(ctx, evidence)
 	finalState := a.determineFinalState(incident)
-	if err := a.updateIncidentStatus(ctx, incidentKey, evidence, classification, incident, aiMeta, finalState); err != nil {
+	if err := a.updateIncidentStatus(
+		ctx, incidentKey, evidence, classification, incident, aiMeta, finalState); err != nil {
 		logger.Error(err, "failed to update incident status")
 		return err
 	}
@@ -150,7 +155,11 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		logger.Info("AI metadata saved", "provider", aiMeta.Provider, "model", aiMeta.Model, "state", finalState)
 	}
 
-	logger.Info("incident analyzed", "category", classification.Category, "severity", classification.Severity, "confidence", classification.Confidence, "ai_used", shouldCallAI)
+	logger.Info("incident analyzed",
+		"category", classification.Category,
+		"severity", classification.Severity,
+		"confidence", classification.Confidence,
+		"ai_used", shouldCallAI)
 
 	// Record metrics
 	processingDuration := time.Since(startTime).Seconds()
@@ -214,7 +223,11 @@ func (a *Analyzer) getPodNameForIncident(ctx context.Context, incident *v1alpha1
 }
 
 // collectEvidence collects evidence for the incident.
-func (a *Analyzer) collectEvidence(ctx context.Context, incident *v1alpha1.Incident, podName string) (*v1alpha1.EvidenceSnapshot, error) {
+func (a *Analyzer) collectEvidence(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	podName string,
+) (*v1alpha1.EvidenceSnapshot, error) {
 	logger := log.FromContext(ctx)
 	evidenceBuilder := collectors.NewEvidencePacketBuilder(
 		collectors.DefaultEvidencePacketConfig(),
@@ -237,9 +250,13 @@ func (a *Analyzer) collectEvidence(ctx context.Context, incident *v1alpha1.Incid
 }
 
 // applyFinalRedaction applies final redaction to evidence before storage.
-func (a *Analyzer) applyFinalRedaction(ctx context.Context, evidence *v1alpha1.EvidenceSnapshot) *v1alpha1.EvidenceSnapshot {
+func (a *Analyzer) applyFinalRedaction(
+	ctx context.Context,
+	evidence *v1alpha1.EvidenceSnapshot,
+) *v1alpha1.EvidenceSnapshot {
 	logger := log.FromContext(ctx)
-	evidence, redactionApplied := ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+	evidence, redactionApplied := ai.RedactEvidenceSnapshot(
+		evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
 	if !redactionApplied && evidence.LogSummary != nil && len(evidence.LogSummary.Excerpts) > 0 {
 		logger.Info("no redaction applied to evidence before storage, but logs exist")
 	}
@@ -256,7 +273,15 @@ func (a *Analyzer) determineFinalState(incident *v1alpha1.Incident) v1alpha1.Inc
 }
 
 // updateIncidentStatus updates the incident status with analysis results.
-func (a *Analyzer) updateIncidentStatus(ctx context.Context, incidentKey client.ObjectKey, evidence *v1alpha1.EvidenceSnapshot, classification *v1alpha1.IncidentClassification, incident *v1alpha1.Incident, aiMeta *v1alpha1.AIMetadata, finalState v1alpha1.IncidentState) error {
+func (a *Analyzer) updateIncidentStatus(
+	ctx context.Context,
+	incidentKey client.ObjectKey,
+	evidence *v1alpha1.EvidenceSnapshot,
+	classification *v1alpha1.IncidentClassification,
+	incident *v1alpha1.Incident,
+	aiMeta *v1alpha1.AIMetadata,
+	finalState v1alpha1.IncidentState,
+) error {
 	if err := a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
 		current.Status.Evidence = *evidence
 		current.Status.Classification = classification
@@ -273,7 +298,12 @@ func (a *Analyzer) updateIncidentStatus(ctx context.Context, incidentKey client.
 }
 
 // runDeterministicClassification runs all deterministic classifiers in order.
-func (a *Analyzer) runDeterministicClassification(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v1alpha1.EventSummary, logSummary *v1alpha1.LogSummary, evidence *v1alpha1.EvidenceSnapshot) *v1alpha1.IncidentClassification {
+func (a *Analyzer) runDeterministicClassification(
+	podSnapshot *v1alpha1.PodSnapshot,
+	eventSummary *v1alpha1.EventSummary,
+	logSummary *v1alpha1.LogSummary,
+	evidence *v1alpha1.EvidenceSnapshot,
+) *v1alpha1.IncidentClassification {
 	// Run deterministic classification in order (first match wins)
 	var classification *v1alpha1.IncidentClassification
 
@@ -325,11 +355,18 @@ func (a *Analyzer) runDeterministicClassification(podSnapshot *v1alpha1.PodSnaps
 }
 
 // runAIAnalysis runs AI analysis if conditions are met.
-func (a *Analyzer) runAIAnalysis(ctx context.Context, incidentKey client.ObjectKey, evidence *v1alpha1.EvidenceSnapshot, classification *v1alpha1.IncidentClassification, incident *v1alpha1.Incident) (*v1alpha1.AIMetadata, *v1alpha1.EvidenceSnapshot, error) {
+func (a *Analyzer) runAIAnalysis(
+	ctx context.Context,
+	incidentKey client.ObjectKey,
+	evidence *v1alpha1.EvidenceSnapshot,
+	classification *v1alpha1.IncidentClassification,
+	incident *v1alpha1.Incident,
+) (*v1alpha1.AIMetadata, *v1alpha1.EvidenceSnapshot, error) {
 	logger := log.FromContext(ctx)
 	// Ensure redaction is applied before calling AI
 	// Per AI_GUIDELINES.md: "do not call AI if redaction not applied / cannot be confirmed"
-	evidence, redactionApplied := ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+	evidence, redactionApplied := ai.RedactEvidenceSnapshot(
+		evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
 	if !redactionApplied {
 		// Even if redaction wasn't applied, verify that no secrets are present
 		redactionApplied = a.checkRedactionApplied(evidence)
@@ -365,7 +402,10 @@ func (a *Analyzer) runAIAnalysis(ctx context.Context, incidentKey client.ObjectK
 }
 
 // applyTokenBudgeting applies token budgeting to evidence.
-func (a *Analyzer) applyTokenBudgeting(ctx context.Context, evidence *v1alpha1.EvidenceSnapshot) *v1alpha1.EvidenceSnapshot {
+func (a *Analyzer) applyTokenBudgeting(
+	ctx context.Context,
+	evidence *v1alpha1.EvidenceSnapshot,
+) *v1alpha1.EvidenceSnapshot {
 	logger := log.FromContext(ctx)
 	budgetConfig := ai.DefaultTokenBudgetConfig()
 	truncatedEvidence, wasTruncated, err := ai.TruncateEvidenceForBudget(evidence, budgetConfig)
@@ -390,9 +430,17 @@ func (a *Analyzer) applyTokenBudgeting(ctx context.Context, evidence *v1alpha1.E
 }
 
 // callAIProvider calls the AI provider and processes the result.
-func (a *Analyzer) callAIProvider(ctx context.Context, evidence *v1alpha1.EvidenceSnapshot, classification *v1alpha1.IncidentClassification, incident *v1alpha1.Incident) (*v1alpha1.AIMetadata, *v1alpha1.EvidenceSnapshot, error) {
+func (a *Analyzer) callAIProvider(
+	ctx context.Context,
+	evidence *v1alpha1.EvidenceSnapshot,
+	classification *v1alpha1.IncidentClassification,
+	incident *v1alpha1.Incident,
+) (*v1alpha1.AIMetadata, *v1alpha1.EvidenceSnapshot, error) {
 	logger := log.FromContext(ctx)
-	logger.Info("calling AI provider for analysis", "deterministic_confidence", classification.Confidence, "threshold", a.aiConfidenceThreshold, "provider", a.aiProviderName)
+	logger.Info("calling AI provider for analysis",
+		"deterministic_confidence", classification.Confidence,
+		"threshold", a.aiConfidenceThreshold,
+		"provider", a.aiProviderName)
 	aiStartTime := time.Now()
 	metrics.RecordAICall(a.aiProviderName)
 	aiResult, err := a.aiProvider.Analyze(ctx, evidence)
@@ -451,7 +499,12 @@ func (a *Analyzer) handleAIError(ctx context.Context, err error, incident *v1alp
 }
 
 // handleAISuccess processes successful AI analysis results.
-func (a *Analyzer) handleAISuccess(ctx context.Context, aiResult *ai.RCAResult, classification *v1alpha1.IncidentClassification, incident *v1alpha1.Incident) *v1alpha1.AIMetadata {
+func (a *Analyzer) handleAISuccess(
+	ctx context.Context,
+	aiResult *ai.RCAResult,
+	classification *v1alpha1.IncidentClassification,
+	incident *v1alpha1.Incident,
+) *v1alpha1.AIMetadata {
 	// Update classification with AI results if AI confidence is higher
 	// or if deterministic was Unknown
 	if classification.Category == "Unknown" || aiResult.Confidence > classification.Confidence {
