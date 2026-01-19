@@ -1,0 +1,151 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release:
+    name: Semantic Versioning
+    runs-on: ubuntu-latest
+    # Only run if CI workflow completed successfully
+    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+          # Use the commit from the workflow_run event
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Get current version
+        id: current_version
+        run: |
+          # Get the latest tag, or read from VERSION file, or default to v1.0.0
+          if CURRENT_TAG=$(git describe --tags --abbrev=0 2>/dev/null); then
+            echo "current_tag=$CURRENT_TAG" >> $GITHUB_OUTPUT
+            echo "Current version from tag: $CURRENT_TAG"
+          elif [ -f VERSION ]; then
+            VERSION=$(cat VERSION | tr -d ' \n')
+            CURRENT_TAG="v${VERSION}"
+            echo "current_tag=$CURRENT_TAG" >> $GITHUB_OUTPUT
+            echo "Current version from VERSION file: $CURRENT_TAG"
+          else
+            CURRENT_TAG="v1.0.0"
+            echo "current_tag=$CURRENT_TAG" >> $GITHUB_OUTPUT
+            echo "No version found, starting at: $CURRENT_TAG"
+          fi
+
+      - name: Calculate next version
+        id: next_version
+        run: |
+          CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
+          
+          # Remove 'v' prefix if present
+          CURRENT_VERSION="${CURRENT_TAG#v}"
+          
+          # If no version exists (v0.0.0), start at 1.0.0
+          if [ "$CURRENT_VERSION" = "0.0.0" ]; then
+            NEXT_VERSION="1.0.0"
+            BUMP_TYPE="initial"
+          else
+            # Parse version components
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
+            
+            # Get commits since last tag (or recent commits if no tag)
+            if [ "$CURRENT_TAG" != "v0.0.0" ] && git rev-parse "$CURRENT_TAG" >/dev/null 2>&1; then
+              COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"%s" 2>/dev/null)
+            else
+              COMMITS=$(git log --pretty=format:"%s" -n 50)
+            fi
+            
+            # Check for breaking changes (BREAKING CHANGE, feat!, or major: in commit)
+            if echo "$COMMITS" | grep -qE "(BREAKING CHANGE|^feat!|^major:)" ; then
+              MAJOR=$((MAJOR + 1))
+              MINOR=0
+              PATCH=0
+              BUMP_TYPE="major"
+            # Check for features (feat:)
+            elif echo "$COMMITS" | grep -qE "^feat:" ; then
+              MINOR=$((MINOR + 1))
+              PATCH=0
+              BUMP_TYPE="minor"
+            # Check for fixes (fix:)
+            elif echo "$COMMITS" | grep -qE "^fix:" ; then
+              PATCH=$((PATCH + 1))
+              BUMP_TYPE="patch"
+            else
+              # No conventional commits found, skip release
+              echo "No conventional commits found, skipping release"
+              echo "skip=true" >> $GITHUB_OUTPUT
+              exit 0
+            fi
+            
+            NEXT_VERSION="$MAJOR.$MINOR.$PATCH"
+          fi
+          
+          echo "next_version=$NEXT_VERSION" >> $GITHUB_OUTPUT
+          echo "bump_type=$BUMP_TYPE" >> $GITHUB_OUTPUT
+          echo "skip=false" >> $GITHUB_OUTPUT
+          echo "Next version: v$NEXT_VERSION ($BUMP_TYPE bump)"
+
+      - name: Check if version already exists
+        id: check_tag
+        if: steps.next_version.outputs.skip != 'true'
+        run: |
+          NEXT_TAG="v${{ steps.next_version.outputs.next_version }}"
+          if git rev-parse "$NEXT_TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "Tag $NEXT_TAG already exists, skipping release"
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "Tag $NEXT_TAG does not exist, will create release"
+          fi
+
+      - name: Create Git Tag
+        if: steps.next_version.outputs.skip != 'true' && steps.check_tag.outputs.exists != 'true'
+        run: |
+          NEXT_TAG="v${{ steps.next_version.outputs.next_version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEXT_TAG" -m "Release $NEXT_TAG
+
+          ${{ steps.next_version.outputs.bump_type }} version bump
+          
+          Changes since ${{ steps.current_version.outputs.current_tag }}:
+          $(git log ${CURRENT_TAG}..HEAD --pretty=format:'- %s' 2>/dev/null || echo '- Initial release')"
+          git push origin "$NEXT_TAG"
+        env:
+          CURRENT_TAG: ${{ steps.current_version.outputs.current_tag }}
+
+      - name: Create GitHub Release
+        if: steps.next_version.outputs.skip != 'true' && steps.check_tag.outputs.exists != 'true'
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: v${{ steps.next_version.outputs.next_version }}
+          release_name: Release v${{ steps.next_version.outputs.next_version }}
+          body: |
+            ## Release v${{ steps.next_version.outputs.next_version }}
+            
+            **Type:** ${{ steps.next_version.outputs.bump_type }} bump
+            
+            ### Changes
+            ${{ github.event.head_commit.message || 'See commit history for details' }}
+          draft: false
+          prerelease: false
+
+      - name: Output version
+        run: |
+          echo "::notice title=Version::Released version v${{ steps.next_version.outputs.next_version }} (${{ steps.next_version.outputs.bump_type }} bump)"
+          echo "VERSION=v${{ steps.next_version.outputs.next_version }}" >> $GITHUB_ENV
