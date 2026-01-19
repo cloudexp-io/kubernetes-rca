@@ -74,7 +74,7 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 		if seen[name] {
 			continue
 		}
-		
+
 		shouldInclude := false
 		for _, prefix := range allowedPrefixes {
 			if strings.HasPrefix(name, prefix) {
