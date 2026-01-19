@@ -165,7 +165,7 @@ func TestRouter_Route_LabelBasedRouting(t *testing.T) {
 
 	incident := &v1alpha1.Incident{
 		Spec: v1alpha1.IncidentSpec{
-			Scope:      v1alpha1.IncidentScope{Namespace: "test-ns"},
+			Scope:       v1alpha1.IncidentScope{Namespace: "test-ns"},
 			WorkloadRef: v1alpha1.WorkloadReference{Kind: "Deployment", Name: "test-deployment"},
 		},
 		Status: v1alpha1.IncidentStatus{
