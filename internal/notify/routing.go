@@ -15,18 +15,18 @@ import (
 
 // RoutingRule defines a routing rule for notifications.
 type RoutingRule struct {
-	// NamespaceMatcher matches incidents by namespace (exact match or empty for all).
-	NamespaceMatcher string
-
 	// LabelMatcher matches incidents by workload labels (empty for no label matching).
 	LabelMatcher map[string]string
+
+	// Notifiers is a list of notifier types to use (e.g., "slack", "pagerduty", "alertmanager").
+	Notifiers []string
+
+	// NamespaceMatcher matches incidents by namespace (exact match or empty for all).
+	NamespaceMatcher string
 
 	// SeverityThreshold is the minimum severity required (Info, Warning, Critical).
 	// Empty means no severity threshold.
 	SeverityThreshold string
-
-	// Notifiers is a list of notifier types to use (e.g., "slack", "pagerduty", "alertmanager").
-	Notifiers []string
 
 	// DefaultTarget is the default target for each notifier (e.g., channel name, service ID).
 	// This can be overridden by Incident.spec.routing.Channel or routing-specific targets.

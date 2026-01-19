@@ -412,19 +412,19 @@ func (n *PagerDutyNotifier) sendEvent(ctx context.Context, event *pagerDutyEvent
 
 // pagerDutyEvent represents a PagerDuty Events API v2 event.
 type pagerDutyEvent struct {
+	Payload     pagerDutyPayload `json:"payload"`
 	RoutingKey  string           `json:"routing_key"`
 	EventAction string           `json:"event_action"` // "trigger", "acknowledge", "resolve"
 	DedupKey    string           `json:"dedup_key,omitempty"`
-	Payload     pagerDutyPayload `json:"payload"`
 }
 
 // pagerDutyPayload represents the payload of a PagerDuty event.
 type pagerDutyPayload struct {
+	Details   map[string]interface{} `json:"details,omitempty"`
 	Summary   string                 `json:"summary"`
 	Source    string                 `json:"source"`
 	Severity  string                 `json:"severity"` // "critical", "error", "warning", "info"
 	Timestamp string                 `json:"timestamp"`
-	Details   map[string]interface{} `json:"details,omitempty"`
 }
 
 // pagerDutyResponse represents a response from PagerDuty Events API v2.

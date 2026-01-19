@@ -20,19 +20,15 @@ type Notifier interface {
 
 // DeliveryContext provides context for notification delivery.
 type DeliveryContext struct {
-	// Target is the target identifier (e.g., Slack channel name, PagerDuty service ID).
-	Target string
-
 	// ExistingDelivery is the existing notification delivery if one exists for this incident.
 	// This allows notifiers to update existing notifications (e.g., thread replies).
 	ExistingDelivery *v1alpha1.NotificationDelivery
+	// Target is the target identifier (e.g., Slack channel name, PagerDuty service ID).
+	Target string
 }
 
 // NotificationResult contains the result of a notification delivery.
 type NotificationResult struct {
-	// Success indicates whether the notification was successfully delivered.
-	Success bool
-
 	// ExternalID is the message ID / incident ID / fingerprint from the external system.
 	// For Slack, this would be the thread timestamp (ts) for thread updates.
 	ExternalID string
@@ -44,6 +40,9 @@ type NotificationResult struct {
 
 	// Error contains an error message if delivery failed.
 	Error string
+
+	// Success indicates whether the notification was successfully delivered.
+	Success bool
 }
 
 // RecordDelivery records a notification delivery in the Incident status.

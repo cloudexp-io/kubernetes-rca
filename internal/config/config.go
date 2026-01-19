@@ -14,21 +14,15 @@ const (
 
 // Config holds the controller configuration.
 type Config struct {
-	// DefaultDedupeWindowSeconds is the default deduplication window in seconds.
-	// If an incident with the same key occurs within this window, it updates the existing incident.
-	// Default: 3600 (1 hour)
-	// Minimum: 0
-	DefaultDedupeWindowSeconds int64
+	// TargetNamespaces is a comma-separated list of namespaces to monitor for incidents.
+	// If empty, all namespaces are monitored. If specified, only these namespaces are processed.
+	// Default: "" (all namespaces)
+	TargetNamespaces []string
 
-	// AIEnabled controls whether AI-assisted analysis is enabled.
-	// Default: false
-	AIEnabled bool
-
-	// AIConfidenceThreshold is the minimum confidence threshold for deterministic classification.
-	// If deterministic classification confidence is below this threshold, AI will be called.
-	// Default: 0.8
-	// Range: 0.0 to 1.0
-	AIConfidenceThreshold float64
+	// Notifiers is a comma-separated list of notifier types to enable.
+	// Default: "" (no notifiers enabled)
+	// Valid values: "slack", "pagerduty", "alertmanager"
+	Notifiers []string
 
 	// AIProvider specifies which AI provider to use: "vertex", "openai", or "anthropic"
 	// Default: "vertex"
@@ -58,16 +52,31 @@ type Config struct {
 	// Default: "claude-3-5-sonnet@20241022" for vertex, provider-specific for others
 	AIModel string
 
+	// SeverityThreshold is the default minimum severity required to send notifications.
+	// Default: "Warning"
+	// Valid values: "Info", "Warning", "Critical"
+	SeverityThreshold string
+
+	// EvidenceCaps configures evidence collection limits.
+	EvidenceCaps EvidenceCaps
+
+	// DefaultDedupeWindowSeconds is the default deduplication window in seconds.
+	// If an incident with the same key occurs within this window, it updates the existing incident.
+	// Default: 3600 (1 hour)
+	// Minimum: 0
+	DefaultDedupeWindowSeconds int64
+
 	// MaxIncidentAgeSeconds is the maximum age (in seconds) for existing "Pending" incidents
 	// to be processed on worker startup. Incidents older than this will be skipped.
 	// Default: 86400 (24 hours)
 	// Minimum: 0
 	MaxIncidentAgeSeconds int64
 
-	// TargetNamespaces is a comma-separated list of namespaces to monitor for incidents.
-	// If empty, all namespaces are monitored. If specified, only these namespaces are processed.
-	// Default: "" (all namespaces)
-	TargetNamespaces []string
+	// AIConfidenceThreshold is the minimum confidence threshold for deterministic classification.
+	// If deterministic classification confidence is below this threshold, AI will be called.
+	// Default: 0.8
+	// Range: 0.0 to 1.0
+	AIConfidenceThreshold float64
 
 	// MaxConcurrentReconciles is the maximum number of concurrent reconciles for the worker.
 	// Higher values increase throughput but may increase resource usage and API load.
@@ -75,18 +84,9 @@ type Config struct {
 	// Minimum: 1
 	MaxConcurrentReconciles int
 
-	// EvidenceCaps configures evidence collection limits.
-	EvidenceCaps EvidenceCaps
-
-	// SeverityThreshold is the default minimum severity required to send notifications.
-	// Default: "Warning"
-	// Valid values: "Info", "Warning", "Critical"
-	SeverityThreshold string
-
-	// Notifiers is a comma-separated list of notifier types to enable.
-	// Default: "" (no notifiers enabled)
-	// Valid values: "slack", "pagerduty", "alertmanager"
-	Notifiers []string
+	// AIEnabled controls whether AI-assisted analysis is enabled.
+	// Default: false
+	AIEnabled bool
 }
 
 // EvidenceCaps configures evidence collection limits.
@@ -96,25 +96,25 @@ type EvidenceCaps struct {
 	// Minimum: 0
 	EventTimeWindowSeconds int64
 
-	// MaxEvents is the maximum number of events to collect.
-	// Default: 30
-	// Minimum: 1
-	MaxEvents int
-
 	// LogPreCrashWindowSeconds is the time window before termination to collect logs.
 	// Default: 300 (5 minutes)
 	// Minimum: 0
 	LogPreCrashWindowSeconds int64
 
-	// LogPreCrashMaxLines is the maximum number of lines to collect before termination.
-	// Default: 500
-	// Minimum: 1
-	LogPreCrashMaxLines int
-
 	// LogPostStartWindowSeconds is the time window after restart to collect logs.
 	// Default: 60 (1 minute)
 	// Minimum: 0
 	LogPostStartWindowSeconds int64
+
+	// MaxEvents is the maximum number of events to collect.
+	// Default: 30
+	// Minimum: 1
+	MaxEvents int
+
+	// LogPreCrashMaxLines is the maximum number of lines to collect before termination.
+	// Default: 500
+	// Minimum: 1
+	LogPreCrashMaxLines int
 
 	// LogPostStartMaxLines is the maximum number of lines to collect after restart.
 	// Default: 100

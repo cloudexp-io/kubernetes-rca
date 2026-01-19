@@ -6,11 +6,11 @@ import (
 
 // MissingEvidenceSummary summarizes what evidence is missing from an evidence snapshot.
 type MissingEvidenceSummary struct {
+	Limitations    []string
 	MissingLogs    bool
 	MissingEvents  bool
 	MissingPodInfo bool
 	MissingMetrics bool
-	Limitations    []string
 }
 
 // DetectMissingEvidence analyzes an evidence snapshot and identifies missing critical evidence.

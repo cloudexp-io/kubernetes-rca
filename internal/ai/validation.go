@@ -12,10 +12,10 @@ type ValidationError struct {
 	OriginalError error
 	// RawResponse is the original response that failed validation
 	RawResponse string
-	// RepairAttempted indicates if a repair attempt was made
-	RepairAttempted bool
 	// RepairedResponse is the response after repair attempt (if attempted)
 	RepairedResponse string
+	// RepairAttempted indicates if a repair attempt was made
+	RepairAttempted bool
 }
 
 func (e *ValidationError) Error() string {

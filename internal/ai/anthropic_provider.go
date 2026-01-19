@@ -19,8 +19,8 @@ type AnthropicProvider struct {
 	client     anthropic.Client
 	model      string
 	timeout    time.Duration
-	maxRetries int
 	retryDelay time.Duration
+	maxRetries int
 }
 
 // AnthropicProviderConfig configures an AnthropicProvider.

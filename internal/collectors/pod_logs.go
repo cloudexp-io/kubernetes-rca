@@ -19,23 +19,23 @@ import (
 
 // LogCollectionConfig configures log collection behavior.
 type LogCollectionConfig struct {
+	// RedactOptions configures redaction behavior.
+	RedactOptions *ai.RedactOptions
 	// PreCrashWindow is the time window before termination to collect logs.
 	// Default: 5 minutes
 	PreCrashWindow time.Duration
-	// PreCrashMaxLines is the maximum number of lines to collect before termination.
-	// Default: 500
-	PreCrashMaxLines int
 	// PostStartWindow is the time window after restart to collect logs.
 	// Default: 60 seconds
 	PostStartWindow time.Duration
+	// PreCrashMaxLines is the maximum number of lines to collect before termination.
+	// Default: 500
+	PreCrashMaxLines int
 	// PostStartMaxLines is the maximum number of lines to collect after restart.
 	// Default: 100
 	PostStartMaxLines int
 	// MaxTotalSize is the maximum total size in bytes for all log excerpts.
 	// Default: 128KB (131072 bytes)
 	MaxTotalSize int
-	// RedactOptions configures redaction behavior.
-	RedactOptions *ai.RedactOptions
 }
 
 // DefaultLogCollectionConfig returns default log collection configuration.
@@ -454,8 +454,8 @@ func int64Ptr(i int64) *int64 {
 type logLineWithTimestamp struct {
 	timestamp time.Time
 	content   string
-	isError   bool
 	original  string // Original line with timestamp prefix for deduplication
+	isError   bool
 }
 
 // parseLogLineWithTimestamp parses a Kubernetes log line with timestamp prefix.

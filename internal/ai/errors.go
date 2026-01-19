@@ -11,6 +11,8 @@ import (
 // ProviderError represents a standardized error from an AI provider.
 // All provider-specific errors are mapped to this type for consistent handling.
 type ProviderError struct {
+	// OriginalError is the underlying error (if available)
+	OriginalError error
 	// Type categorizes the error for handling decisions
 	Type ErrorType
 	// Message is a human-readable error message
@@ -19,8 +21,6 @@ type ProviderError struct {
 	Provider string
 	// Retryable indicates if the error is retryable
 	Retryable bool
-	// OriginalError is the underlying error (if available)
-	OriginalError error
 }
 
 // ErrorType categorizes provider errors for consistent handling.

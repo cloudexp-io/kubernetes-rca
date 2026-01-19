@@ -42,6 +42,16 @@ type IncidentList struct {
 // IncidentSpec defines the desired state of Incident.
 // Spec describes what the incident is about and should not contain volatile evidence blobs.
 type IncidentSpec struct {
+	// DedupeWindowSeconds is an optional override for the deduplication window.
+	// If not set, a default window (e.g., 30-120 minutes) is used.
+	// +kubebuilder:validation:Minimum=0
+	// +optional
+	DedupeWindowSeconds *int64 `json:"dedupeWindowSeconds,omitempty"`
+
+	// Routing contains optional notification routing configuration.
+	// +optional
+	Routing *NotificationRouting `json:"routing,omitempty"`
+
 	// WorkloadRef identifies the Kubernetes workload affected by this incident.
 	// +kubebuilder:validation:Required
 	WorkloadRef WorkloadReference `json:"workloadRef"`
@@ -60,16 +70,6 @@ type IncidentSpec struct {
 	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:validation:MaxLength=512
 	IncidentKey string `json:"incidentKey"`
-
-	// DedupeWindowSeconds is an optional override for the deduplication window.
-	// If not set, a default window (e.g., 30-120 minutes) is used.
-	// +kubebuilder:validation:Minimum=0
-	// +optional
-	DedupeWindowSeconds *int64 `json:"dedupeWindowSeconds,omitempty"`
-
-	// Routing contains optional notification routing configuration.
-	// +optional
-	Routing *NotificationRouting `json:"routing,omitempty"`
 }
 
 // WorkloadReference identifies a Kubernetes workload.
@@ -104,14 +104,14 @@ type IncidentScope struct {
 
 // IncidentTrigger describes what triggered the incident creation.
 type IncidentTrigger struct {
+	// FirstObservedAt is the timestamp when this incident was first observed.
+	// +kubebuilder:validation:Required
+	FirstObservedAt metav1.Time `json:"firstObservedAt"`
+
 	// Type is the type of trigger (e.g., Restart, CrashLoopBackOff).
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:Enum=Restart;CrashLoopBackOff;ProbeFailure;OOMKilled;ImagePullError;Unknown
 	Type string `json:"type"`
-
-	// FirstObservedAt is the timestamp when this incident was first observed.
-	// +kubebuilder:validation:Required
-	FirstObservedAt metav1.Time `json:"firstObservedAt"`
 }
 
 // NotificationRouting contains routing configuration for notifications.
@@ -237,6 +237,30 @@ type EvidenceSnapshot struct {
 
 // PodSnapshot contains information about an affected pod.
 type PodSnapshot struct {
+	// StartTime is when the pod started.
+	// +optional
+	StartTime *metav1.Time `json:"startTime,omitempty"`
+
+	// FinishedAt is when the container finished.
+	// +optional
+	FinishedAt *metav1.Time `json:"finishedAt,omitempty"`
+
+	// StartedAt is when the container started.
+	// +optional
+	StartedAt *metav1.Time `json:"startedAt,omitempty"`
+
+	// ExitCode is the container exit code.
+	// +optional
+	ExitCode *int32 `json:"exitCode,omitempty"`
+
+	// ReadinessProbe contains the readiness probe configuration.
+	// +optional
+	ReadinessProbe *ProbeConfig `json:"readinessProbe,omitempty"`
+
+	// LivenessProbe contains the liveness probe configuration.
+	// +optional
+	LivenessProbe *ProbeConfig `json:"livenessProbe,omitempty"`
+
 	// Name is the name of the pod.
 	// +kubebuilder:validation:Required
 	Name string `json:"name"`
@@ -244,10 +268,6 @@ type PodSnapshot struct {
 	// Node is the node name where the pod was running.
 	// +optional
 	Node string `json:"node,omitempty"`
-
-	// StartTime is when the pod started.
-	// +optional
-	StartTime *metav1.Time `json:"startTime,omitempty"`
 
 	// ContainerImage is the container image being used.
 	// +kubebuilder:validation:MaxLength=512
@@ -258,34 +278,10 @@ type PodSnapshot struct {
 	// +kubebuilder:validation:MaxLength=128
 	// +optional
 	TerminationReason string `json:"terminationReason,omitempty"`
-
-	// ExitCode is the container exit code.
-	// +optional
-	ExitCode *int32 `json:"exitCode,omitempty"`
-
-	// FinishedAt is when the container finished.
-	// +optional
-	FinishedAt *metav1.Time `json:"finishedAt,omitempty"`
-
-	// StartedAt is when the container started.
-	// +optional
-	StartedAt *metav1.Time `json:"startedAt,omitempty"`
-
-	// ReadinessProbe contains the readiness probe configuration.
-	// +optional
-	ReadinessProbe *ProbeConfig `json:"readinessProbe,omitempty"`
-
-	// LivenessProbe contains the liveness probe configuration.
-	// +optional
-	LivenessProbe *ProbeConfig `json:"livenessProbe,omitempty"`
 }
 
 // ProbeConfig represents a Kubernetes probe configuration.
 type ProbeConfig struct {
-	// Type is the probe type (HTTPGet, Exec, TCPSocket).
-	// +optional
-	Type string `json:"type,omitempty"`
-
 	// InitialDelaySeconds is the initial delay before the probe starts.
 	// +optional
 	InitialDelaySeconds *int32 `json:"initialDelaySeconds,omitempty"`
@@ -305,6 +301,10 @@ type ProbeConfig struct {
 	// FailureThreshold is the minimum consecutive failures for the probe to be considered failed.
 	// +optional
 	FailureThreshold *int32 `json:"failureThreshold,omitempty"`
+
+	// Type is the probe type (HTTPGet, Exec, TCPSocket).
+	// +optional
+	Type string `json:"type,omitempty"`
 }
 
 // EventSummary contains a summary of relevant Kubernetes events.
@@ -323,6 +323,19 @@ type EventSummary struct {
 
 // EventEntry represents a single Kubernetes event.
 type EventEntry struct {
+	// Count is the number of times this event occurred.
+	// +kubebuilder:validation:Minimum=1
+	// +optional
+	Count *int32 `json:"count,omitempty"`
+
+	// FirstTimestamp is when the event first occurred.
+	// +optional
+	FirstTimestamp *metav1.Time `json:"firstTimestamp,omitempty"`
+
+	// LastTimestamp is when the event last occurred.
+	// +optional
+	LastTimestamp *metav1.Time `json:"lastTimestamp,omitempty"`
+
 	// Type is the event type (Normal, Warning).
 	// +kubebuilder:validation:MaxLength=20
 	// +optional
@@ -337,19 +350,6 @@ type EventEntry struct {
 	// +kubebuilder:validation:MaxLength=2048
 	// +optional
 	Message string `json:"message,omitempty"`
-
-	// Count is the number of times this event occurred.
-	// +kubebuilder:validation:Minimum=1
-	// +optional
-	Count *int32 `json:"count,omitempty"`
-
-	// FirstTimestamp is when the event first occurred.
-	// +optional
-	FirstTimestamp *metav1.Time `json:"firstTimestamp,omitempty"`
-
-	// LastTimestamp is when the event last occurred.
-	// +optional
-	LastTimestamp *metav1.Time `json:"lastTimestamp,omitempty"`
 }
 
 // LogSummary contains selected log excerpts and extracted key information.
@@ -427,6 +427,10 @@ type ChangeContext struct {
 
 // ImageTagChange represents a change in container image tag.
 type ImageTagChange struct {
+	// ChangedAt is when the change occurred.
+	// +optional
+	ChangedAt *metav1.Time `json:"changedAt,omitempty"`
+
 	// ContainerName is the name of the container.
 	// +optional
 	ContainerName string `json:"containerName,omitempty"`
@@ -438,14 +442,26 @@ type ImageTagChange struct {
 	// NewTag is the new image tag.
 	// +optional
 	NewTag string `json:"newTag,omitempty"`
-
-	// ChangedAt is when the change occurred.
-	// +optional
-	ChangedAt *metav1.Time `json:"changedAt,omitempty"`
 }
 
 // IncidentClassification contains the classification result.
 type IncidentClassification struct {
+	// PrimaryEvidence is a list of references into the evidence snapshot.
+	// +kubebuilder:validation:MaxItems=20
+	// +listType=atomic
+	// +optional
+	PrimaryEvidence []string `json:"primaryEvidence,omitempty"`
+
+	// Confidence is a value between 0.0 and 1.0 indicating classification confidence.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=1
+	Confidence float64 `json:"confidence"`
+
+	// Timestamp is when the classification was produced.
+	// +kubebuilder:validation:Required
+	Timestamp metav1.Time `json:"timestamp"`
+
 	// Category is the deterministic category of the incident.
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:Enum=OOMKilled;ProbeFailure;ConfigError;ImagePullError;DependencyUnavailable;StorageMountError;PermissionDenied;NodePressure;ApplicationCrash;Unknown
@@ -455,43 +471,10 @@ type IncidentClassification struct {
 	// +kubebuilder:validation:Required
 	// +kubebuilder:validation:Enum=Info;Warning;Critical
 	Severity string `json:"severity"`
-
-	// Confidence is a value between 0.0 and 1.0 indicating classification confidence.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Minimum=0
-	// +kubebuilder:validation:Maximum=1
-	Confidence float64 `json:"confidence"`
-
-	// PrimaryEvidence is a list of references into the evidence snapshot.
-	// +kubebuilder:validation:MaxItems=20
-	// +listType=atomic
-	// +optional
-	PrimaryEvidence []string `json:"primaryEvidence,omitempty"`
-
-	// Timestamp is when the classification was produced.
-	// +kubebuilder:validation:Required
-	Timestamp metav1.Time `json:"timestamp"`
 }
 
 // Hypothesis represents a hypothesis generated during analysis.
 type Hypothesis struct {
-	// Title is a short title for the hypothesis.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=200
-	Title string `json:"title"`
-
-	// Description is a detailed description of the hypothesis (bounded to prevent etcd bloat).
-	// +kubebuilder:validation:MaxLength=2048
-	// +optional
-	Description string `json:"description,omitempty"`
-
-	// Confidence is a value between 0.0 and 1.0 indicating confidence in this hypothesis.
-	// +kubebuilder:validation:Required
-	// +kubebuilder:validation:Minimum=0
-	// +kubebuilder:validation:Maximum=1
-	Confidence float64 `json:"confidence"`
-
 	// Evidence is a list of references to evidence supporting this hypothesis.
 	// Each reference should be a concise path (recommended max 256 chars per reference).
 	// +kubebuilder:validation:MaxItems=10
@@ -512,18 +495,27 @@ type Hypothesis struct {
 	// +listType=atomic
 	// +optional
 	SuggestedFixes []string `json:"suggestedFixes,omitempty"`
+
+	// Confidence is a value between 0.0 and 1.0 indicating confidence in this hypothesis.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:Minimum=0
+	// +kubebuilder:validation:Maximum=1
+	Confidence float64 `json:"confidence"`
+
+	// Title is a short title for the hypothesis.
+	// +kubebuilder:validation:Required
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=200
+	Title string `json:"title"`
+
+	// Description is a detailed description of the hypothesis (bounded to prevent etcd bloat).
+	// +kubebuilder:validation:MaxLength=2048
+	// +optional
+	Description string `json:"description,omitempty"`
 }
 
 // AIMetadata contains metadata about AI processing.
 type AIMetadata struct {
-	// Provider is the AI provider used (e.g., VertexAI).
-	// +optional
-	Provider string `json:"provider,omitempty"`
-
-	// Model is the AI model used (e.g., Claude).
-	// +optional
-	Model string `json:"model,omitempty"`
-
 	// InputTokenEstimate is an estimate of input tokens used.
 	// +kubebuilder:validation:Minimum=0
 	// +optional
@@ -534,6 +526,20 @@ type AIMetadata struct {
 	// +optional
 	OutputTokenEstimate *int64 `json:"outputTokenEstimate,omitempty"`
 
+	// Errors contains any errors that occurred during AI processing.
+	// +kubebuilder:validation:MaxItems=10
+	// +listType=atomic
+	// +optional
+	Errors []string `json:"errors,omitempty"`
+
+	// Provider is the AI provider used (e.g., VertexAI).
+	// +optional
+	Provider string `json:"provider,omitempty"`
+
+	// Model is the AI model used (e.g., Claude).
+	// +optional
+	Model string `json:"model,omitempty"`
+
 	// RequestID is the request ID from the AI provider if available.
 	// +kubebuilder:validation:MaxLength=256
 	// +optional
@@ -542,12 +548,6 @@ type AIMetadata struct {
 	// RedactionApplied indicates whether redaction was applied to the input.
 	// +optional
 	RedactionApplied bool `json:"redactionApplied,omitempty"`
-
-	// Errors contains any errors that occurred during AI processing.
-	// +kubebuilder:validation:MaxItems=10
-	// +listType=atomic
-	// +optional
-	Errors []string `json:"errors,omitempty"`
 }
 
 // NotificationDeliveryStatus represents the status of a notification delivery.

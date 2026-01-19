@@ -22,14 +22,14 @@ type Provider interface {
 // RCAResult represents the structured output from AI analysis.
 // This matches the JSON schema defined in PROMPT_TEMPLATES.md.
 type RCAResult struct {
-	Summary           string         `json:"summary"`
-	PrimaryCategory   string         `json:"primary_category"`
-	Severity          string         `json:"severity"`
 	Confidence        float64        `json:"confidence"`
 	TopEvidence       []EvidenceItem `json:"top_evidence"`
 	Hypotheses        []Hypothesis   `json:"hypotheses"`
 	Limitations       []string       `json:"limitations"`
 	FollowUpQuestions []string       `json:"follow_up_questions"`
+	Summary           string         `json:"summary"`
+	PrimaryCategory   string         `json:"primary_category"`
+	Severity          string         `json:"severity"`
 }
 
 // EvidenceItem represents a piece of evidence cited in the analysis.
@@ -41,10 +41,10 @@ type EvidenceItem struct {
 
 // Hypothesis represents a hypothesis about the root cause.
 type Hypothesis struct {
-	Title             string   `json:"title"`
-	Description       string   `json:"description"`
 	Confidence        float64  `json:"confidence"`
 	EvidenceRefs      []string `json:"evidence_refs"`
 	VerificationSteps []string `json:"verification_steps"`
 	SuggestedFixes    []string `json:"suggested_fixes"`
+	Title             string   `json:"title"`
+	Description       string   `json:"description"`
 }

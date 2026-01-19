@@ -30,19 +30,19 @@ type Analyzer struct {
 	client                client.Client
 	clientset             kubernetes.Interface
 	aiProvider            ai.Provider // Optional AI provider for fallback analysis
-	aiEnabled             bool
 	aiConfidenceThreshold float64
 	aiProviderName        string
 	aiModel               string
+	aiEnabled             bool
 }
 
 // AnalyzerConfig configures an Analyzer instance.
 type AnalyzerConfig struct {
 	AIProvider            ai.Provider
-	AIEnabled             bool
 	AIConfidenceThreshold float64
 	AIProviderName        string
 	AIModel               string
+	AIEnabled             bool
 }
 
 // NewAnalyzer creates a new Analyzer instance.

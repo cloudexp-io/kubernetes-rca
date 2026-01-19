@@ -340,16 +340,16 @@ func (n *AlertmanagerNotifier) sendWebhook(ctx context.Context, payload *alertma
 
 // alertmanagerWebhookPayload represents an Alertmanager webhook payload (version 4).
 type alertmanagerWebhookPayload struct {
-	Version           string              `json:"version"`
-	GroupKey          string              `json:"groupKey"`
-	TruncatedAlerts   int                 `json:"truncatedAlerts"`
-	Status            string              `json:"status"` // "firing" or "resolved"
-	Receiver          string              `json:"receiver"`
 	GroupLabels       map[string]string   `json:"groupLabels"`
 	CommonLabels      map[string]string   `json:"commonLabels"`
 	CommonAnnotations map[string]string   `json:"commonAnnotations"`
-	ExternalURL       string              `json:"externalURL"`
 	Alerts            []alertmanagerAlert `json:"alerts"`
+	Version           string              `json:"version"`
+	GroupKey          string              `json:"groupKey"`
+	Status            string              `json:"status"` // "firing" or "resolved"
+	Receiver          string              `json:"receiver"`
+	ExternalURL       string              `json:"externalURL"`
+	TruncatedAlerts   int                 `json:"truncatedAlerts"`
 }
 
 // alertmanagerAlert represents a single alert in the webhook payload.

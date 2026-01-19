@@ -16,13 +16,13 @@ import (
 
 // VertexClaudeProvider implements the Provider interface using Google Cloud Vertex AI with Claude.
 type VertexClaudeProvider struct {
+	client     *genai.Client
 	projectID  string
 	region     string
 	model      string
 	timeout    time.Duration
-	maxRetries int
 	retryDelay time.Duration
-	client     *genai.Client
+	maxRetries int
 }
 
 // VertexProviderConfig configures a VertexClaudeProvider.

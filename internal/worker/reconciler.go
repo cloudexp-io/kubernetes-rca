@@ -32,9 +32,9 @@ type IncidentReconciler struct {
 	client.Client
 	Scheme           *runtime.Scheme
 	Analyzer         *Analyzer
-	MaxIncidentAge   time.Duration
 	TargetNamespaces []string
 	RetryConfig      RetryConfig
+	MaxIncidentAge   time.Duration
 }
 
 // +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;update;patch

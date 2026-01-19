@@ -13,14 +13,14 @@ import (
 
 // EvidencePacketConfig configures evidence packet assembly.
 type EvidencePacketConfig struct {
+	// LogCollectionConfig configures log collection.
+	LogCollectionConfig *LogCollectionConfig
 	// EventTimeWindow is the time window around the incident to collect events.
 	// Default: 10 minutes
 	EventTimeWindow int64 // seconds
 	// MaxEvents is the maximum number of events to collect.
 	// Default: 30
 	MaxEvents int
-	// LogCollectionConfig configures log collection.
-	LogCollectionConfig *LogCollectionConfig
 }
 
 // DefaultEvidencePacketConfig returns default evidence packet configuration.

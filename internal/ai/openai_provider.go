@@ -20,8 +20,8 @@ type OpenAIProvider struct {
 	client     openai.Client
 	model      string
 	timeout    time.Duration
-	maxRetries int
 	retryDelay time.Duration
+	maxRetries int
 }
 
 // OpenAIProviderConfig configures an OpenAIProvider.

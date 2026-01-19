@@ -437,9 +437,9 @@ func (n *SlackNotifier) sendMessage(ctx context.Context, payload *slackPayload) 
 
 // slackPayload represents a Slack webhook payload.
 type slackPayload struct {
+	Blocks    []block `json:"blocks,omitempty"`
 	Channel   string  `json:"channel,omitempty"`
 	Text      string  `json:"text"`
-	Blocks    []block `json:"blocks,omitempty"`
 	ThreadTS  string  `json:"thread_ts,omitempty"`
 	Username  string  `json:"username,omitempty"`
 	IconEmoji string  `json:"icon_emoji,omitempty"`
