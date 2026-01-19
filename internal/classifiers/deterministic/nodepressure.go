@@ -18,47 +18,7 @@ func ClassifyNodePressure(eventSummary *v1alpha1.EventSummary, podSnapshot *v1al
 	confidence := 0.0
 
 	// Check for explicit node pressure events
-	for _, event := range eventSummary.Events {
-		reason := event.Reason
-		msg := event.Message
-
-		// High confidence: explicit node pressure events
-		if reason == "NodeHasMemoryPressure" || reason == "NodeHasDiskPressure" || reason == "NodeHasPIDPressure" {
-			confidence = 1.0
-			evidence = append(evidence, "eventSummary.events:reason="+reason)
-		}
-
-		// Check for eviction events related to node pressure
-		if reason == "Evicted" {
-			if contains(msg, "memory") || contains(msg, "Memory") || contains(msg, "disk") || contains(msg, "Disk") {
-				if confidence < 0.95 {
-					confidence = 0.95
-				}
-				evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-			} else if confidence < 0.85 {
-				confidence = 0.85
-				evidence = append(evidence, "eventSummary.events:reason="+reason)
-			}
-		}
-
-		// Check for node not ready or scheduling issues
-		if reason == "FailedScheduling" {
-			if contains(msg, "Insufficient") || contains(msg, "insufficient") {
-				if confidence < 0.9 {
-					confidence = 0.9
-				}
-				evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-			}
-		}
-
-		// Check for node-related warnings
-		if contains(msg, "node pressure") || contains(msg, "NodePressure") || contains(msg, "node resource") {
-			if confidence < 0.8 {
-				confidence = 0.8
-			}
-			evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
-		}
-	}
+	confidence, evidence = checkNodePressureEvents(eventSummary.Events, confidence, evidence)
 
 	// Medium confidence: if we see multiple pod failures that might indicate node issues
 	// This is weaker evidence, so we only use it if we already have some confidence
@@ -88,4 +48,75 @@ func ClassifyNodePressure(eventSummary *v1alpha1.EventSummary, podSnapshot *v1al
 	}
 
 	return nil
+}
+
+// checkNodePressureEvents checks events for node pressure indicators.
+func checkNodePressureEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (float64, []string) {
+	for _, event := range events {
+		reason := event.Reason
+		msg := event.Message
+
+		// High confidence: explicit node pressure events
+		if isExplicitNodePressureReason(reason) {
+			confidence = 1.0
+			evidence = append(evidence, "eventSummary.events:reason="+reason)
+			continue
+		}
+
+		// Check for eviction events related to node pressure
+		if reason == "Evicted" {
+			confidence, evidence = checkEvictedEvent(msg, reason, confidence, evidence)
+			continue
+		}
+
+		// Check for node not ready or scheduling issues
+		if reason == "FailedScheduling" {
+			confidence, evidence = checkFailedSchedulingEvent(msg, reason, confidence, evidence)
+			continue
+		}
+
+		// Check for node-related warnings
+		if isNodePressureMessage(msg) {
+			if confidence < 0.8 {
+				confidence = 0.8
+			}
+			evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+		}
+	}
+	return confidence, evidence
+}
+
+// isExplicitNodePressureReason checks if the reason indicates explicit node pressure.
+func isExplicitNodePressureReason(reason string) bool {
+	return reason == "NodeHasMemoryPressure" || reason == "NodeHasDiskPressure" || reason == "NodeHasPIDPressure"
+}
+
+// checkEvictedEvent checks an evicted event for node pressure indicators.
+func checkEvictedEvent(msg, reason string, confidence float64, evidence []string) (float64, []string) {
+	if contains(msg, "memory") || contains(msg, "Memory") || contains(msg, "disk") || contains(msg, "Disk") {
+		if confidence < 0.95 {
+			confidence = 0.95
+		}
+		evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+	} else if confidence < 0.85 {
+		confidence = 0.85
+		evidence = append(evidence, "eventSummary.events:reason="+reason)
+	}
+	return confidence, evidence
+}
+
+// checkFailedSchedulingEvent checks a failed scheduling event for node pressure indicators.
+func checkFailedSchedulingEvent(msg, reason string, confidence float64, evidence []string) (float64, []string) {
+	if contains(msg, "Insufficient") || contains(msg, "insufficient") {
+		if confidence < 0.9 {
+			confidence = 0.9
+		}
+		evidence = append(evidence, "eventSummary.events:reason="+reason+":message="+msg)
+	}
+	return confidence, evidence
+}
+
+// isNodePressureMessage checks if the message indicates node pressure.
+func isNodePressureMessage(msg string) bool {
+	return contains(msg, "node pressure") || contains(msg, "NodePressure") || contains(msg, "node resource")
 }

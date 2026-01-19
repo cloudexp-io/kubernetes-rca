@@ -89,53 +89,22 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 
 	// Update state to CollectingEvidence
 	incidentKey := client.ObjectKeyFromObject(incident)
-	if err := a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
-		current.Status.Summary.State = v1alpha1.IncidentStateCollectingEvidence
-		current.Status.Summary.LastUpdatedAt = metav1.Now()
-	}); err != nil {
+	if err := a.updateStateToCollectingEvidence(ctx, incidentKey); err != nil {
 		logger.Error(err, "failed to update incident state to CollectingEvidence")
 		return err
 	}
 
-	// Get pod name from affected pods (use first one)
-	var podName string
-	if len(incident.Status.Summary.AffectedPods) > 0 {
-		podName = incident.Status.Summary.AffectedPods[0]
-	} else {
-		// If no affected pods, try to find a pod matching the workload
-		var err error
-		podName, err = a.findPodForIncident(ctx, incident)
-		if err != nil {
-			logger.Error(err, "failed to find pod for incident")
-			return fmt.Errorf("no affected pods and could not find pod: %w", err)
-		}
-		if podName == "" {
-			return fmt.Errorf("no affected pods found for incident")
-		}
-	}
-
-	// Build evidence packet using the evidence packet builder
-	// This collects pod status, events, and logs (with redaction and size caps)
-	evidenceBuilder := collectors.NewEvidencePacketBuilder(
-		collectors.DefaultEvidencePacketConfig(),
-		a.client,
-		a.clientset,
-		incident,
-		podName,
-	)
-
-	evidence, err := evidenceBuilder.Build(ctx)
+	// Get pod name and collect evidence
+	podName, err := a.getPodNameForIncident(ctx, incident)
 	if err != nil {
-		logger.Error(err, "failed to build evidence packet", "pod", podName)
-		metrics.RecordEvidenceCollectionFailure()
-		return fmt.Errorf("failed to build evidence packet: %w", err)
+		logger.Error(err, "failed to get pod name for incident")
+		return err
 	}
-	// Note: We do not log raw evidence content to avoid logging unredacted data
 
-	// Ensure redaction is applied before any further processing or storage
-	// Even though logs are redacted during collection, we apply a final redaction pass
-	// to catch any secrets that might be in events or other fields
-	evidence, _ = ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+	evidence, err := a.collectEvidence(ctx, incident, podName)
+	if err != nil {
+		return err
+	}
 
 	// Extract components for classification
 	podSnapshot := evidence.PodSnapshot
@@ -169,31 +138,10 @@ func (a *Analyzer) Analyze(ctx context.Context, incident *v1alpha1.Incident) err
 		}
 	}
 
-	// Update incident status with complete evidence packet (includes logs with redaction)
-	// Ensure redaction is applied one final time before storage to catch any secrets
-	// that might have been missed in events or other fields
-	evidence, redactionApplied := ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
-	if !redactionApplied && evidence.LogSummary != nil && len(evidence.LogSummary.Excerpts) > 0 {
-		// If logs exist but no redaction was applied, this is suspicious - redaction should have been applied during collection
-		logger.Info("no redaction applied to evidence before storage, but logs exist")
-	}
-
-	// Preserve existing summary fields
-	finalState := incident.Status.Summary.State
-	if finalState != v1alpha1.IncidentStateNeedsReview {
-		finalState = v1alpha1.IncidentStateAnalyzed
-	}
-
-	if err := a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
-		current.Status.Evidence = *evidence
-		current.Status.Classification = classification
-		current.Status.Hypotheses = incident.Status.Hypotheses
-		if aiMeta != nil {
-			current.Status.AI = aiMeta
-		}
-		current.Status.Summary.State = finalState
-		current.Status.Summary.LastUpdatedAt = metav1.Now()
-	}); err != nil {
+	// Update incident status with complete evidence packet
+	evidence = a.applyFinalRedaction(ctx, evidence)
+	finalState := a.determineFinalState(incident)
+	if err := a.updateIncidentStatus(ctx, incidentKey, evidence, classification, incident, aiMeta, finalState); err != nil {
 		logger.Error(err, "failed to update incident status")
 		return err
 	}
@@ -238,6 +186,90 @@ func (a *Analyzer) findPodForIncident(ctx context.Context, incident *v1alpha1.In
 	// For now, return empty - we'll rely on AffectedPods being populated by the controller
 	// TODO: Implement pod lookup by workload labels if needed
 	return "", nil
+}
+
+// updateStateToCollectingEvidence updates the incident state to CollectingEvidence.
+func (a *Analyzer) updateStateToCollectingEvidence(ctx context.Context, incidentKey client.ObjectKey) error {
+	return a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
+		current.Status.Summary.State = v1alpha1.IncidentStateCollectingEvidence
+		current.Status.Summary.LastUpdatedAt = metav1.Now()
+	})
+}
+
+// getPodNameForIncident gets the pod name for the incident.
+func (a *Analyzer) getPodNameForIncident(ctx context.Context, incident *v1alpha1.Incident) (string, error) {
+	if len(incident.Status.Summary.AffectedPods) > 0 {
+		return incident.Status.Summary.AffectedPods[0], nil
+	}
+
+	// If no affected pods, try to find a pod matching the workload
+	podName, err := a.findPodForIncident(ctx, incident)
+	if err != nil {
+		return "", fmt.Errorf("no affected pods and could not find pod: %w", err)
+	}
+	if podName == "" {
+		return "", fmt.Errorf("no affected pods found for incident")
+	}
+	return podName, nil
+}
+
+// collectEvidence collects evidence for the incident.
+func (a *Analyzer) collectEvidence(ctx context.Context, incident *v1alpha1.Incident, podName string) (*v1alpha1.EvidenceSnapshot, error) {
+	logger := log.FromContext(ctx)
+	evidenceBuilder := collectors.NewEvidencePacketBuilder(
+		collectors.DefaultEvidencePacketConfig(),
+		a.client,
+		a.clientset,
+		incident,
+		podName,
+	)
+
+	evidence, err := evidenceBuilder.Build(ctx)
+	if err != nil {
+		logger.Error(err, "failed to build evidence packet", "pod", podName)
+		metrics.RecordEvidenceCollectionFailure()
+		return nil, fmt.Errorf("failed to build evidence packet: %w", err)
+	}
+
+	// Ensure redaction is applied before any further processing or storage
+	evidence, _ = ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+	return evidence, nil
+}
+
+// applyFinalRedaction applies final redaction to evidence before storage.
+func (a *Analyzer) applyFinalRedaction(ctx context.Context, evidence *v1alpha1.EvidenceSnapshot) *v1alpha1.EvidenceSnapshot {
+	logger := log.FromContext(ctx)
+	evidence, redactionApplied := ai.RedactEvidenceSnapshot(evidence, collectors.DefaultLogCollectionConfig().RedactOptions)
+	if !redactionApplied && evidence.LogSummary != nil && len(evidence.LogSummary.Excerpts) > 0 {
+		logger.Info("no redaction applied to evidence before storage, but logs exist")
+	}
+	return evidence
+}
+
+// determineFinalState determines the final state for the incident.
+func (a *Analyzer) determineFinalState(incident *v1alpha1.Incident) v1alpha1.IncidentState {
+	finalState := incident.Status.Summary.State
+	if finalState != v1alpha1.IncidentStateNeedsReview {
+		finalState = v1alpha1.IncidentStateAnalyzed
+	}
+	return finalState
+}
+
+// updateIncidentStatus updates the incident status with analysis results.
+func (a *Analyzer) updateIncidentStatus(ctx context.Context, incidentKey client.ObjectKey, evidence *v1alpha1.EvidenceSnapshot, classification *v1alpha1.IncidentClassification, incident *v1alpha1.Incident, aiMeta *v1alpha1.AIMetadata, finalState v1alpha1.IncidentState) error {
+	if err := a.patchIncidentStatus(ctx, incidentKey, func(current *v1alpha1.Incident) {
+		current.Status.Evidence = *evidence
+		current.Status.Classification = classification
+		current.Status.Hypotheses = incident.Status.Hypotheses
+		if aiMeta != nil {
+			current.Status.AI = aiMeta
+		}
+		current.Status.Summary.State = finalState
+		current.Status.Summary.LastUpdatedAt = metav1.Now()
+	}); err != nil {
+		return err
+	}
+	return nil
 }
 
 // runDeterministicClassification runs all deterministic classifiers in order.

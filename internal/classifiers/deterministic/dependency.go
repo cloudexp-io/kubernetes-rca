@@ -67,23 +67,55 @@ func checkLogKeyLines(keyLines []string, confidence float64, evidence []string) 
 
 // checkKeyLinePatterns checks a key line for various dependency error patterns.
 func checkKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) (float64, string) {
-	// High confidence signals
-	if contains(lineLower, "connection refused") || contains(lineLower, "connection reset") {
-		return maxConfidence(currentConfidence, 0.85), "logSummary.keyLines:" + keyLine
+	evidence := "logSummary.keyLines:" + keyLine
+
+	// High confidence signals (0.85)
+	if isConnectionRefusedOrReset(lineLower) {
+		return maxConfidence(currentConfidence, 0.85), evidence
 	}
-	if contains(lineLower, "dns") && (contains(lineLower, "fail") || contains(lineLower, "error") || contains(lineLower, "timeout")) {
-		return maxConfidence(currentConfidence, 0.85), "logSummary.keyLines:" + keyLine
+	if isDNSFailure(lineLower) {
+		return maxConfidence(currentConfidence, 0.85), evidence
 	}
-	if contains(lineLower, "no such host") || contains(lineLower, "name resolution") {
-		return maxConfidence(currentConfidence, 0.85), "logSummary.keyLines:" + keyLine
+	if isHostResolutionError(lineLower) {
+		return maxConfidence(currentConfidence, 0.85), evidence
 	}
-	if contains(lineLower, "timeout") && (contains(lineLower, "connection") || contains(lineLower, "dial") || contains(lineLower, "service")) {
-		return maxConfidence(currentConfidence, 0.8), "logSummary.keyLines:" + keyLine
+
+	// Medium-high confidence (0.8)
+	if isConnectionTimeout(lineLower) {
+		return maxConfidence(currentConfidence, 0.8), evidence
 	}
-	if contains(lineLower, "unavailable") || contains(lineLower, "service unavailable") || contains(lineLower, "503") {
-		return maxConfidence(currentConfidence, 0.75), "logSummary.keyLines:" + keyLine
+
+	// Medium confidence (0.75)
+	if isServiceUnavailable(lineLower) {
+		return maxConfidence(currentConfidence, 0.75), evidence
 	}
+
 	return currentConfidence, ""
+}
+
+// isConnectionRefusedOrReset checks if the line indicates connection refused or reset.
+func isConnectionRefusedOrReset(lineLower string) bool {
+	return contains(lineLower, "connection refused") || contains(lineLower, "connection reset")
+}
+
+// isDNSFailure checks if the line indicates a DNS failure.
+func isDNSFailure(lineLower string) bool {
+	return contains(lineLower, "dns") && (contains(lineLower, "fail") || contains(lineLower, "error") || contains(lineLower, "timeout"))
+}
+
+// isHostResolutionError checks if the line indicates a host resolution error.
+func isHostResolutionError(lineLower string) bool {
+	return contains(lineLower, "no such host") || contains(lineLower, "name resolution")
+}
+
+// isConnectionTimeout checks if the line indicates a connection timeout.
+func isConnectionTimeout(lineLower string) bool {
+	return contains(lineLower, "timeout") && (contains(lineLower, "connection") || contains(lineLower, "dial") || contains(lineLower, "service"))
+}
+
+// isServiceUnavailable checks if the line indicates service unavailable.
+func isServiceUnavailable(lineLower string) bool {
+	return contains(lineLower, "unavailable") || contains(lineLower, "service unavailable") || contains(lineLower, "503")
 }
 
 // checkLogExcerpts checks log excerpts for dependency-related errors.

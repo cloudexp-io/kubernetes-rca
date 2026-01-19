@@ -407,17 +407,53 @@ func parseCommaSeparatedList(val string) []string {
 // Validate validates the configuration and returns an error if invalid.
 // This implements fail-fast validation to catch configuration errors early.
 func (c *Config) Validate() error {
-	// Validate dedupe window
+	if err := validateBasicConfig(c); err != nil {
+		return err
+	}
+
+	if err := validateAIConfig(c); err != nil {
+		return err
+	}
+
+	if err := validateWorkerConfig(c); err != nil {
+		return err
+	}
+
+	if err := validateEvidenceCaps(c); err != nil {
+		return err
+	}
+
+	if err := validateNotifierConfig(c); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// validateBasicConfig validates basic configuration values.
+func validateBasicConfig(c *Config) error {
 	if c.DefaultDedupeWindowSeconds < 0 {
 		return fmt.Errorf("DefaultDedupeWindowSeconds must be >= 0, got %d", c.DefaultDedupeWindowSeconds)
 	}
 
-	// Validate AI confidence threshold
 	if c.AIConfidenceThreshold < 0.0 || c.AIConfidenceThreshold > 1.0 {
 		return fmt.Errorf("AIConfidenceThreshold must be between 0.0 and 1.0, got %f", c.AIConfidenceThreshold)
 	}
 
-	// Validate AI provider
+	validSeverities := map[string]bool{
+		"Info":     true,
+		"Warning":  true,
+		"Critical": true,
+	}
+	if c.SeverityThreshold != "" && !validSeverities[c.SeverityThreshold] {
+		return fmt.Errorf("SeverityThreshold must be one of [Info, Warning, Critical], got %q", c.SeverityThreshold)
+	}
+
+	return nil
+}
+
+// validateAIConfig validates AI-related configuration.
+func validateAIConfig(c *Config) error {
 	validProviders := map[string]bool{
 		providerVertex: true,
 		"openai":       true,
@@ -437,17 +473,24 @@ func (c *Config) Validate() error {
 		}
 	}
 
-	// Validate max incident age
+	return nil
+}
+
+// validateWorkerConfig validates worker-related configuration.
+func validateWorkerConfig(c *Config) error {
 	if c.MaxIncidentAgeSeconds < 0 {
 		return fmt.Errorf("MaxIncidentAgeSeconds must be >= 0, got %d", c.MaxIncidentAgeSeconds)
 	}
 
-	// Validate concurrency
 	if c.MaxConcurrentReconciles < 1 {
 		return fmt.Errorf("MaxConcurrentReconciles must be >= 1, got %d", c.MaxConcurrentReconciles)
 	}
 
-	// Validate evidence caps
+	return nil
+}
+
+// validateEvidenceCaps validates evidence caps configuration.
+func validateEvidenceCaps(c *Config) error {
 	if c.EvidenceCaps.EventTimeWindowSeconds < 0 {
 		return fmt.Errorf("EvidenceCaps.EventTimeWindowSeconds must be >= 0, got %d", c.EvidenceCaps.EventTimeWindowSeconds)
 	}
@@ -469,18 +512,11 @@ func (c *Config) Validate() error {
 	if c.EvidenceCaps.LogMaxTotalSizeBytes < 1024 {
 		return fmt.Errorf("EvidenceCaps.LogMaxTotalSizeBytes must be >= 1024, got %d", c.EvidenceCaps.LogMaxTotalSizeBytes)
 	}
+	return nil
+}
 
-	// Validate severity threshold
-	validSeverities := map[string]bool{
-		"Info":     true,
-		"Warning":  true,
-		"Critical": true,
-	}
-	if c.SeverityThreshold != "" && !validSeverities[c.SeverityThreshold] {
-		return fmt.Errorf("SeverityThreshold must be one of [Info, Warning, Critical], got %q", c.SeverityThreshold)
-	}
-
-	// Validate notifiers
+// validateNotifierConfig validates notifier configuration.
+func validateNotifierConfig(c *Config) error {
 	validNotifiers := map[string]bool{
 		"slack":        true,
 		"pagerduty":    true,
@@ -491,7 +527,6 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("Notifiers must be one or more of [slack, pagerduty, alertmanager], got %q", notifier)
 		}
 	}
-
 	return nil
 }
 
