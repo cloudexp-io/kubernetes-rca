@@ -27,45 +27,56 @@ jobs:
           # Use the commit from the workflow_run event
           ref: ${{ github.event.workflow_run.head_sha || github.ref }}
 
+      - name: Fetch tags
+        run: git fetch --tags
+
       - name: Get current version
         id: current_version
         run: |
-          # Get the latest tag, or read from VERSION file, or default to v1.0.0
-          if CURRENT_TAG=$(git describe --tags --abbrev=0 2>/dev/null); then
+          # Check if any tags exist in the repository
+          if git describe --tags --abbrev=0 >/dev/null 2>&1; then
+            CURRENT_TAG=$(git describe --tags --abbrev=0)
+            echo "tag_exists=true" >> $GITHUB_OUTPUT
             echo "current_tag=$CURRENT_TAG" >> $GITHUB_OUTPUT
             echo "Current version from tag: $CURRENT_TAG"
-          elif [ -f VERSION ]; then
-            VERSION=$(cat VERSION | tr -d ' \n')
-            CURRENT_TAG="v${VERSION}"
-            echo "current_tag=$CURRENT_TAG" >> $GITHUB_OUTPUT
-            echo "Current version from VERSION file: $CURRENT_TAG"
           else
-            CURRENT_TAG="v1.0.0"
+            echo "tag_exists=false" >> $GITHUB_OUTPUT
+            # No tags exist, use VERSION file or default to 1.0.0
+            if [ -f VERSION ]; then
+              VERSION=$(cat VERSION | tr -d ' \n')
+              CURRENT_TAG="v${VERSION}"
+            else
+              CURRENT_TAG="v1.0.0"
+            fi
             echo "current_tag=$CURRENT_TAG" >> $GITHUB_OUTPUT
-            echo "No version found, starting at: $CURRENT_TAG"
+            echo "No tags exist, will create initial version: $CURRENT_TAG"
           fi
 
       - name: Calculate next version
         id: next_version
         run: |
+          TAG_EXISTS="${{ steps.current_version.outputs.tag_exists }}"
           CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
           
-          # Remove 'v' prefix if present
-          CURRENT_VERSION="${CURRENT_TAG#v}"
-          
-          # If no version exists (v0.0.0), start at 1.0.0
-          if [ "$CURRENT_VERSION" = "0.0.0" ]; then
-            NEXT_VERSION="1.0.0"
+          # If no tags exist, create the initial version (1.0.0)
+          if [ "$TAG_EXISTS" = "false" ]; then
+            # Remove 'v' prefix if present
+            CURRENT_VERSION="${CURRENT_TAG#v}"
+            NEXT_VERSION="$CURRENT_VERSION"
             BUMP_TYPE="initial"
+            echo "Creating initial version: v$NEXT_VERSION"
           else
-            # Parse version components
+            # Tags exist, calculate bump based on commits since last tag
+            CURRENT_VERSION="${CURRENT_TAG#v}"
             IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
             
-            # Get commits since last tag (or recent commits if no tag)
-            if [ "$CURRENT_TAG" != "v0.0.0" ] && git rev-parse "$CURRENT_TAG" >/dev/null 2>&1; then
-              COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"%s" 2>/dev/null)
-            else
-              COMMITS=$(git log --pretty=format:"%s" -n 50)
+            # Get commits since last tag
+            COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"%s" 2>/dev/null)
+            
+            if [ -z "$COMMITS" ]; then
+              echo "No commits since last tag, skipping release"
+              echo "skip=true" >> $GITHUB_OUTPUT
+              exit 0
             fi
             
             # Check for breaking changes (BREAKING CHANGE, feat!, or major: in commit)
@@ -91,6 +102,7 @@ jobs:
             fi
             
             NEXT_VERSION="$MAJOR.$MINOR.$PATCH"
+            echo "Bumping version from $CURRENT_VERSION to $NEXT_VERSION ($BUMP_TYPE bump)"
           fi
           
           echo "next_version=$NEXT_VERSION" >> $GITHUB_OUTPUT
@@ -115,17 +127,29 @@ jobs:
         if: steps.next_version.outputs.skip != 'true' && steps.check_tag.outputs.exists != 'true'
         run: |
           NEXT_TAG="v${{ steps.next_version.outputs.next_version }}"
+          BUMP_TYPE="${{ steps.next_version.outputs.bump_type }}"
+          CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
+          
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "$NEXT_TAG" -m "Release $NEXT_TAG
-
-          ${{ steps.next_version.outputs.bump_type }} version bump
           
-          Changes since ${{ steps.current_version.outputs.current_tag }}:
-          $(git log ${CURRENT_TAG}..HEAD --pretty=format:'- %s' 2>/dev/null || echo '- Initial release')"
+          # Create tag message
+          if [ "$BUMP_TYPE" = "initial" ]; then
+            TAG_MESSAGE="Release $NEXT_TAG
+
+          Initial release"
+          else
+            TAG_MESSAGE="Release $NEXT_TAG
+
+          $BUMP_TYPE version bump
+          
+          Changes since $CURRENT_TAG:
+          $(git log ${CURRENT_TAG}..HEAD --pretty=format:'- %s' 2>/dev/null)"
+          fi
+          
+          git tag -a "$NEXT_TAG" -m "$TAG_MESSAGE"
           git push origin "$NEXT_TAG"
-        env:
-          CURRENT_TAG: ${{ steps.current_version.outputs.current_tag }}
+          echo "Tag $NEXT_TAG pushed successfully"
 
       - name: Create GitHub Release
         if: steps.next_version.outputs.skip != 'true' && steps.check_tag.outputs.exists != 'true'
