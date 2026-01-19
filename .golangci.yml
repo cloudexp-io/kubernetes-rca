@@ -90,6 +90,8 @@ linters:
           disabled: false
     govet:
       enable-all: true
+      disable:
+        - fieldalignment  # Disable fieldalignment - micro-optimization with negligible impact. See docs/GOVET_FIELDALIGNMENT_ANALYSIS.md
     lll:
       line-length: 120
     misspell:

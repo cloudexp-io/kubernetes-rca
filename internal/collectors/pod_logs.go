@@ -683,7 +683,6 @@ func selectLogLines(redactedLines []logLineWithTimestamp, maxBytes int) (selecte
 					}
 					selectedLines = append(selectedLines, line)
 					currentSize = len(line.content) + 1
-					errorCount++
 				}
 				break
 			}

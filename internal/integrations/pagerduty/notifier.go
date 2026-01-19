@@ -236,11 +236,11 @@ func (n *PagerDutyNotifier) buildEventPayload(incident *v1alpha1.Incident, event
 				"namespace": incident.Spec.Scope.Namespace,
 			},
 		}
-		var err error
-		detailsJSON, err = json.Marshal(details)
+		// Re-marshal truncated details to verify size (but we use details map, not JSON)
+		_, err = json.Marshal(details)
 		if err != nil {
-			// If marshal fails, return empty details (fallback)
-			detailsJSON = []byte("{}")
+			// If marshal fails, use empty details (fallback)
+			details = map[string]interface{}{}
 		}
 	}
 
