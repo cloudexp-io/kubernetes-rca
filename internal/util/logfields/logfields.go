@@ -1,9 +1,10 @@
 package logfields
 
 import (
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
 // StandardFields contains the standard log fields that should be included in every log line.

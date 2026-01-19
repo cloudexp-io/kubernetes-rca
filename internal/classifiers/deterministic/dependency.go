@@ -49,7 +49,7 @@ func ClassifyDependencyUnavailable(eventSummary *v1alpha1.EventSummary, logSumma
 }
 
 // checkLogKeyLines checks key lines for dependency-related errors.
-func checkLogKeyLines(keyLines []string, confidence float64, evidence []string) (float64, []string) {
+func checkLogKeyLines(keyLines []string, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
 	for _, keyLine := range keyLines {
 		if !containsDependencyKeywords(keyLine) {
 			continue
@@ -66,31 +66,43 @@ func checkLogKeyLines(keyLines []string, confidence float64, evidence []string) 
 }
 
 // checkKeyLinePatterns checks a key line for various dependency error patterns.
-func checkKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) (float64, string) {
-	evidence := "logSummary.keyLines:" + keyLine
+func checkKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) (confidence float64, evidence string) {
+	confidence = currentConfidence
+	evidence = ""
+	evidenceBase := "logSummary.keyLines:" + keyLine
 
 	// High confidence signals (0.85)
 	if isConnectionRefusedOrReset(lineLower) {
-		return maxConfidence(currentConfidence, 0.85), evidence
+		confidence = maxConfidence(currentConfidence, 0.85)
+		evidence = evidenceBase
+		return
 	}
 	if isDNSFailure(lineLower) {
-		return maxConfidence(currentConfidence, 0.85), evidence
+		confidence = maxConfidence(currentConfidence, 0.85)
+		evidence = evidenceBase
+		return
 	}
 	if isHostResolutionError(lineLower) {
-		return maxConfidence(currentConfidence, 0.85), evidence
+		confidence = maxConfidence(currentConfidence, 0.85)
+		evidence = evidenceBase
+		return
 	}
 
 	// Medium-high confidence (0.8)
 	if isConnectionTimeout(lineLower) {
-		return maxConfidence(currentConfidence, 0.8), evidence
+		confidence = maxConfidence(currentConfidence, 0.8)
+		evidence = evidenceBase
+		return
 	}
 
 	// Medium confidence (0.75)
 	if isServiceUnavailable(lineLower) {
-		return maxConfidence(currentConfidence, 0.75), evidence
+		confidence = maxConfidence(currentConfidence, 0.75)
+		evidence = evidenceBase
+		return
 	}
 
-	return currentConfidence, ""
+	return
 }
 
 // isConnectionRefusedOrReset checks if the line indicates connection refused or reset.
@@ -119,35 +131,45 @@ func isServiceUnavailable(lineLower string) bool {
 }
 
 // checkLogExcerpts checks log excerpts for dependency-related errors.
-func checkLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (float64, []string) {
+func checkLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+	newConfidence = confidence
+	newEvidence = evidence
 	for i, excerpt := range excerpts {
 		if !containsDependencyKeywords(excerpt.Content) {
 			continue
 		}
 
 		contentLower := toLower(excerpt.Content)
-		newConfidence, ev := checkExcerptPatterns(i, contentLower, confidence)
-		if newConfidence > confidence {
-			confidence = newConfidence
-			evidence = append(evidence, ev)
+		updatedConfidence, ev := checkExcerptPatterns(i, contentLower, newConfidence)
+		if updatedConfidence > newConfidence {
+			newConfidence = updatedConfidence
+			newEvidence = append(newEvidence, ev)
 		}
 	}
-	return confidence, evidence
+	return
 }
 
 // checkExcerptPatterns checks an excerpt for dependency error patterns.
-func checkExcerptPatterns(index int, contentLower string, currentConfidence float64) (float64, string) {
+func checkExcerptPatterns(index int, contentLower string, currentConfidence float64) (confidence float64, evidence string) {
+	confidence = currentConfidence
+	evidence = ""
+	evidenceBase := fmt.Sprintf("logSummary.excerpts[%d]:content", index)
+
 	if contains(contentLower, "connection refused") || contains(contentLower, "connection reset") {
-		return maxConfidence(currentConfidence, 0.8), fmt.Sprintf("logSummary.excerpts[%d]:content", index)
+		confidence = maxConfidence(currentConfidence, 0.8)
+		evidence = evidenceBase
+		return
 	}
 	if contains(contentLower, "dns") && (contains(contentLower, "fail") || contains(contentLower, "error")) {
-		return maxConfidence(currentConfidence, 0.8), fmt.Sprintf("logSummary.excerpts[%d]:content", index)
+		confidence = maxConfidence(currentConfidence, 0.8)
+		evidence = evidenceBase
+		return
 	}
-	return currentConfidence, ""
+	return
 }
 
 // checkEvents checks events for network-related issues.
-func checkEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (float64, []string) {
+func checkEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
 	for _, event := range events {
 		msg := event.Message
 		reason := event.Reason

@@ -8,10 +8,6 @@ import (
 	"os"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/ai"
-	"github.com/aimarjs/kubernetes-rca/internal/config"
-	"github.com/aimarjs/kubernetes-rca/internal/worker"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -22,6 +18,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/ai"
+	"github.com/aimarjs/kubernetes-rca/internal/config"
+	"github.com/aimarjs/kubernetes-rca/internal/worker"
 )
 
 const (
@@ -54,11 +55,7 @@ func main() {
 }
 
 // setupFlags parses command-line flags and returns manager configuration.
-func setupFlags() (string, string, bool) {
-	var metricsAddr string
-	var enableLeaderElection bool
-	var probeAddr string
-
+func setupFlags() (metricsAddr, probeAddr string, enableLeaderElection bool) {
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metric endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
 	flag.BoolVar(&enableLeaderElection, "leader-elect", false, "Enable leader election for controller manager. Enabling this will ensure there is only one active controller manager.")
@@ -68,7 +65,7 @@ func setupFlags() (string, string, bool) {
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
-	return metricsAddr, probeAddr, enableLeaderElection
+	return
 }
 
 // createManager creates and returns the controller manager.

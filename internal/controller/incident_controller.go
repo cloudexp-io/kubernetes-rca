@@ -8,10 +8,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/config"
-	"github.com/aimarjs/kubernetes-rca/internal/metrics"
-	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
 	"github.com/go-logr/logr"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -23,6 +19,11 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/config"
+	"github.com/aimarjs/kubernetes-rca/internal/metrics"
+	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
 )
 
 const (

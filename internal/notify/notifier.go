@@ -4,8 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
 // Notifier defines the interface for notification delivery.

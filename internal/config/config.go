@@ -352,37 +352,37 @@ func loadNotifierConfig(cfg *Config) {
 }
 
 // parseInt64FromEnv parses an int64 from an environment variable value with minimum validation.
-func parseInt64FromEnv(envName, val string, min int64) (int64, error) {
+func parseInt64FromEnv(envName, val string, minVal int64) (int64, error) {
 	parsed, err := strconv.ParseInt(val, 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("invalid %s %q: %w", envName, val, err)
 	}
-	if parsed < min {
-		return 0, fmt.Errorf("%s must be >= %d, got %d", envName, min, parsed)
+	if parsed < minVal {
+		return 0, fmt.Errorf("%s must be >= %d, got %d", envName, minVal, parsed)
 	}
 	return parsed, nil
 }
 
 // parseIntFromEnv parses an int from an environment variable value with minimum validation.
-func parseIntFromEnv(envName, val string, min int) (int, error) {
+func parseIntFromEnv(envName, val string, minVal int) (int, error) {
 	parsed, err := strconv.Atoi(val)
 	if err != nil {
 		return 0, fmt.Errorf("invalid %s %q: %w", envName, val, err)
 	}
-	if parsed < min {
-		return 0, fmt.Errorf("%s must be >= %d, got %d", envName, min, parsed)
+	if parsed < minVal {
+		return 0, fmt.Errorf("%s must be >= %d, got %d", envName, minVal, parsed)
 	}
 	return parsed, nil
 }
 
 // parseFloat64FromEnv parses a float64 from an environment variable value with range validation.
-func parseFloat64FromEnv(envName, val string, min, max float64) (float64, error) {
+func parseFloat64FromEnv(envName, val string, minVal, maxVal float64) (float64, error) {
 	parsed, err := strconv.ParseFloat(val, 64)
 	if err != nil {
 		return 0, fmt.Errorf("invalid %s %q: %w", envName, val, err)
 	}
-	if parsed < min || parsed > max {
-		return 0, fmt.Errorf("%s must be between %f and %f, got %f", envName, min, max, parsed)
+	if parsed < minVal || parsed > maxVal {
+		return 0, fmt.Errorf("%s must be between %f and %f, got %f", envName, minVal, maxVal, parsed)
 	}
 	return parsed, nil
 }

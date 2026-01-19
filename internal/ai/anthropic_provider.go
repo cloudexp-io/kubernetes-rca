@@ -8,9 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/anthropics/anthropic-sdk-go/option"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
 // AnthropicProvider implements the Provider interface using Anthropic's Claude API.

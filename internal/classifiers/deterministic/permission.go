@@ -53,7 +53,7 @@ func ClassifyPermissionDenied(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 }
 
 // checkPermissionEvents checks events for permission-related errors.
-func checkPermissionEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (float64, []string) {
+func checkPermissionEvents(events []v1alpha1.EventEntry, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
 	for _, event := range events {
 		msg := event.Message
 		reason := event.Reason
@@ -83,7 +83,7 @@ func checkPermissionEvents(events []v1alpha1.EventEntry, confidence float64, evi
 }
 
 // checkPermissionLogKeyLines checks key lines for permission-related errors.
-func checkPermissionLogKeyLines(keyLines []string, confidence float64, evidence []string) (float64, []string) {
+func checkPermissionLogKeyLines(keyLines []string, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
 	for _, keyLine := range keyLines {
 		if !containsPermissionKeywords(keyLine) {
 			continue
@@ -105,7 +105,7 @@ func checkPermissionLogKeyLines(keyLines []string, confidence float64, evidence 
 }
 
 // checkPermissionLogExcerpts checks log excerpts for permission-related errors.
-func checkPermissionLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (float64, []string) {
+func checkPermissionLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
 	for i, excerpt := range excerpts {
 		if !containsPermissionKeywords(excerpt.Content) {
 			continue
@@ -127,7 +127,7 @@ func checkPermissionLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float
 }
 
 // checkPermissionPodSnapshot checks pod snapshot for permission-related config errors.
-func checkPermissionPodSnapshot(podSnapshot *v1alpha1.PodSnapshot, confidence float64, evidence []string) (float64, []string) {
+func checkPermissionPodSnapshot(podSnapshot *v1alpha1.PodSnapshot, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
 	// If pod never reached running state and we have permission signals, increase confidence
 	if len(evidence) > 0 && podSnapshot.TerminationReason == "CreateContainerConfigError" {
 		if confidence < 0.9 {

@@ -5,10 +5,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
 // CollectEvents collects recent Kubernetes events related to the incident.
@@ -109,8 +110,8 @@ func sortEventsByTimestamp(relevantEvents []corev1.Event) {
 }
 
 // convertEventsToEntries converts events to EventEntry and collects normalized reasons.
-func convertEventsToEntries(relevantEvents []corev1.Event) ([]v1alpha1.EventEntry, []string) {
-	eventEntries := make([]v1alpha1.EventEntry, 0, len(relevantEvents))
+func convertEventsToEntries(relevantEvents []corev1.Event) (eventEntries []v1alpha1.EventEntry, normalizedReasons []string) {
+	eventEntries = make([]v1alpha1.EventEntry, 0, len(relevantEvents))
 	reasonsSet := make(map[string]bool)
 
 	for i := range relevantEvents {
@@ -144,11 +145,11 @@ func convertEventsToEntries(relevantEvents []corev1.Event) ([]v1alpha1.EventEntr
 	}
 
 	// Build normalized reasons list
-	normalizedReasons := make([]string, 0, len(reasonsSet))
+	normalizedReasons = make([]string, 0, len(reasonsSet))
 	for reason := range reasonsSet {
 		normalizedReasons = append(normalizedReasons, reason)
 	}
 	sort.Strings(normalizedReasons)
 
-	return eventEntries, normalizedReasons
+	return
 }

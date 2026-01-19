@@ -4,12 +4,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
 // RoutingRule defines a routing rule for notifications.

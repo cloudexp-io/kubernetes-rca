@@ -11,12 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/metrics"
-	"github.com/aimarjs/kubernetes-rca/internal/notify"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/metrics"
+	"github.com/aimarjs/kubernetes-rca/internal/notify"
 )
 
 const (

@@ -9,8 +9,9 @@ import (
 	"time"
 
 	"cloud.google.com/go/vertexai/genai"
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	"google.golang.org/api/option"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
 
 // VertexClaudeProvider implements the Provider interface using Google Cloud Vertex AI with Claude.

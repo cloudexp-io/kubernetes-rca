@@ -53,69 +53,85 @@ func ClassifyApplicationCrash(podSnapshot *v1alpha1.PodSnapshot, eventSummary *v
 }
 
 // checkExitCode checks for non-zero exit codes indicating application crash.
-func checkExitCode(podSnapshot *v1alpha1.PodSnapshot, confidence float64, evidence []string) (float64, []string) {
+func checkExitCode(podSnapshot *v1alpha1.PodSnapshot, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+	newConfidence = confidence
+	newEvidence = evidence
 	exitCode := *podSnapshot.ExitCode
 	// Exit code 137 is OOMKilled (handled separately)
 	// Exit code 0 is normal termination
 	// Other non-zero exit codes indicate application crash
 	if exitCode == 0 || exitCode == 137 {
-		return confidence, evidence
+		return
 	}
 
 	// Check termination reason - if it's not a Kubernetes kill, it's likely an app crash
 	if podSnapshot.TerminationReason == "" || podSnapshot.TerminationReason == "Error" {
-		confidence = 0.9
-		evidence = append(evidence, fmt.Sprintf("podSnapshot.exitCode=%d", exitCode))
+		newConfidence = 0.9
+		newEvidence = append(newEvidence, fmt.Sprintf("podSnapshot.exitCode=%d", exitCode))
 		if podSnapshot.TerminationReason != "" {
-			evidence = append(evidence, "podSnapshot.terminationReason="+podSnapshot.TerminationReason)
+			newEvidence = append(newEvidence, "podSnapshot.terminationReason="+podSnapshot.TerminationReason)
 		}
 	} else {
 		// If termination reason exists but exit code is non-zero, medium confidence
-		confidence = 0.7
-		evidence = append(evidence,
+		newConfidence = 0.7
+		newEvidence = append(newEvidence,
 			fmt.Sprintf("podSnapshot.exitCode=%d", exitCode),
 			"podSnapshot.terminationReason="+podSnapshot.TerminationReason)
 	}
-	return confidence, evidence
+	return
 }
 
 // checkCrashLogKeyLines checks key lines for crash indicators.
-func checkCrashLogKeyLines(keyLines []string, confidence float64, evidence []string) (float64, []string) {
+func checkCrashLogKeyLines(keyLines []string, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+	newConfidence = confidence
+	newEvidence = evidence
 	for _, keyLine := range keyLines {
 		if !containsCrashKeywords(keyLine) {
 			continue
 		}
 
 		lineLower := toLower(keyLine)
-		newConfidence, ev := checkCrashKeyLinePatterns(keyLine, lineLower, confidence)
-		if newConfidence > confidence {
-			confidence = newConfidence
-			evidence = append(evidence, ev)
+		updatedConfidence, ev := checkCrashKeyLinePatterns(keyLine, lineLower, newConfidence)
+		if updatedConfidence > newConfidence {
+			newConfidence = updatedConfidence
+			newEvidence = append(newEvidence, ev)
 		}
 	}
-	return confidence, evidence
+	return
 }
 
 // checkCrashKeyLinePatterns checks a key line for crash patterns.
-func checkCrashKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) (float64, string) {
+func checkCrashKeyLinePatterns(keyLine, lineLower string, currentConfidence float64) (confidence float64, evidence string) {
+	confidence = currentConfidence
+	evidence = ""
 	// High confidence: explicit crash indicators
 	if contains(lineLower, "panic") || contains(lineLower, "fatal") {
-		return maxConfidence(currentConfidence, 0.95), "logSummary.keyLines:" + keyLine
+		confidence = maxConfidence(currentConfidence, 0.95)
+		evidence = "logSummary.keyLines:" + keyLine
+		return
 	}
 	if contains(lineLower, "stack trace") || contains(lineLower, "traceback") || contains(lineLower, "backtrace") {
-		return maxConfidence(currentConfidence, 0.9), "logSummary.keyLines:" + keyLine
+		confidence = maxConfidence(currentConfidence, 0.9)
+		evidence = "logSummary.keyLines:" + keyLine
+		return
 	}
 	if contains(lineLower, "exception") && contains(lineLower, "unhandled") {
-		return maxConfidence(currentConfidence, 0.9), "logSummary.keyLines:" + keyLine
+		confidence = maxConfidence(currentConfidence, 0.9)
+		evidence = "logSummary.keyLines:" + keyLine
+		return
 	}
 	if contains(lineLower, "crash") || contains(lineLower, "crashed") {
-		return maxConfidence(currentConfidence, 0.85), "logSummary.keyLines:" + keyLine
+		confidence = maxConfidence(currentConfidence, 0.85)
+		evidence = "logSummary.keyLines:" + keyLine
+		return
 	}
-	return currentConfidence, ""
+	return
 }
 
 // checkCrashLogExcerpts checks log excerpts for crash patterns.
-func checkCrashLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (float64, []string) {
+func checkCrashLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, evidence []string) (newConfidence float64, newEvidence []string) {
+	newConfidence = confidence
+	newEvidence = evidence
 	for i, excerpt := range excerpts {
 		if !containsCrashKeywords(excerpt.Content) {
 			continue
@@ -123,13 +139,13 @@ func checkCrashLogExcerpts(excerpts []v1alpha1.LogExcerpt, confidence float64, e
 
 		contentLower := toLower(excerpt.Content)
 		if contains(contentLower, "panic") || contains(contentLower, "fatal") || contains(contentLower, "stack trace") {
-			if confidence < 0.85 {
-				confidence = 0.85
+			if newConfidence < 0.85 {
+				newConfidence = 0.85
 			}
-			evidence = append(evidence, fmt.Sprintf("logSummary.excerpts[%d]:content", i))
+			newEvidence = append(newEvidence, fmt.Sprintf("logSummary.excerpts[%d]:content", i))
 		}
 	}
-	return confidence, evidence
+	return
 }
 
 // containsCrashKeywords checks if a string contains crash-related keywords.

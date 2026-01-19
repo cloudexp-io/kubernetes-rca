@@ -9,11 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/ai"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+
+	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/aimarjs/kubernetes-rca/internal/ai"
 )
 
 // LogCollectionConfig configures log collection behavior.
@@ -578,10 +579,10 @@ func parseLogLines(content string) []logLineWithTimestamp {
 }
 
 // deduplicateLogLines deduplicates log lines by content.
-func deduplicateLogLines(parsedLines []logLineWithTimestamp) ([]logLineWithTimestamp, map[string]int) {
+func deduplicateLogLines(parsedLines []logLineWithTimestamp) (deduplicated []logLineWithTimestamp, duplicateCounts map[string]int) {
 	seen := make(map[string]bool)
-	deduplicated := make([]logLineWithTimestamp, 0, len(parsedLines))
-	duplicateCounts := make(map[string]int)
+	deduplicated = make([]logLineWithTimestamp, 0, len(parsedLines))
+	duplicateCounts = make(map[string]int)
 
 	for _, line := range parsedLines {
 		contentKey := strings.TrimSpace(line.content)
@@ -596,7 +597,7 @@ func deduplicateLogLines(parsedLines []logLineWithTimestamp) ([]logLineWithTimes
 		}
 	}
 
-	return deduplicated, duplicateCounts
+	return
 }
 
 // applyRedactionToLines applies redaction to log lines.
@@ -660,9 +661,9 @@ func buildLogOutput(selectedLines []logLineWithTimestamp, duplicateCounts map[st
 }
 
 // selectLogLines selects log lines within byte cap, prioritizing errors.
-func selectLogLines(redactedLines []logLineWithTimestamp, maxBytes int) ([]logLineWithTimestamp, int) {
-	selectedLines := make([]logLineWithTimestamp, 0)
-	currentSize := 0
+func selectLogLines(redactedLines []logLineWithTimestamp, maxBytes int) (selectedLines []logLineWithTimestamp, currentSize int) {
+	selectedLines = make([]logLineWithTimestamp, 0)
+	currentSize = 0
 	errorCount := 0
 
 	// First pass: select all error lines (they're sorted first)
@@ -702,5 +703,5 @@ func selectLogLines(redactedLines []logLineWithTimestamp, maxBytes int) ([]logLi
 		currentSize += lineSize
 	}
 
-	return selectedLines, currentSize
+	return
 }
