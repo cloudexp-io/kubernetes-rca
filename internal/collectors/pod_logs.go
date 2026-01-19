@@ -256,7 +256,7 @@ func collectPostStartLogs(
 
 // splitIntoExcerpts splits log content into LogExcerpt entries.
 // Each excerpt should be bounded (max ~131KB per the API definition, but we'll use smaller chunks).
-func splitIntoExcerpts(content string, referenceTime time.Time) []v1alpha1.LogExcerpt {
+func splitIntoExcerpts(content string, referenceTime time.Time) []v1alpha1.LogExcerpt { //nolint:unused // Used in tests
 	// Split by lines
 	lines := strings.Split(content, "\n")
 	if len(lines) == 0 {

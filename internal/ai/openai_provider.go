@@ -10,7 +10,6 @@ import (
 	"github.com/openai/openai-go"
 	"github.com/openai/openai-go/option"
 	openaiParam "github.com/openai/openai-go/packages/param"
-	"github.com/openai/openai-go/shared"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 )
@@ -166,7 +165,7 @@ func (p *OpenAIProvider) callOpenAIAPI(ctx context.Context, systemPrompt, userPr
 
 	// Create chat completion parameters
 	params := openai.ChatCompletionNewParams{
-		Model:    shared.ChatModel(p.model),
+		Model:    p.model,
 		Messages: messages,
 		// Note: JSON response format can be set via ResponseFormat field
 		// but we'll rely on the prompt to request JSON output for compatibility

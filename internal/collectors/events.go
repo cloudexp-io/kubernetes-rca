@@ -70,7 +70,8 @@ func CollectEvents(
 		}
 
 		// Check if event is within time window
-		if eventTime.Time.Before(windowStart.Time) || eventTime.Time.After(windowEnd.Time) {
+		// Skip if eventTime is before windowStart or after windowEnd
+		if !windowStart.Before(&eventTime) || windowEnd.Before(&eventTime) {
 			continue
 		}
 
@@ -128,7 +129,7 @@ func convertEventsToEntries(
 	for i := range relevantEvents {
 		event := &relevantEvents[i]
 		entry := v1alpha1.EventEntry{
-			Type:   string(event.Type),
+			Type:   event.Type,
 			Reason: event.Reason,
 		}
 
@@ -140,7 +141,7 @@ func convertEventsToEntries(
 		entry.Message = msg
 
 		if event.Count > 0 {
-			count := int32(event.Count)
+			count := event.Count
 			entry.Count = &count
 		}
 

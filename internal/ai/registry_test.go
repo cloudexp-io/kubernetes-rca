@@ -2,80 +2,14 @@ package ai
 
 import (
 	"context"
-	"fmt"
 	"testing"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
-
-// mockProvider is a test implementation of Provider for integration testing.
-type mockProvider struct {
-	name            string
-	shouldFail      bool
-	failError       error
-	response        *RCAResult
-	callCount       int
-	timeoutDuration time.Duration
-}
-
-func (m *mockProvider) Analyze(ctx context.Context, evidence *v1alpha1.EvidenceSnapshot) (*RCAResult, error) {
-	m.callCount++
-	if m.shouldFail {
-		if m.failError != nil {
-			return nil, m.failError
-		}
-		return nil, fmt.Errorf("mock provider %s failed", m.name)
-	}
-	if m.timeoutDuration > 0 {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(m.timeoutDuration):
-			return nil, context.DeadlineExceeded
-		}
-	}
-	if m.response != nil {
-		return m.response, nil
-	}
-	// Default response
-	return &RCAResult{
-		Summary:           "Mock analysis result",
-		PrimaryCategory:   "Unknown",
-		Severity:          "Warning",
-		Confidence:        0.5,
-		TopEvidence:       []EvidenceItem{},
-		Hypotheses:        []Hypothesis{},
-		Limitations:       []string{},
-		FollowUpQuestions: []string{},
-	}, nil
-}
-
-// mockProviderFactory creates mock providers for testing.
-type mockProviderFactory struct {
-	providers map[string]*mockProvider
-}
-
-func newMockProviderFactory() *mockProviderFactory {
-	return &mockProviderFactory{
-		providers: make(map[string]*mockProvider),
-	}
-}
-
-func (f *mockProviderFactory) registerProvider(name string, provider *mockProvider) {
-	f.providers[name] = provider
-}
-
-func (f *mockProviderFactory) createProvider(name string) (Provider, error) {
-	if provider, ok := f.providers[name]; ok {
-		return provider, nil
-	}
-	return nil, fmt.Errorf("unknown provider: %s", name)
-}
 
 func TestRegistry_CreateProvider_Vertex(t *testing.T) {
 	ctx := context.Background()

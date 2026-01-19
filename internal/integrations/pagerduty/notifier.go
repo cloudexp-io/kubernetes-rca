@@ -86,7 +86,7 @@ func NewNotifier(
 }
 
 // setAPIURL sets the API URL (for testing only).
-func (n *Notifier) setAPIURL(url string) {
+func (n *Notifier) setAPIURL(url string) { //nolint:unused // Used in tests
 	n.apiURL = url
 }
 
@@ -225,7 +225,6 @@ func (n *Notifier) buildEventPayload(
 	incident *v1alpha1.Incident,
 	eventAction, routingKey, dedupKey string,
 ) (*pagerDutyEvent, error) {
-
 	// Build summary (bounded)
 	summary := n.buildSummary(incident)
 	if len(summary) > maxSummaryLength {

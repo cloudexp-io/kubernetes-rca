@@ -46,8 +46,7 @@ func CollectPodSnapshot(
 		if containerStatus.LastTerminationState.Terminated != nil {
 			terminated := containerStatus.LastTerminationState.Terminated
 			snapshot.TerminationReason = terminated.Reason
-			exitCode := int32(terminated.ExitCode)
-			snapshot.ExitCode = &exitCode
+			snapshot.ExitCode = &terminated.ExitCode
 			if !terminated.FinishedAt.IsZero() {
 				snapshot.FinishedAt = &metav1.Time{Time: terminated.FinishedAt.Time}
 			}
@@ -92,24 +91,19 @@ func probeConfigFromK8s(probe *corev1.Probe) *v1alpha1.ProbeConfig {
 	}
 
 	if probe.InitialDelaySeconds > 0 {
-		val := int32(probe.InitialDelaySeconds)
-		cfg.InitialDelaySeconds = &val
+		cfg.InitialDelaySeconds = &probe.InitialDelaySeconds
 	}
 	if probe.PeriodSeconds > 0 {
-		val := int32(probe.PeriodSeconds)
-		cfg.PeriodSeconds = &val
+		cfg.PeriodSeconds = &probe.PeriodSeconds
 	}
 	if probe.TimeoutSeconds > 0 {
-		val := int32(probe.TimeoutSeconds)
-		cfg.TimeoutSeconds = &val
+		cfg.TimeoutSeconds = &probe.TimeoutSeconds
 	}
 	if probe.SuccessThreshold > 0 {
-		val := int32(probe.SuccessThreshold)
-		cfg.SuccessThreshold = &val
+		cfg.SuccessThreshold = &probe.SuccessThreshold
 	}
 	if probe.FailureThreshold > 0 {
-		val := int32(probe.FailureThreshold)
-		cfg.FailureThreshold = &val
+		cfg.FailureThreshold = &probe.FailureThreshold
 	}
 
 	return cfg

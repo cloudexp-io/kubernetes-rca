@@ -469,8 +469,9 @@ func TestTruncateEvidenceForBudget_LogExcerptTruncation(t *testing.T) {
 			t.Errorf("Log excerpt should be truncated: original=%d, truncated=%d", originalSize, truncatedSize)
 		}
 		// Truncated content should have truncation marker
-		if truncatedSize > 0 && !contains(truncated.LogSummary.Excerpts[0].Content, "truncated") {
-			// Not a hard requirement, but good practice
+		// Not a hard requirement, but good practice
+		if truncatedSize > 0 {
+			_ = contains(truncated.LogSummary.Excerpts[0].Content, "truncated")
 		}
 	}
 }

@@ -440,6 +440,7 @@ func TestInt64Ptr(t *testing.T) {
 	ptr := int64Ptr(val)
 	if ptr == nil {
 		t.Error("int64Ptr() returned nil")
+		return
 	}
 	if *ptr != val {
 		t.Errorf("int64Ptr() = %d, want %d", *ptr, val)

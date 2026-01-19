@@ -19,9 +19,6 @@ const (
 	// maxMessageLength is the maximum length of a Slack message (4000 characters).
 	// We use a conservative limit to ensure messages are scannable.
 	maxMessageLength = 3500
-
-	// slackAPIURL is the Slack webhook API endpoint.
-	slackAPIURL = "https://hooks.slack.com/services"
 )
 
 // Notifier implements the notify.Notifier interface for Slack.
@@ -393,24 +390,6 @@ func (n *Notifier) getSeverityEmoji(incident *v1alpha1.Incident) string {
 		return ":information_source:"
 	default:
 		return ":question:"
-	}
-}
-
-// getSeverityColor returns a color hex code based on severity (for attachments, if used).
-func (n *Notifier) getSeverityColor(incident *v1alpha1.Incident) string {
-	if incident.Status.Classification == nil {
-		return "#808080" // Gray
-	}
-
-	switch incident.Status.Classification.Severity {
-	case "Critical":
-		return "#FF0000" // Red
-	case "Warning":
-		return "#FFA500" // Orange
-	case "Info":
-		return "#36A64F" // Green
-	default:
-		return "#808080" // Gray
 	}
 }
 
