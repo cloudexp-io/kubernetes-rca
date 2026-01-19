@@ -16,11 +16,15 @@ spec:
     shortNames:
     - inc
     singular: incident
+  preserveUnknownFields: false
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
     - jsonPath: .status.summary.state
       name: State
+      type: string
+    - jsonPath: .spec.workloadRef.name
+      name: Workload
       type: string
     - jsonPath: .status.classification.category
       name: Category
@@ -28,6 +32,12 @@ spec:
     - jsonPath: .status.classification.severity
       name: Severity
       type: string
+    - jsonPath: .status.classification.confidence
+      name: Confidence
+      type: number
+    - jsonPath: .status.summary.lastObservedAt
+      name: LastObserved
+      type: date
     - jsonPath: .metadata.creationTimestamp
       name: Age
       type: date
@@ -238,10 +248,9 @@ spec:
                     - Unknown
                     type: string
                   confidence:
-                    description: Confidence is a value between 0.0 and 1.0 indicating
-                      classification confidence.
-                    maximum: 1
-                    minimum: 0
+                    description: |-
+                      Confidence is a value between 0.0 and 1.0 indicating classification confidence.
+                      Validation is performed in code (see internal/ai/validation.go).
                     type: number
                   primaryEvidence:
                     description: PrimaryEvidence is a list of references into the
@@ -538,10 +547,9 @@ spec:
                     analysis.
                   properties:
                     confidence:
-                      description: Confidence is a value between 0.0 and 1.0 indicating
-                        confidence in this hypothesis.
-                      maximum: 1
-                      minimum: 0
+                      description: |-
+                        Confidence is a value between 0.0 and 1.0 indicating confidence in this hypothesis.
+                        Validation is performed in code (see internal/ai/validation.go).
                       type: number
                     description:
                       description: Description is a detailed description of the hypothesis
@@ -625,6 +633,12 @@ spec:
                       description: Target is the target identifier (e.g., Slack channel
                         name, PagerDuty service ID).
                       minLength: 1
+                      type: string
+                    threadTs:
+                      description: |-
+                        ThreadTS is the Slack thread timestamp (ts) for the root message.
+                        This is used to ensure all updates for an incident reply in the same thread.
+                        Only populated for Slack notifications.
                       type: string
                   required:
                   - notifierType
