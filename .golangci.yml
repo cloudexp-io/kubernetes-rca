@@ -6,6 +6,14 @@ run:
   timeout: 5m
   tests: false
 
+output:
+  formats:
+    text:
+      path: stdout
+      colors: true
+      print-issued-lines: true
+      print-linter-name: true
+
 formatters:
   enable:
     - gofmt
