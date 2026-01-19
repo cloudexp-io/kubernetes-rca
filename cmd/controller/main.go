@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"github.com/prometheus/client_golang/prometheus"
-	"github.com/prometheus/client_golang/prometheus/collectors"
+	dto "github.com/prometheus/client_model/go"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -37,45 +37,60 @@ func setupScheme() {
 	utilruntime.Must(v1alpha1.AddToScheme(scheme))
 }
 
-// filterVerboseMetrics reduces metrics verbosity by unregistering the default
-// verbose Go collector. This removes detailed Go runtime metrics (go_cpu_classes_*,
-// go_gc_heap_*, go_memory_classes_*, go_godebug_*, etc.) while keeping essential
-// metrics like controller_runtime_*, workqueue_*, and process_* metrics.
-func filterVerboseMetrics() {
-	// Gather all registered metrics to find Go collectors
-	reg := prometheus.DefaultRegisterer
-	if registry, ok := reg.(*prometheus.Registry); ok {
-		metricFamilies, err := registry.Gather()
-		if err != nil {
-			return
-		}
+// filteredGatherer wraps a prometheus.Gatherer and filters out verbose metrics
+type filteredGatherer struct {
+	gatherer prometheus.Gatherer
+}
 
-		// Find and unregister Go collectors by checking metric names
-		hasGoMetrics := false
-		for _, mf := range metricFamilies {
-			name := mf.GetName()
-			if strings.HasPrefix(name, "go_") || strings.HasPrefix(name, "certwatcher_") {
-				hasGoMetrics = true
+func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
+	metricFamilies, err := fg.gatherer.Gather()
+	if err != nil {
+		return nil, err
+	}
+
+	// Filter out verbose Go runtime metrics
+	filtered := make([]*dto.MetricFamily, 0, len(metricFamilies))
+	verbosePrefixes := []string{
+		"go_cpu_classes_",
+		"go_gc_heap_allocs_by_size_",
+		"go_gc_heap_frees_by_size_",
+		"go_gc_scan_",
+		"go_godebug_non_default_behavior_",
+		"go_memory_classes_",
+		"go_memstats_",
+		"go_sched_latencies_",
+		"go_sched_pauses_",
+		"certwatcher_",
+	}
+
+	for _, mf := range metricFamilies {
+		name := mf.GetName()
+		shouldFilter := false
+		for _, prefix := range verbosePrefixes {
+			if strings.HasPrefix(name, prefix) {
+				shouldFilter = true
 				break
 			}
 		}
-
-		// If Go metrics are present, try to unregister the collector
-		if hasGoMetrics {
-			// Try multiple times with different collector instances
-			// The collector might be registered with different options
-			for i := 0; i < 3; i++ {
-				goCollector := collectors.NewGoCollector()
-				if prometheus.Unregister(goCollector) {
-					setupLog.Info("Unregistered verbose Go runtime metrics collector")
-					break
-				}
-			}
+		if !shouldFilter {
+			filtered = append(filtered, mf)
 		}
-	} else {
-		// Fallback: try to unregister a new collector instance
-		goCollector := collectors.NewGoCollector()
-		_ = prometheus.Unregister(goCollector)
+	}
+
+	return filtered, nil
+}
+
+// filterVerboseMetrics reduces metrics verbosity by wrapping the default gatherer
+// with a filtered gatherer that excludes verbose Go runtime metrics.
+func filterVerboseMetrics() {
+	// Get the default registry
+	reg := prometheus.DefaultRegisterer
+	if registry, ok := reg.(*prometheus.Registry); ok {
+		// Wrap the registry's gatherer with our filtered gatherer
+		filtered := &filteredGatherer{gatherer: registry}
+		// Replace the default gatherer
+		prometheus.DefaultGatherer = filtered
+		setupLog.Info("Filtered verbose Go runtime metrics from output")
 	}
 }
 
