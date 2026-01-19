@@ -2,11 +2,15 @@
 package main
 
 import (
+	"context"
 	"flag"
+	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	dto "github.com/prometheus/client_model/go"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
@@ -14,6 +18,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+	"sigs.k8s.io/controller-runtime/pkg/metrics"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
@@ -37,7 +42,7 @@ func setupScheme() {
 	utilruntime.Must(v1alpha1.AddToScheme(scheme))
 }
 
-// filteredGatherer wraps a prometheus.Gatherer and filters out verbose metrics
+// filteredGatherer wraps a prometheus.Gatherer and only includes application-specific metrics
 type filteredGatherer struct {
 	gatherer prometheus.Gatherer
 }
@@ -48,31 +53,29 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 		return nil, err
 	}
 
-	// Filter out verbose Go runtime metrics
-	filtered := make([]*dto.MetricFamily, 0, len(metricFamilies))
-	verbosePrefixes := []string{
-		"go_cpu_classes_",
-		"go_gc_heap_allocs_by_size_",
-		"go_gc_heap_frees_by_size_",
-		"go_gc_scan_",
-		"go_godebug_non_default_behavior_",
-		"go_memory_classes_",
-		"go_memstats_",
-		"go_sched_latencies_",
-		"go_sched_pauses_",
-		"certwatcher_",
+	// Only include metrics we care about: incidents, AI, notifications, and essential controller metrics
+	allowedPrefixes := []string{
+		"incidents_",           // incidents_created_total, incidents_analyzed_total
+		"ai_",                  // ai_calls_total, ai_call_failures_total, ai_latency_seconds
+		"evidence_collection_", // evidence_collection_failures_total
+		"incident_processing_", // incident_processing_duration_seconds
+		"notifications_",       // notifications_sent_total, notifications_failed_total
+		"controller_runtime_",  // Essential controller-runtime metrics
+		"workqueue_",           // Essential workqueue metrics
+		"process_",             // Essential process metrics (CPU, memory, etc.)
 	}
 
+	filtered := make([]*dto.MetricFamily, 0, len(metricFamilies))
 	for _, mf := range metricFamilies {
 		name := mf.GetName()
-		shouldFilter := false
-		for _, prefix := range verbosePrefixes {
+		shouldInclude := false
+		for _, prefix := range allowedPrefixes {
 			if strings.HasPrefix(name, prefix) {
-				shouldFilter = true
+				shouldInclude = true
 				break
 			}
 		}
-		if !shouldFilter {
+		if shouldInclude {
 			filtered = append(filtered, mf)
 		}
 	}
@@ -80,18 +83,48 @@ func (fg *filteredGatherer) Gather() ([]*dto.MetricFamily, error) {
 	return filtered, nil
 }
 
-// filterVerboseMetrics reduces metrics verbosity by wrapping the default gatherer
-// with a filtered gatherer that excludes verbose Go runtime metrics.
-func filterVerboseMetrics() {
-	// Get the default registry
-	reg := prometheus.DefaultRegisterer
-	if registry, ok := reg.(*prometheus.Registry); ok {
-		// Wrap the registry's gatherer with our filtered gatherer
-		filtered := &filteredGatherer{gatherer: registry}
-		// Replace the default gatherer
-		prometheus.DefaultGatherer = filtered
-		setupLog.Info("Filtered verbose Go runtime metrics from output")
+// startFilteredMetricsServer starts a custom HTTP server with filtered metrics
+func startFilteredMetricsServer(addr string, mgr ctrl.Manager) {
+	// Combine controller-runtime's registry with default gatherer (for process metrics)
+	multiGatherer := prometheus.Gatherers{
+		metrics.Registry,
+		prometheus.DefaultGatherer,
 	}
+
+	// Wrap with our filtered gatherer
+	filtered := &filteredGatherer{gatherer: multiGatherer}
+
+	// Create HTTP handler with filtered metrics
+	handler := promhttp.HandlerFor(filtered, promhttp.HandlerOpts{})
+
+	// Create HTTP server
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", handler)
+
+	server := &http.Server{
+		Addr:    addr,
+		Handler: mux,
+	}
+
+	// Start server in a goroutine
+	go func() {
+		setupLog.Info("Starting filtered metrics server", "address", addr)
+		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			setupLog.Error(err, "metrics server error")
+			os.Exit(1)
+		}
+	}()
+
+	// Gracefully shutdown when context is cancelled
+	go func() {
+		ctx := ctrl.SetupSignalHandler()
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			setupLog.Error(err, "error shutting down metrics server")
+		}
+	}()
 }
 
 func main() {
@@ -120,10 +153,12 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Disable controller-runtime's built-in metrics server
+	// We'll create our own filtered metrics server instead
 	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Scheme: scheme,
 		Metrics: metricsserver.Options{
-			BindAddress: metricsAddr,
+			BindAddress: "0", // Disable built-in metrics server
 		},
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
@@ -134,9 +169,8 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Filter out verbose Go runtime metrics after manager is created
-	// (controller-runtime may register collectors during manager creation)
-	filterVerboseMetrics()
+	// Create our own filtered metrics HTTP server
+	startFilteredMetricsServer(metricsAddr, mgr)
 
 	if err = (&controller.PodReconciler{
 		Client: mgr.GetClient(),
