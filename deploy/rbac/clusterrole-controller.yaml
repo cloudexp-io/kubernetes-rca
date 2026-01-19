@@ -13,12 +13,12 @@ rules:
     verbs: ["get", "list", "watch"]
 
   # Read ReplicaSets to resolve workload owner (Deployment -> ReplicaSet -> Pod chain)
-  # Only need 'get' for specific ReplicaSet lookups, not list/watch
+  # Controller-runtime needs list/watch for cache initialization
   # Note: This could be namespaced, but using cluster-scoped for simplicity
   # since pods can be in any namespace
   - apiGroups: ["apps"]
     resources: ["replicasets"]
-    verbs: ["get"]
+    verbs: ["get", "list", "watch"]
 
   # Manage Incident CRs (namespaced resource, but cluster-scoped permission needed
   # because controller processes pods across multiple TARGET_NAMESPACES)

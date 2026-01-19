@@ -18,6 +18,13 @@ spec:
         - name: controller
           image: ghcr.io/aimarjs/kubernetes-rca-controller:latest
           imagePullPolicy: Always
+          ports:
+            - name: metrics
+              containerPort: 8080
+              protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
           args: []
           env:
             - name: DEDUPE_WINDOW_SECONDS
@@ -31,6 +38,14 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: 8081
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
           livenessProbe:
             httpGet:
               path: /healthz

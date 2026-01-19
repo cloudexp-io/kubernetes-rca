@@ -18,6 +18,13 @@ spec:
         - name: worker
           image: ghcr.io/aimarjs/kubernetes-rca-worker:latest
           imagePullPolicy: Always
+          ports:
+            - name: metrics
+              containerPort: 8080
+              protocol: TCP
+            - name: health
+              containerPort: 8081
+              protocol: TCP
           env:
             - name: AI_ENABLED
               value: "true"
