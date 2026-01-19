@@ -4,6 +4,16 @@ on:
   push:
     tags:
       - "v*.*.*"
+  workflow_run:
+    workflows: ["Release"]
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag to build (e.g., 1.0.0 or v1.0.0)'
+        required: true
+        type: string
 
 env:
   REGISTRY: ghcr.io
@@ -12,6 +22,11 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    # Only run if release workflow succeeded, or on tag push, or manual trigger
+    if: |
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      github.event_name == 'workflow_dispatch'
     permissions:
       contents: read
       packages: write
@@ -23,6 +38,49 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          # For workflow_run, use the commit from release workflow
+          # For manual/workflow_dispatch, checkout main first, then we'll checkout the tag
+          # For tag push, use the tag directly
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+          fetch-depth: 0
+
+      - name: Determine version tag
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            # Manual trigger - use provided version
+            VERSION="${{ github.event.inputs.version }}"
+            # Remove 'v' prefix if present, then add it back
+            VERSION="${VERSION#v}"
+            TAG="v${VERSION}"
+            echo "Manual build for tag: $TAG"
+            # Checkout the tag if it exists
+            if git rev-parse "$TAG" >/dev/null 2>&1; then
+              git checkout "$TAG"
+            else
+              echo "Warning: Tag $TAG does not exist, building from current commit"
+            fi
+          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+            # Triggered by release workflow - get the latest tag
+            git fetch --tags
+            TAG=$(git tag --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+            if [ -z "$TAG" ]; then
+              echo "Error: No version tag found"
+              exit 1
+            fi
+            echo "Building for latest tag: $TAG"
+            git checkout "$TAG"
+          else
+            # Tag push - use the pushed tag (already checked out)
+            TAG="${GITHUB_REF#refs/tags/}"
+            echo "Building for pushed tag: $TAG"
+          fi
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          # Extract version without 'v' prefix
+          VERSION="${TAG#v}"
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Building version: $VERSION (tag: $TAG)"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -34,16 +92,34 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract metadata (tags, labels) for Docker
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-            type=raw,value=latest
+      - name: Parse version components and build tags
+        id: tags
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          
+          # Build tags list
+          TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${{ steps.version.outputs.tag }}"
+          TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$VERSION"
+          TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR.$MINOR"
+          TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR"
+          
+          # Add latest only for tag pushes
+          if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
+          fi
+          
+          # Output as multiline string
+          echo "tags<<EOF" >> $GITHUB_OUTPUT
+          echo "$TAGS" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          
+          echo "Generated tags:"
+          echo "$TAGS"
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v5
@@ -51,11 +127,13 @@ jobs:
           context: .
           file: ./cmd/${{ matrix.component }}/Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ steps.tags.outputs.tags }}
           cache-from: type=gha,scope=${{ matrix.component }}
           cache-to: type=gha,mode=max,scope=${{ matrix.component }}
           platforms: linux/amd64
 
       - name: Image digest
-        run: 'echo "Image built: ${{ steps.meta.outputs.tags }}"'
+        run: |
+          echo "Images built and pushed:"
+          echo "  - ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${{ steps.version.outputs.tag }}"
+          echo "  - ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${{ steps.version.outputs.version }}"
