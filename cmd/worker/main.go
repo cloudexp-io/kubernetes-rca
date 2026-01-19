@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -37,6 +38,12 @@ const (
 var (
 	scheme   = runtime.NewScheme()
 	setupLog = ctrl.Log.WithName("setup")
+	
+	// Version information set at build time via -ldflags
+	// Example: go build -ldflags "-X main.version=1.0.0 -X main.gitCommit=abc123"
+	version   = "dev"
+	gitCommit = "unknown"
+	buildDate = "unknown"
 )
 
 func setupScheme() {
@@ -49,20 +56,53 @@ func setupScheme() {
 // go_gc_heap_*, go_memory_classes_*, go_godebug_*, etc.) while keeping essential
 // metrics like controller_runtime_*, workqueue_*, and process_* metrics.
 func filterVerboseMetrics() {
-	// The Go collector is registered automatically by the Prometheus client library.
-	// Try to unregister it. If it returns false, the collector may not be registered yet.
-	goCollector := collectors.NewGoCollector()
-	_ = prometheus.Unregister(goCollector)
+	// Gather all registered metrics to find Go collectors
+	reg := prometheus.DefaultRegisterer
+	if registry, ok := reg.(*prometheus.Registry); ok {
+		metricFamilies, err := registry.Gather()
+		if err != nil {
+			return
+		}
+		
+		// Find and unregister Go collectors by checking metric names
+		hasGoMetrics := false
+		for _, mf := range metricFamilies {
+			name := mf.GetName()
+			if strings.HasPrefix(name, "go_") || strings.HasPrefix(name, "certwatcher_") {
+				hasGoMetrics = true
+				break
+			}
+		}
+		
+		// If Go metrics are present, try to unregister the collector
+		if hasGoMetrics {
+			// Try multiple times with different collector instances
+			// The collector might be registered with different options
+			for i := 0; i < 3; i++ {
+				goCollector := collectors.NewGoCollector()
+				if prometheus.Unregister(goCollector) {
+					setupLog.Info("Unregistered verbose Go runtime metrics collector")
+					break
+				}
+			}
+		}
+	} else {
+		// Fallback: try to unregister a new collector instance
+		goCollector := collectors.NewGoCollector()
+		_ = prometheus.Unregister(goCollector)
+	}
 }
 
 func main() {
 	setupScheme()
 
-	// Filter out verbose Go runtime metrics to reduce metrics verbosity
-	filterVerboseMetrics()
-
 	metricsAddr, probeAddr, enableLeaderElection := setupFlags()
 	mgr := createManager(metricsAddr, probeAddr, enableLeaderElection)
+	
+	// Filter out verbose Go runtime metrics after manager is created
+	// (controller-runtime may register collectors during manager creation)
+	filterVerboseMetrics()
+	
 	clientset := createClientset(mgr)
 	cfg := loadConfig()
 	analyzer := createAnalyzer(mgr, clientset, cfg)
@@ -180,7 +220,11 @@ func setupHealthChecks(mgr ctrl.Manager, clientset *kubernetes.Clientset, cfg *c
 
 // startManager starts the controller manager.
 func startManager(mgr ctrl.Manager) {
-	setupLog.Info("starting worker manager")
+	setupLog.Info("starting worker manager",
+		"version", version,
+		"gitCommit", gitCommit,
+		"buildDate", buildDate,
+	)
 	if err := mgr.Start(ctrl.SetupSignalHandler()); err != nil {
 		setupLog.Error(err, "problem running manager")
 		os.Exit(1)
