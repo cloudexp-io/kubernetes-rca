@@ -106,7 +106,7 @@ func (r *Registry) CreateProvider(ctx context.Context, req *ProviderRequest) (Pr
 
 	switch req.Provider {
 	case "vertex":
-		return r.createVertexProvider(ctx, req, baseConfig)
+		return r.createVertexProvider(req, baseConfig)
 	case "openai":
 		return r.createOpenAIProvider(ctx, req, baseConfig)
 	case "anthropic":
@@ -118,7 +118,6 @@ func (r *Registry) CreateProvider(ctx context.Context, req *ProviderRequest) (Pr
 
 // createVertexProvider creates a Vertex AI provider using Workload Identity.
 func (r *Registry) createVertexProvider(
-	ctx context.Context,
 	req *ProviderRequest,
 	baseConfig *ProviderConfig,
 ) (Provider, error) {

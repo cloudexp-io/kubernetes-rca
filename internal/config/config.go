@@ -153,9 +153,7 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
-	if err := loadAIConfig(cfg); err != nil {
-		return nil, err
-	}
+	loadAIConfig(cfg)
 
 	if err := loadWorkerConfig(cfg); err != nil {
 		return nil, err
@@ -179,7 +177,7 @@ func Load() (*Config, error) {
 func loadBasicConfig(cfg *Config) error {
 	// Parse dedupe window
 	if val := os.Getenv("DEDUPE_WINDOW_SECONDS"); val != "" {
-		seconds, err := parseInt64FromEnv("DEDUPE_WINDOW_SECONDS", val, 0)
+		seconds, err := parseInt64FromEnv("DEDUPE_WINDOW_SECONDS", val)
 		if err != nil {
 			return err
 		}
@@ -209,7 +207,7 @@ func loadBasicConfig(cfg *Config) error {
 }
 
 // loadAIConfig loads AI-related configuration.
-func loadAIConfig(cfg *Config) error {
+func loadAIConfig(cfg *Config) {
 	// AI Provider configuration
 	if val := os.Getenv("AI_PROVIDER"); val != "" {
 		cfg.AIProvider = val
@@ -237,8 +235,6 @@ func loadAIConfig(cfg *Config) error {
 	} else {
 		cfg.AIModel = getDefaultModel(cfg.AIProvider)
 	}
-
-	return nil
 }
 
 // getDefaultModel returns the default model for a given provider.
@@ -259,7 +255,7 @@ func getDefaultModel(provider string) string {
 func loadWorkerConfig(cfg *Config) error {
 	// Worker configuration
 	if val := os.Getenv("WORKER_MAX_INCIDENT_AGE_SECONDS"); val != "" {
-		seconds, err := parseInt64FromEnv("WORKER_MAX_INCIDENT_AGE_SECONDS", val, 0)
+		seconds, err := parseInt64FromEnv("WORKER_MAX_INCIDENT_AGE_SECONDS", val)
 		if err != nil {
 			return err
 		}
@@ -286,7 +282,7 @@ func loadWorkerConfig(cfg *Config) error {
 // loadEvidenceCaps loads evidence caps configuration.
 func loadEvidenceCaps(cfg *Config) error {
 	if val := os.Getenv("EVIDENCE_EVENT_TIME_WINDOW_SECONDS"); val != "" {
-		seconds, err := parseInt64FromEnv("EVIDENCE_EVENT_TIME_WINDOW_SECONDS", val, 0)
+		seconds, err := parseInt64FromEnv("EVIDENCE_EVENT_TIME_WINDOW_SECONDS", val)
 		if err != nil {
 			return err
 		}
@@ -302,7 +298,7 @@ func loadEvidenceCaps(cfg *Config) error {
 	}
 
 	if val := os.Getenv("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS"); val != "" {
-		seconds, err := parseInt64FromEnv("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS", val, 0)
+		seconds, err := parseInt64FromEnv("EVIDENCE_LOG_PRE_CRASH_WINDOW_SECONDS", val)
 		if err != nil {
 			return err
 		}
@@ -318,7 +314,7 @@ func loadEvidenceCaps(cfg *Config) error {
 	}
 
 	if val := os.Getenv("EVIDENCE_LOG_POST_START_WINDOW_SECONDS"); val != "" {
-		seconds, err := parseInt64FromEnv("EVIDENCE_LOG_POST_START_WINDOW_SECONDS", val, 0)
+		seconds, err := parseInt64FromEnv("EVIDENCE_LOG_POST_START_WINDOW_SECONDS", val)
 		if err != nil {
 			return err
 		}
@@ -353,13 +349,13 @@ func loadNotifierConfig(cfg *Config) {
 }
 
 // parseInt64FromEnv parses an int64 from an environment variable value with minimum validation.
-func parseInt64FromEnv(envName, val string, minVal int64) (int64, error) {
+func parseInt64FromEnv(envName, val string) (int64, error) {
 	parsed, err := strconv.ParseInt(val, 10, 64)
 	if err != nil {
 		return 0, fmt.Errorf("invalid %s %q: %w", envName, val, err)
 	}
-	if parsed < minVal {
-		return 0, fmt.Errorf("%s must be >= %d, got %d", envName, minVal, parsed)
+	if parsed < 0 {
+		return 0, fmt.Errorf("%s must be >= 0, got %d", envName, parsed)
 	}
 	return parsed, nil
 }

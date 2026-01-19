@@ -64,17 +64,10 @@ func (n *Notifier) Notify(
 	dedupeFingerprint := n.computeDedupeFingerprint(incident)
 
 	// Build the webhook payload
-	payload, err := n.buildWebhookPayload(incident, dedupeFingerprint, deliveryContext)
-	if err != nil {
-		metrics.RecordNotificationFailed("alertmanager")
-		return &notify.NotificationResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to build webhook payload: %v", err),
-		}, fmt.Errorf("failed to build webhook payload: %w", err)
-	}
+	payload := n.buildWebhookPayload(incident, dedupeFingerprint, deliveryContext)
 
 	// Send the webhook
-	err = n.sendWebhook(ctx, payload)
+	err := n.sendWebhook(ctx, payload)
 	if err != nil {
 		metrics.RecordNotificationFailed("alertmanager")
 		return &notify.NotificationResult{
@@ -118,7 +111,7 @@ func (n *Notifier) buildWebhookPayload(
 	incident *v1alpha1.Incident,
 	fingerprint string,
 	deliveryContext *notify.DeliveryContext,
-) (*alertmanagerWebhookPayload, error) {
+) *alertmanagerWebhookPayload {
 	// Determine alert status
 	alertStatus := "firing"
 	if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {
@@ -174,7 +167,7 @@ func (n *Notifier) buildWebhookPayload(
 		Alerts:            []alertmanagerAlert{alert},
 	}
 
-	return payload, nil
+	return payload
 }
 
 // buildLabels builds Alertmanager labels from an incident.

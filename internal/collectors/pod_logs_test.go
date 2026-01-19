@@ -154,7 +154,7 @@ func TestSplitIntoExcerpts(t *testing.T) {
 	refTime := time.Now()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			excerpts := splitIntoExcerpts(tt.content, refTime, false)
+			excerpts := splitIntoExcerpts(tt.content, refTime)
 			tt.validate(t, excerpts)
 		})
 	}
@@ -164,7 +164,7 @@ func TestSplitIntoExcerpts_Timestamp(t *testing.T) {
 	content := "Line 1\nLine 2"
 	refTime := time.Date(2024, 1, 1, 12, 0, 0, 0, time.UTC)
 
-	excerpts := splitIntoExcerpts(content, refTime, false)
+	excerpts := splitIntoExcerpts(content, refTime)
 	if len(excerpts) == 0 {
 		t.Fatal("splitIntoExcerpts() returned no excerpts")
 	}
@@ -275,7 +275,7 @@ func TestBoundingLogic_LineLimits(t *testing.T) {
 	content := strings.Join(lines, "\n")
 
 	// When split into excerpts, should respect line boundaries
-	excerpts := splitIntoExcerpts(content, time.Now(), false)
+	excerpts := splitIntoExcerpts(content, time.Now())
 
 	// Verify excerpts are created (content is large)
 	if len(excerpts) == 0 {
@@ -359,7 +359,7 @@ func TestSplitIntoExcerpts_ContentPreservation(t *testing.T) {
 	}
 	content := strings.Join(originalLines, "\n")
 
-	excerpts := splitIntoExcerpts(content, time.Now(), false)
+	excerpts := splitIntoExcerpts(content, time.Now())
 
 	// Reconstruct content from excerpts
 	var reconstructed strings.Builder
@@ -390,7 +390,7 @@ func TestBoundingLogic_MultipleExcerpts(t *testing.T) {
 	}
 	content := strings.Join(lines, "\n")
 
-	excerpts := splitIntoExcerpts(content, time.Now(), false)
+	excerpts := splitIntoExcerpts(content, time.Now())
 
 	if len(excerpts) < 2 {
 		t.Errorf("splitIntoExcerpts() count = %d, want >= 2 for large content", len(excerpts))
@@ -454,10 +454,7 @@ func TestByteCapEnforcement(t *testing.T) {
 	// Create content that exceeds the cap
 	largeContent := strings.Repeat("A", maxBytes+500) + "\n" + strings.Repeat("B", 500)
 
-	processed, _, err := processLogsWithSelection(largeContent, maxBytes, config.RedactOptions)
-	if err != nil {
-		t.Fatalf("processLogsWithSelection() error = %v", err)
-	}
+	processed, _ := processLogsWithSelection(largeContent, maxBytes, config.RedactOptions)
 
 	// Verify strict cap enforcement
 	if len(processed) > maxBytes {
@@ -466,10 +463,7 @@ func TestByteCapEnforcement(t *testing.T) {
 
 	// Test with errors - errors should still be prioritized but within cap
 	errorContent := "ERROR: Critical failure occurred\n" + strings.Repeat("INFO: Normal log line\n", 1000)
-	processed, _, err = processLogsWithSelection(errorContent, maxBytes, config.RedactOptions)
-	if err != nil {
-		t.Fatalf("processLogsWithSelection() error = %v", err)
-	}
+	processed, _ = processLogsWithSelection(errorContent, maxBytes, config.RedactOptions)
 
 	if len(processed) > maxBytes {
 		t.Errorf("processLogsWithSelection() with errors length = %d, want <= %d (hard cap)", len(processed), maxBytes)
@@ -493,10 +487,7 @@ func TestDeduplicationNonConsecutive(t *testing.T) {
 2024-01-01T12:00:04Z Line A
 2024-01-01T12:00:05Z Line B`
 
-	processed, _, err := processLogsWithSelection(content, 10000, config.RedactOptions)
-	if err != nil {
-		t.Fatalf("processLogsWithSelection() error = %v", err)
-	}
+	processed, _ := processLogsWithSelection(content, 10000, config.RedactOptions)
 
 	// Count occurrences of each unique line
 	lines := strings.Split(processed, "\n")
@@ -585,10 +576,7 @@ func TestTimestampPreservation(t *testing.T) {
 2024-01-01T12:00:01.234567890Z Line 2
 2024-01-01T12:00:02.345678901Z ERROR: Critical failure`
 
-	_, parsedLines, err := processLogsWithSelection(content, 10000, config.RedactOptions)
-	if err != nil {
-		t.Fatalf("processLogsWithSelection() error = %v", err)
-	}
+	_, parsedLines := processLogsWithSelection(content, 10000, config.RedactOptions)
 
 	if len(parsedLines) == 0 {
 		t.Fatal("processLogsWithSelection() should parse lines with timestamps")
@@ -627,10 +615,7 @@ FATAL: Application crash`
 
 	content := normalLogs + errorLogs
 
-	processed, parsedLines, err := processLogsWithSelection(content, maxBytes, config.RedactOptions)
-	if err != nil {
-		t.Fatalf("processLogsWithSelection() error = %v", err)
-	}
+	processed, parsedLines := processLogsWithSelection(content, maxBytes, config.RedactOptions)
 
 	// Verify errors are present
 	errorCount := 0

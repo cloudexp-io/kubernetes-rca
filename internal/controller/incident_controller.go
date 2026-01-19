@@ -63,20 +63,10 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	}
 
 	// Find the workload owner
-	workloadRef, err := r.findWorkloadOwner(ctx, &pod)
-	if err != nil {
-		logger = logfields.WithPodAndWorkload(logger, &pod, workloadRef, containerName)
-		logger.Error(err, "failed to find workload owner", "pod", pod.Name)
-		return ctrl.Result{}, err
-	}
+	workloadRef := r.findWorkloadOwner(ctx, &pod)
 
 	// Compute incident key
-	incidentKey, err := r.computeIncidentKey(&pod, workloadRef, containerName, triggerType)
-	if err != nil {
-		logger = logfields.WithPodAndWorkload(logger, &pod, workloadRef, containerName)
-		logger.Error(err, "failed to compute incident key", "pod", pod.Name)
-		return ctrl.Result{}, err
-	}
+	incidentKey := r.computeIncidentKey(&pod, workloadRef, containerName, triggerType)
 
 	// Check for existing incident within dedupe window
 	existingIncident, err := r.findExistingIncident(ctx, pod.Namespace, incidentKey)
@@ -97,7 +87,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	if existingIncident != nil {
 		// Update existing incident
 		logger = logfields.WithIncident(logger, existingIncident)
-		if err := r.updateIncident(ctx, existingIncident, &pod, containerName, triggerType, now); err != nil {
+		if err := r.updateIncident(ctx, existingIncident, &pod, containerName, now); err != nil {
 			logger.Error(err, "failed to update incident", "incident", existingIncident.Name, "pod", pod.Name)
 			return ctrl.Result{}, err
 		}
@@ -200,7 +190,7 @@ func (r *PodReconciler) hasRestartIncrement(
 }
 
 // findWorkloadOwner finds the owner workload (Deployment, StatefulSet, etc.) for a pod.
-func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) (v1alpha1.WorkloadReference, error) {
+func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) v1alpha1.WorkloadReference {
 	ref := v1alpha1.WorkloadReference{}
 
 	// Try to find owner through owner references
@@ -215,7 +205,7 @@ func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) 
 						ref.Kind = kindDeployment
 						ref.Name = rsOwnerRef.Name
 						ref.UID = string(rsOwnerRef.UID)
-						return ref, nil
+						return ref
 					}
 				}
 			}
@@ -223,25 +213,25 @@ func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) 
 			ref.Kind = "ReplicaSet"
 			ref.Name = ownerRef.Name
 			ref.UID = string(ownerRef.UID)
-			return ref, nil
+			return ref
 
 		case "StatefulSet":
 			ref.Kind = "StatefulSet"
 			ref.Name = ownerRef.Name
 			ref.UID = string(ownerRef.UID)
-			return ref, nil
+			return ref
 
 		case "DaemonSet":
 			ref.Kind = "DaemonSet"
 			ref.Name = ownerRef.Name
 			ref.UID = string(ownerRef.UID)
-			return ref, nil
+			return ref
 
 		case "Job":
 			ref.Kind = "Job"
 			ref.Name = ownerRef.Name
 			ref.UID = string(ownerRef.UID)
-			return ref, nil
+			return ref
 		}
 	}
 
@@ -250,13 +240,13 @@ func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) 
 	if appName := pod.Labels["app"]; appName != "" {
 		ref.Kind = "Deployment" // Best guess
 		ref.Name = appName
-		return ref, nil
+		return ref
 	}
 
 	// Last resort: use pod name (not ideal but better than nothing)
 	ref.Kind = "Deployment"
 	ref.Name = pod.Name
-	return ref, nil
+	return ref
 }
 
 // computeIncidentKey computes a stable incident key from pod, workload, container, and trigger.
@@ -264,7 +254,7 @@ func (r *PodReconciler) computeIncidentKey(
 	pod *corev1.Pod,
 	workloadRef v1alpha1.WorkloadReference,
 	containerName, triggerType string,
-) (string, error) {
+) string {
 	// Base key components
 	keyParts := []string{
 		pod.Namespace,
@@ -300,7 +290,7 @@ func (r *PodReconciler) computeIncidentKey(
 		keyStr = fmt.Sprintf("%s/%s/%s/%s:%s:%s", keyParts[0], keyParts[1], keyParts[2], keyParts[3], keyParts[4], hashStr)
 	}
 
-	return keyStr, nil
+	return keyStr
 }
 
 // findExistingIncident finds an existing incident with the same key within the dedupe window.
@@ -405,7 +395,7 @@ func (r *PodReconciler) updateIncident(
 	ctx context.Context,
 	incident *v1alpha1.Incident,
 	pod *corev1.Pod,
-	containerName, triggerType string,
+	containerName string,
 	now metav1.Time,
 ) error {
 	// Patch only the status summary fields we changed, and retry on optimistic-lock conflicts.

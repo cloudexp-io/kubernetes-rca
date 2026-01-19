@@ -164,10 +164,7 @@ func collectPreCrashLogs(
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
-	processedContent, parsedLines, err := processLogsWithSelection(logContent, remainingSize, config.RedactOptions)
-	if err != nil {
-		return nil, fmt.Errorf("failed to process logs: %w", err)
-	}
+	processedContent, parsedLines := processLogsWithSelection(logContent, remainingSize, config.RedactOptions)
 
 	if processedContent == "" {
 		return []v1alpha1.LogExcerpt{}, nil
@@ -233,10 +230,7 @@ func collectPostStartLogs(
 		return []v1alpha1.LogExcerpt{}, nil
 	}
 
-	processedContent, parsedLines, err := processLogsWithSelection(logContent, remainingSize, config.RedactOptions)
-	if err != nil {
-		return nil, fmt.Errorf("failed to process logs: %w", err)
-	}
+	processedContent, parsedLines := processLogsWithSelection(logContent, remainingSize, config.RedactOptions)
 
 	if processedContent == "" {
 		return []v1alpha1.LogExcerpt{}, nil
@@ -262,7 +256,7 @@ func collectPostStartLogs(
 
 // splitIntoExcerpts splits log content into LogExcerpt entries.
 // Each excerpt should be bounded (max ~131KB per the API definition, but we'll use smaller chunks).
-func splitIntoExcerpts(content string, referenceTime time.Time, redactionApplied bool) []v1alpha1.LogExcerpt {
+func splitIntoExcerpts(content string, referenceTime time.Time) []v1alpha1.LogExcerpt {
 	// Split by lines
 	lines := strings.Split(content, "\n")
 	if len(lines) == 0 {
@@ -454,7 +448,7 @@ type logLineWithTimestamp struct {
 // parseLogLineWithTimestamp parses a Kubernetes log line with timestamp prefix.
 // Kubernetes logs with Timestamps: true return lines in RFC3339Nano format:
 // "2024-01-01T12:00:00.123456789Z line content"
-func parseLogLineWithTimestamp(line string) (logLineWithTimestamp, error) {
+func parseLogLineWithTimestamp(line string) logLineWithTimestamp {
 	// Kubernetes timestamp format: RFC3339Nano
 	// Try to parse timestamp at the beginning of the line
 	// Common format: "2024-01-01T12:00:00.123456789Z" (30 chars) followed by space
@@ -467,7 +461,7 @@ func parseLogLineWithTimestamp(line string) (logLineWithTimestamp, error) {
 			content:   line,
 			isError:   isErrorLine(line),
 			original:  line,
-		}, nil
+		}
 	}
 
 	// Try to find the timestamp prefix
@@ -480,7 +474,7 @@ func parseLogLineWithTimestamp(line string) (logLineWithTimestamp, error) {
 			content:   line,
 			isError:   isErrorLine(line),
 			original:  line,
-		}, nil
+		}
 	}
 
 	timestampStr := line[:timeEnd]
@@ -503,7 +497,7 @@ func parseLogLineWithTimestamp(line string) (logLineWithTimestamp, error) {
 		content:   content,
 		isError:   isErrorLine(content),
 		original:  line,
-	}, nil
+	}
 }
 
 // isErrorLine checks if a log line contains error patterns.
@@ -540,14 +534,14 @@ func processLogsWithSelection(
 	content string,
 	maxBytes int,
 	redactOptions *ai.RedactOptions,
-) (string, []logLineWithTimestamp, error) {
+) (string, []logLineWithTimestamp) {
 	if content == "" {
-		return "", []logLineWithTimestamp{}, nil
+		return "", []logLineWithTimestamp{}
 	}
 
 	parsedLines := parseLogLines(content)
 	if len(parsedLines) == 0 {
-		return "", []logLineWithTimestamp{}, nil
+		return "", []logLineWithTimestamp{}
 	}
 
 	deduplicated, duplicateCounts := deduplicateLogLines(parsedLines)
@@ -556,7 +550,7 @@ func processLogsWithSelection(
 	selectedLines := selectAndResortLogLines(sortedLines, maxBytes)
 	output := buildLogOutput(selectedLines, duplicateCounts)
 
-	return output, selectedLines, nil
+	return output, selectedLines
 }
 
 // parseLogLines parses log content into lines with timestamps.
@@ -567,10 +561,8 @@ func parseLogLines(content string) []logLineWithTimestamp {
 		if strings.TrimSpace(line) == "" {
 			continue // Skip empty lines
 		}
-		parsed, err := parseLogLineWithTimestamp(line)
-		if err == nil {
-			parsedLines = append(parsedLines, parsed)
-		}
+		parsed := parseLogLineWithTimestamp(line)
+		parsedLines = append(parsedLines, parsed)
 	}
 	return parsedLines
 }

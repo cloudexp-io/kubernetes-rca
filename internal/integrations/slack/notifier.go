@@ -63,14 +63,7 @@ func (n *Notifier) Notify(
 	// (handled in buildMessage). We still send updates, but they'll reply in the same thread.
 
 	// Build the message payload
-	payload, err := n.buildMessage(incident, deliveryContext)
-	if err != nil {
-		metrics.RecordNotificationFailed("slack")
-		return &notify.NotificationResult{
-			Success: false,
-			Error:   fmt.Sprintf("failed to build message: %v", err),
-		}, fmt.Errorf("failed to build message: %w", err)
-	}
+	payload := n.buildMessage(incident, deliveryContext)
 
 	// Send the message
 	// Note: Slack webhook responses don't include the message timestamp (ts),
@@ -122,7 +115,7 @@ func (n *Notifier) Notify(
 func (n *Notifier) buildMessage(
 	incident *v1alpha1.Incident,
 	deliveryContext *notify.DeliveryContext,
-) (*slackPayload, error) {
+) *slackPayload {
 	// Determine if this is a thread reply
 	// Use ThreadTS from ExistingDelivery if available (for thread replies)
 	// Otherwise, leave empty for new root message
@@ -146,7 +139,7 @@ func (n *Notifier) buildMessage(
 		IconEmoji: n.getSeverityEmoji(incident),
 	}
 
-	return payload, nil
+	return payload
 }
 
 // buildMessageText creates a concise text summary of the incident.
