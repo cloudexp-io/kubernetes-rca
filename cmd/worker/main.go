@@ -252,13 +252,28 @@ func createAnalyzer(mgr ctrl.Manager, clientset *kubernetes.Clientset, cfg *conf
 
 // setupController sets up the incident controller.
 func setupController(mgr ctrl.Manager, analyzer *worker.Analyzer, cfg *config.Config) {
+	// Initialize notification manager if notifiers are configured
+	var notificationManager *worker.NotificationManager
+	if len(cfg.Notifiers) > 0 {
+		var err error
+		notificationManager, err = worker.NewNotificationManager(mgr.GetClient(), cfg, mgr.GetScheme())
+		if err != nil {
+			setupLog.Error(err, "unable to create notification manager")
+			// Don't exit - notifications are optional, continue without them
+			setupLog.Info("continuing without notifications")
+		} else {
+			setupLog.Info("notifiers enabled", "notifiers", cfg.Notifiers)
+		}
+	}
+
 	if err := (&worker.IncidentReconciler{
-		Client:           mgr.GetClient(),
-		Scheme:           mgr.GetScheme(),
-		Analyzer:         analyzer,
-		MaxIncidentAge:   cfg.MaxIncidentAge(),
-		TargetNamespaces: cfg.TargetNamespaces,
-		RetryConfig:      worker.DefaultRetryConfig(),
+		Client:              mgr.GetClient(),
+		Scheme:              mgr.GetScheme(),
+		Analyzer:            analyzer,
+		NotificationManager: notificationManager,
+		MaxIncidentAge:      cfg.MaxIncidentAge(),
+		TargetNamespaces:    cfg.TargetNamespaces,
+		RetryConfig:         worker.DefaultRetryConfig(),
 	}).SetupWithManager(mgr, cfg.MaxConcurrentReconciles); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "Incident")
 		os.Exit(1)

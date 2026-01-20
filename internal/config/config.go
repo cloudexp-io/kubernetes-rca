@@ -88,6 +88,17 @@ type Config struct {
 	// AIEnabled controls whether AI-assisted analysis is enabled.
 	// Default: false
 	AIEnabled bool
+
+	// SlackWebhookSecretName is the name of the Kubernetes Secret containing the Slack webhook URL.
+	SlackWebhookSecretName string
+
+	// SlackWebhookSecretNamespace is the namespace containing the Slack webhook Secret.
+	// Defaults to the operator namespace if not specified.
+	SlackWebhookSecretNamespace string
+
+	// SlackWebhookSecretKey is the key within the Secret containing the webhook URL.
+	// Default: "webhook-url"
+	SlackWebhookSecretKey string
 }
 
 // EvidenceCaps configures evidence collection limits.
@@ -345,6 +356,15 @@ func loadNotifierConfig(cfg *Config) {
 	// Notifier selection configuration (comma-separated list)
 	if val := os.Getenv("NOTIFIERS"); val != "" {
 		cfg.Notifiers = parseCommaSeparatedList(val)
+	}
+
+	// Slack webhook configuration
+	cfg.SlackWebhookSecretName = os.Getenv("NOTIFIER_SLACK_WEBHOOK_SECRET_NAME")
+	cfg.SlackWebhookSecretNamespace = os.Getenv("NOTIFIER_SLACK_WEBHOOK_SECRET_NAMESPACE")
+	if val := os.Getenv("NOTIFIER_SLACK_WEBHOOK_SECRET_KEY"); val != "" {
+		cfg.SlackWebhookSecretKey = val
+	} else {
+		cfg.SlackWebhookSecretKey = "webhook-url" // Default
 	}
 }
 

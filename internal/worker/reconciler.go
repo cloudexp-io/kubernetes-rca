@@ -30,11 +30,12 @@ const (
 // IncidentReconciler reconciles Incident objects with Pending state.
 type IncidentReconciler struct {
 	client.Client
-	Scheme           *runtime.Scheme
-	Analyzer         *Analyzer
-	TargetNamespaces []string
-	RetryConfig      RetryConfig
-	MaxIncidentAge   time.Duration
+	Scheme              *runtime.Scheme
+	Analyzer            *Analyzer
+	NotificationManager *NotificationManager
+	TargetNamespaces    []string
+	RetryConfig         RetryConfig
+	MaxIncidentAge      time.Duration
 }
 
 // +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;update;patch
@@ -93,6 +94,26 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 	err := r.Analyzer.Analyze(ctx, &incident)
 	if err != nil {
 		return r.handleAnalysisFailure(ctx, logger, &incident, retryCount, retryConfig, err)
+	}
+
+	// Reload incident to get updated status after analysis
+	if err := r.Get(ctx, req.NamespacedName, &incident); err != nil {
+		logger.Error(err, "failed to reload incident after analysis")
+		return ctrl.Result{}, err
+	}
+
+	// Send notifications if incident is analyzed
+	if incident.Status.Summary.State == v1alpha1.IncidentStateAnalyzed && r.NotificationManager != nil {
+		if notifyErr := r.NotificationManager.SendNotifications(ctx, &incident); notifyErr != nil {
+			logger.Error(notifyErr, "failed to send notifications", "incident", incident.Name)
+			// Don't fail the reconcile if notifications fail - analysis succeeded
+		}
+
+		// Update incident status with notification results
+		if err := r.Status().Update(ctx, &incident); err != nil {
+			logger.Error(err, "failed to update incident status with notifications", "incident", incident.Name)
+			// Non-fatal - notifications were sent, just status update failed
+		}
 	}
 
 	// Success - clear retry annotations
