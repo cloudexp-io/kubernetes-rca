@@ -29,6 +29,10 @@ import (
 
 const (
 	kindDeployment = "Deployment"
+
+	// Trigger types
+	triggerTypeRestart          = "Restart"
+	triggerTypeCrashLoopBackOff = "CrashLoopBackOff"
 )
 
 // PodReconciler reconciles Pod objects and creates/updates Incident resources.
@@ -69,7 +73,9 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	incidentKey := r.computeIncidentKey(&pod, workloadRef, containerName, triggerType)
 
 	// Check for existing incident within dedupe window
-	existingIncident, err := r.findExistingIncident(ctx, pod.Namespace, incidentKey)
+	// First try exact match, then try base key match (for CrashLoopBackOff/Restart normalization)
+	existingIncident, err := r.findExistingIncident(
+		ctx, pod.Namespace, incidentKey, workloadRef, containerName, triggerType)
 	if err != nil {
 		logger = logfields.WithPodAndIncidentKey(logger, &pod, incidentKey, workloadRef, containerName)
 		logger.Error(err, "failed to find existing incident")
@@ -77,7 +83,7 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	}
 
 	// For restart triggers, only create/update if restart count has increased
-	if triggerType == "Restart" {
+	if triggerType == triggerTypeRestart {
 		if !r.hasRestartIncrement(&pod, containerName, existingIncident) {
 			return ctrl.Result{}, nil
 		}
@@ -87,7 +93,23 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	if existingIncident != nil {
 		// Update existing incident
 		logger = logfields.WithIncident(logger, existingIncident)
-		if err := r.updateIncident(ctx, existingIncident, &pod, containerName, now); err != nil {
+
+		// Check if we need to update spec (e.g., trigger type changed from CrashLoopBackOff to Restart)
+		needsSpecUpdate := existingIncident.Spec.IncidentKey != incidentKey
+		if needsSpecUpdate {
+			logger.Info("updating incident key due to trigger type change",
+				"oldKey", existingIncident.Spec.IncidentKey,
+				"newKey", incidentKey,
+				"oldTrigger", existingIncident.Spec.Trigger.Type,
+				"newTrigger", triggerType)
+			// Update the incident key to reflect the current trigger type
+			// This ensures the key accurately represents the current state
+			existingIncident.Spec.IncidentKey = incidentKey
+			existingIncident.Spec.Trigger.Type = triggerType
+			existingIncident.Spec.Trigger.FirstObservedAt = now
+		}
+
+		if err := r.updateIncident(ctx, existingIncident, &pod, containerName, now, needsSpecUpdate); err != nil {
 			logger.Error(err, "failed to update incident", "incident", existingIncident.Name, "pod", pod.Name)
 			return ctrl.Result{}, err
 		}
@@ -117,8 +139,8 @@ func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (shouldProcess bool, t
 		containerStatus := &pod.Status.ContainerStatuses[i]
 		// Check for CrashLoopBackOff (always trigger immediately)
 		if containerStatus.State.Waiting != nil {
-			if containerStatus.State.Waiting.Reason == "CrashLoopBackOff" {
-				return true, "CrashLoopBackOff", containerStatus.Name
+			if containerStatus.State.Waiting.Reason == triggerTypeCrashLoopBackOff {
+				return true, triggerTypeCrashLoopBackOff, containerStatus.Name
 			}
 		}
 
@@ -137,7 +159,7 @@ func (r *PodReconciler) shouldProcessPod(pod *corev1.Pod) (shouldProcess bool, t
 				!containerStatus.LastTerminationState.Terminated.FinishedAt.IsZero() {
 				finishedAt := containerStatus.LastTerminationState.Terminated.FinishedAt.Time
 				if time.Since(finishedAt) <= freshness {
-					return true, "Restart", containerStatus.Name
+					return true, triggerTypeRestart, containerStatus.Name
 				}
 				// Old restart; ignore.
 				continue
@@ -293,7 +315,27 @@ func (r *PodReconciler) computeIncidentKey(
 	return keyStr
 }
 
+// computeBaseIncidentKey computes a normalized base key for the same workload/container,
+// treating CrashLoopBackOff and Restart as equivalent triggers.
+// This is used for deduplication across trigger type changes.
+func (r *PodReconciler) computeBaseIncidentKey(
+	workloadRef v1alpha1.WorkloadReference,
+	containerName, triggerType string,
+) string {
+	// Normalize CrashLoopBackOff and Restart to the same base trigger
+	normalizedTrigger := triggerType
+	if triggerType == triggerTypeCrashLoopBackOff || triggerType == triggerTypeRestart {
+		normalizedTrigger = triggerTypeRestart // Use "Restart" as the normalized form
+	}
+
+	// Base key: namespace/workloadKind/workloadName/containerName:normalizedTrigger
+	// Note: We don't include namespace here since we search within a namespace
+	return fmt.Sprintf("%s/%s/%s:%s", workloadRef.Kind, workloadRef.Name, containerName, normalizedTrigger)
+}
+
 // findExistingIncident finds an existing incident with the same key within the dedupe window.
+// It first tries an exact match by incidentKey, then tries a base key match for the same
+// workload/container (normalizing CrashLoopBackOff and Restart triggers).
 //
 // NOTE: This uses a List call because:
 //   - IncidentKey is in spec, not a label/metadata field, so field selectors don't work
@@ -309,6 +351,8 @@ func (r *PodReconciler) computeIncidentKey(
 func (r *PodReconciler) findExistingIncident(
 	ctx context.Context,
 	namespace, incidentKey string,
+	workloadRef v1alpha1.WorkloadReference,
+	containerName, triggerType string,
 ) (*v1alpha1.Incident, error) {
 	var incidentList v1alpha1.IncidentList
 	// List all incidents in namespace - this is necessary because:
@@ -322,30 +366,44 @@ func (r *PodReconciler) findExistingIncident(
 	window := r.Config.DedupeWindow()
 	now := time.Now()
 
+	// Compute base key for normalized matching (CrashLoopBackOff/Restart)
+	baseKey := r.computeBaseIncidentKey(workloadRef, containerName, triggerType)
+
 	// Iterate through incidents and find matching key within dedupe window
 	// Early termination: stop after finding first match (incident keys should be unique within window)
 	for i := range incidentList.Items {
 		incident := &incidentList.Items[i]
 
-		// Filter by IncidentKey first (most selective filter)
-		if incident.Spec.IncidentKey != incidentKey {
-			continue
-		}
-
-		// Check if incident is within dedupe window
+		// Check if incident is within dedupe window first (avoids parsing keys unnecessarily)
 		dedupeWindow := window
 		if incident.Spec.DedupeWindowSeconds != nil {
 			dedupeWindow = time.Duration(*incident.Spec.DedupeWindowSeconds) * time.Second
 		}
 
-		// Check if the incident was created or last observed within the window
 		incidentTime := incident.CreationTimestamp.Time
 		if incident.Status.Summary.LastObservedAt != nil {
 			incidentTime = incident.Status.Summary.LastObservedAt.Time
 		}
 
-		if now.Sub(incidentTime) <= dedupeWindow {
-			// Found matching incident within window - early return
+		if now.Sub(incidentTime) > dedupeWindow {
+			continue // Skip incidents outside dedupe window
+		}
+
+		// First try exact match by incidentKey
+		if incident.Spec.IncidentKey == incidentKey {
+			return incident, nil
+		}
+
+		// Try base key match for CrashLoopBackOff/Restart normalization
+		// Extract base key from existing incident's key or compute it
+		existingBaseKey := r.computeBaseIncidentKey(
+			incident.Spec.WorkloadRef,
+			incident.Spec.Scope.ContainerName,
+			incident.Spec.Trigger.Type,
+		)
+
+		if existingBaseKey == baseKey {
+			// Found matching incident by base key - return it for update
 			return incident, nil
 		}
 	}
@@ -390,17 +448,91 @@ func (r *PodReconciler) newIncident(
 	return incident
 }
 
+// updateIncidentStatusSummary updates the status summary fields of an incident.
+func (r *PodReconciler) updateIncidentStatusSummary(
+	incident *v1alpha1.Incident,
+	pod *corev1.Pod,
+	containerName string,
+	now metav1.Time,
+) {
+	// Update last observed time
+	incident.Status.Summary.LastObservedAt = &now
+	incident.Status.Summary.LastUpdatedAt = now
+
+	// Add pod to affected pods list if not already present
+	podFound := false
+	for _, affectedPod := range incident.Status.Summary.AffectedPods {
+		if affectedPod == pod.Name {
+			podFound = true
+			break
+		}
+	}
+	if !podFound && len(incident.Status.Summary.AffectedPods) < 20 {
+		incident.Status.Summary.AffectedPods = append(incident.Status.Summary.AffectedPods, pod.Name)
+	}
+
+	// Update restart count delta from container status
+	r.updateRestartCountDelta(incident, pod, containerName)
+
+	// Ensure state is set - initialize to Pending if empty
+	if incident.Status.Summary.State == "" {
+		incident.Status.Summary.State = v1alpha1.IncidentStatePending
+	}
+
+	// Reset state to Pending if it was Resolved (incident reoccurred)
+	if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {
+		incident.Status.Summary.State = v1alpha1.IncidentStatePending
+	}
+}
+
+// updateRestartCountDelta updates the restart count delta from container status.
+func (r *PodReconciler) updateRestartCountDelta(
+	incident *v1alpha1.Incident,
+	pod *corev1.Pod,
+	containerName string,
+) {
+	// Track the maximum restart count seen (delta represents total restarts during this incident)
+	for i := range pod.Status.ContainerStatuses {
+		containerStatus := &pod.Status.ContainerStatuses[i]
+		if containerStatus.Name == containerName {
+			if incident.Status.Summary.RestartCountDelta == nil {
+				delta := containerStatus.RestartCount
+				incident.Status.Summary.RestartCountDelta = &delta
+			} else if containerStatus.RestartCount > *incident.Status.Summary.RestartCountDelta {
+				// Keep the maximum restart count seen
+				*incident.Status.Summary.RestartCountDelta = containerStatus.RestartCount
+			}
+			break
+		}
+	}
+}
+
 // updateIncident updates an existing incident with new information.
+// If updateSpec is true, it also updates the spec fields (IncidentKey, Trigger).
 func (r *PodReconciler) updateIncident(
 	ctx context.Context,
 	incident *v1alpha1.Incident,
 	pod *corev1.Pod,
 	containerName string,
 	now metav1.Time,
+	updateSpec bool,
 ) error {
-	// Patch only the status summary fields we changed, and retry on optimistic-lock conflicts.
-	// This prevents clobbering fields written by the worker (e.g. evidence/classification/ai).
+	// Patch status summary fields we changed, and optionally spec fields.
+	// Retry on optimistic-lock conflicts to prevent clobbering fields written by the worker.
 	key := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
+
+	// Store spec changes before Get() refreshes the object
+	specChanges := struct {
+		IncidentKey          string
+		TriggerType          string
+		TriggerFirstObserved metav1.Time
+	}{}
+	if updateSpec {
+		specChanges.IncidentKey = incident.Spec.IncidentKey
+		specChanges.TriggerType = incident.Spec.Trigger.Type
+		specChanges.TriggerFirstObserved = incident.Spec.Trigger.FirstObservedAt
+	}
+
 	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
 		// Always work from the latest object
 		if err := r.Get(ctx, key, incident); err != nil {
@@ -409,48 +541,27 @@ func (r *PodReconciler) updateIncident(
 
 		base := incident.DeepCopy()
 
-		// Update last observed time
-		incident.Status.Summary.LastObservedAt = &now
-		incident.Status.Summary.LastUpdatedAt = now
+		// Update spec fields if needed (e.g., trigger type changed)
+		if updateSpec {
+			incident.Spec.IncidentKey = specChanges.IncidentKey
+			incident.Spec.Trigger.Type = specChanges.TriggerType
+			incident.Spec.Trigger.FirstObservedAt = specChanges.TriggerFirstObserved
+		}
 
-		// Add pod to affected pods list if not already present
-		podFound := false
-		for _, affectedPod := range incident.Status.Summary.AffectedPods {
-			if affectedPod == pod.Name {
-				podFound = true
-				break
+		// Update status summary
+		r.updateIncidentStatusSummary(incident, pod, containerName, now)
+
+		// Update spec and status separately if spec needs updating
+		if updateSpec {
+			// Update spec using regular Patch (not Status().Patch)
+			if err := r.Patch(ctx, incident, client.MergeFrom(base)); err != nil {
+				return err
 			}
-		}
-		if !podFound && len(incident.Status.Summary.AffectedPods) < 20 {
-			incident.Status.Summary.AffectedPods = append(incident.Status.Summary.AffectedPods, pod.Name)
-		}
-
-		// Update restart count delta from container status
-		// Track the maximum restart count seen (delta represents total restarts during this incident)
-		for i := range pod.Status.ContainerStatuses {
-			containerStatus := &pod.Status.ContainerStatuses[i]
-			if containerStatus.Name == containerName {
-				if incident.Status.Summary.RestartCountDelta == nil {
-					delta := containerStatus.RestartCount
-					incident.Status.Summary.RestartCountDelta = &delta
-				} else if containerStatus.RestartCount > *incident.Status.Summary.RestartCountDelta {
-					// Keep the maximum restart count seen
-					*incident.Status.Summary.RestartCountDelta = containerStatus.RestartCount
-				}
-				break
-			}
+			// Then update status
+			return r.Status().Patch(ctx, incident, client.MergeFrom(base))
 		}
 
-		// Ensure state is set - initialize to Pending if empty
-		if incident.Status.Summary.State == "" {
-			incident.Status.Summary.State = v1alpha1.IncidentStatePending
-		}
-
-		// Reset state to Pending if it was Resolved (incident reoccurred)
-		if incident.Status.Summary.State == v1alpha1.IncidentStateResolved {
-			incident.Status.Summary.State = v1alpha1.IncidentStatePending
-		}
-
+		// Only update status if spec doesn't need updating
 		return r.Status().Patch(ctx, incident, client.MergeFrom(base))
 	})
 }
