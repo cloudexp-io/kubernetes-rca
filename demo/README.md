@@ -243,3 +243,42 @@ kubectl delete namespace demo-oom
 - Check if memory limits are actually being enforced
 - Verify the pod is using the memory limit: `kubectl top pod -n demo-oom`
 - Ensure the cluster has sufficient memory pressure or cgroup limits enabled
+
+### Duplicate Incidents (Fixed)
+
+**Issue (Historical):** Previously, when a pod transitioned between `CrashLoopBackOff` and `Restart` states, the system could create duplicate incidents because these trigger types were treated as different incident keys.
+
+**Fix:** The controller now normalizes `CrashLoopBackOff` and `Restart` triggers to the same base incident key for the same workload/container. This ensures that:
+- Only one incident is created per failure pattern
+- The incident is updated (not duplicated) when the trigger type changes
+- The incident key reflects the current state while maintaining deduplication
+
+**How it works:**
+```go
+// The fix is implemented in internal/controller/incident_controller.go
+// computeBaseIncidentKey() normalizes CrashLoopBackOff and Restart to the same base key
+// findExistingIncident() checks both exact matches and base key matches
+```
+
+**To verify the fix is working:**
+```bash
+# Check that only one incident exists for the demo workload
+kubectl get incidents -n demo-oom
+
+# Verify the incident key shows the current trigger type
+kubectl get incident <incident-name> -n demo-oom -o jsonpath='{.spec.incidentKey}'
+
+# The incident should update (not duplicate) when pod state changes
+```
+
+**If you see duplicate incidents:**
+1. Check controller version - ensure you're running the latest version with the fix
+2. Verify incidents have different incident keys: `kubectl get incidents -n demo-oom -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.incidentKey}{"\n"}{end}'`
+3. Clean up old duplicate incidents manually if needed:
+   ```bash
+   # List all incidents
+   kubectl get incidents -n demo-oom
+   
+   # Delete duplicate incidents (keep the one with the most recent LastObservedAt)
+   kubectl delete incident <duplicate-incident-name> -n demo-oom
+   ```
