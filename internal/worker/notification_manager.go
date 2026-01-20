@@ -20,7 +20,8 @@ import (
 
 // NotificationManager manages notification delivery for incidents.
 type NotificationManager struct {
-	client    client.Client
+	client    client.Client // Cached client for reconciler operations
+	apiReader client.Reader // Non-cached reader for secret access
 	notifiers map[string]notify.Notifier
 	router    *notify.Router
 	config    *config.Config
@@ -29,11 +30,13 @@ type NotificationManager struct {
 // NewNotificationManager creates a new notification manager.
 func NewNotificationManager(
 	k8sClient client.Client,
+	apiReader client.Reader,
 	cfg *config.Config,
 	scheme *runtime.Scheme,
 ) (*NotificationManager, error) {
 	nm := &NotificationManager{
 		client:    k8sClient,
+		apiReader: apiReader,
 		notifiers: make(map[string]notify.Notifier),
 		config:    cfg,
 	}
@@ -131,7 +134,7 @@ func (nm *NotificationManager) loadWebhookURLFromSecret(namespace, secretName, k
 		Name:      secretName,
 	}
 
-	if err := nm.client.Get(context.Background(), secretKey, secret); err != nil {
+	if err := nm.apiReader.Get(context.Background(), secretKey, secret); err != nil {
 		if apierrors.IsNotFound(err) {
 			return "", fmt.Errorf("secret %s/%s not found", namespace, secretName)
 		}

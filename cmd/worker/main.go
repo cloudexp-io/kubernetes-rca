@@ -256,7 +256,13 @@ func setupController(mgr ctrl.Manager, analyzer *worker.Analyzer, cfg *config.Co
 	var notificationManager *worker.NotificationManager
 	if len(cfg.Notifiers) > 0 {
 		var err error
-		notificationManager, err = worker.NewNotificationManager(mgr.GetClient(), cfg, mgr.GetScheme())
+		// Use APIReader (non-cached) for secret access to avoid requiring list permissions
+		notificationManager, err = worker.NewNotificationManager(
+			mgr.GetClient(),
+			mgr.GetAPIReader(),
+			cfg,
+			mgr.GetScheme(),
+		)
 		if err != nil {
 			setupLog.Error(err, "unable to create notification manager")
 			// Don't exit - notifications are optional, continue without them
