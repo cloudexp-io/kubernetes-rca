@@ -381,8 +381,18 @@ func (r *IncidentReconciler) processPendingIncident(
 	}
 
 	// Send notifications if incident is analyzed
-	if incident.Status.Summary.State == v1alpha1.IncidentStateAnalyzed && r.NotificationManager != nil {
-		r.sendNotificationsForAnalyzedIncident(ctx, logger, incident)
+	// Note: We check state after reload to ensure we have the latest status
+	if incident.Status.Summary.State == v1alpha1.IncidentStateAnalyzed {
+		if r.NotificationManager != nil {
+			r.sendNotificationsForAnalyzedIncident(ctx, logger, incident)
+		} else {
+			logger.Info("notification manager not initialized, skipping notifications",
+				"incident", incident.Name)
+		}
+	} else {
+		logger.Info("incident not in Analyzed state, skipping notifications",
+			"incident", incident.Name,
+			"state", incident.Status.Summary.State)
 	}
 
 	// Success - clear retry annotations
@@ -395,21 +405,43 @@ func (r *IncidentReconciler) sendNotificationsForAnalyzedIncident(
 	logger logr.Logger,
 	incident *v1alpha1.Incident,
 ) {
+	logger.Info("attempting to send notifications for analyzed incident",
+		"incident", incident.Name,
+		"state", incident.Status.Summary.State,
+		"hasClassification", incident.Status.Classification != nil)
+
 	if notifyErr := r.NotificationManager.SendNotifications(ctx, incident); notifyErr != nil {
-		logger.Error(notifyErr, "failed to send notifications", "incident", incident.Name)
+		logger.Error(notifyErr, "failed to send notifications",
+			"incident", incident.Name,
+			"error", notifyErr.Error())
 		// Don't fail the reconcile if notifications fail - analysis succeeded
+		// But log it as an error so it's visible
 		return
+	}
+
+	// Reload incident to get updated notification status
+	if err := r.Get(ctx, client.ObjectKeyFromObject(incident), incident); err != nil {
+		logger.Error(err, "failed to reload incident after sending notifications",
+			"incident", incident.Name)
+		// Continue anyway - notifications were sent
 	}
 
 	// Update state to Notified if at least one notification was successfully sent
 	if r.hasSuccessfulNotification(incident) {
 		incident.Status.Summary.State = v1alpha1.IncidentStateNotified
-		logger.Info("incident state updated to Notified", "incident", incident.Name)
+		logger.Info("incident state updated to Notified",
+			"incident", incident.Name,
+			"notificationCount", len(incident.Status.Notifications))
+	} else {
+		logger.Info("no successful notifications found, keeping state as Analyzed",
+			"incident", incident.Name,
+			"notificationCount", len(incident.Status.Notifications))
 	}
 
 	// Update incident status with notification results and state change
 	if err := r.Status().Update(ctx, incident); err != nil {
-		logger.Error(err, "failed to update incident status with notifications", "incident", incident.Name)
+		logger.Error(err, "failed to update incident status with notifications",
+			"incident", incident.Name)
 		// Non-fatal - notifications were sent, just status update failed
 	}
 }

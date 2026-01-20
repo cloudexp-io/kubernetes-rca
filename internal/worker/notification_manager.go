@@ -158,15 +158,18 @@ func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *
 
 	// Only send notifications for analyzed incidents
 	if incident.Status.Summary.State != v1alpha1.IncidentStateAnalyzed {
-		logger.V(1).Info("skipping notification: incident not in Analyzed state",
+		logger.Info("skipping notification: incident not in Analyzed state",
 			"incident", incident.Name,
-			"state", incident.Status.Summary.State)
+			"state", incident.Status.Summary.State,
+			"reason", "state_not_analyzed")
 		return nil
 	}
 
 	// Check if classification exists
 	if incident.Status.Classification == nil {
-		logger.Info("skipping notification: incident has no classification", "incident", incident.Name)
+		logger.Info("skipping notification: incident has no classification",
+			"incident", incident.Name,
+			"reason", "no_classification")
 		return nil
 	}
 
@@ -176,20 +179,27 @@ func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *
 		logger.Info("skipping notification: severity below threshold",
 			"incident", incident.Name,
 			"severity", severity,
-			"threshold", nm.config.SeverityThreshold)
+			"threshold", nm.config.SeverityThreshold,
+			"reason", "severity_below_threshold")
 		return nil
 	}
 
 	// Route notifications
 	decisions, err := nm.router.Route(ctx, incident)
 	if err != nil {
+		logger.Error(err, "failed to route notifications",
+			"incident", incident.Name,
+			"reason", "routing_error")
 		return fmt.Errorf("failed to route notifications: %w", err)
 	}
 
 	logger.Info("routing decisions", "incident", incident.Name, "count", len(decisions), "decisions", decisions)
 
 	if len(decisions) == 0 {
-		logger.Info("no notification routing decisions for incident", "incident", incident.Name)
+		logger.Info("no notification routing decisions for incident",
+			"incident", incident.Name,
+			"reason", "no_routing_decisions",
+			"defaultNotifiers", nm.config.Notifiers)
 		return nil
 	}
 
@@ -220,10 +230,18 @@ func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *
 	// If at least one notification succeeded, we consider notifications sent
 	// The state will be updated to "Notified" by the caller if needed
 	if successCount > 0 {
+		logger.Info("at least one notification succeeded",
+			"incident", incident.Name,
+			"successCount", successCount)
 		return nil // Success
 	}
 
-	// All notifications failed
+	// All notifications failed - log detailed error
+	logger.Error(fmt.Errorf("all %d notification(s) failed", len(decisions)),
+		"all notifications failed",
+		"incident", incident.Name,
+		"totalDecisions", len(decisions),
+		"failureCount", failureCount)
 	return fmt.Errorf("all %d notification(s) failed", len(decisions))
 }
 
@@ -237,7 +255,14 @@ func (nm *NotificationManager) sendNotification(
 
 	notifier, ok := nm.notifiers[decision.NotifierType]
 	if !ok {
-		return fmt.Errorf("notifier %s not initialized", decision.NotifierType)
+		availableNotifiers := nm.getAvailableNotifiers()
+		logger.Error(fmt.Errorf("notifier %s not initialized", decision.NotifierType),
+			"notifier not found",
+			"incident", incident.Name,
+			"notifier", decision.NotifierType,
+			"availableNotifiers", availableNotifiers,
+			"reason", "notifier_not_initialized")
+		return fmt.Errorf("notifier %s not initialized (available: %v)", decision.NotifierType, availableNotifiers)
 	}
 
 	// Compute fingerprint for deduplication
@@ -245,10 +270,12 @@ func (nm *NotificationManager) sendNotification(
 
 	// Check if notification already sent for this fingerprint
 	if HasNotificationForFingerprint(incident, decision.NotifierType, decision.Target, fingerprint) {
-		logger.V(1).Info("notification already sent for this fingerprint",
+		logger.Info("notification already sent for this fingerprint, skipping",
 			"incident", incident.Name,
 			"notifier", decision.NotifierType,
-			"fingerprint", fingerprint)
+			"target", decision.Target,
+			"fingerprint", fingerprint,
+			"reason", "already_sent")
 		return nil
 	}
 
@@ -315,6 +342,15 @@ func (nm *NotificationManager) meetsSeverityThreshold(severity string) bool {
 	}
 
 	return severityLevel >= thresholdLevel
+}
+
+// getAvailableNotifiers returns a list of available notifier types.
+func (nm *NotificationManager) getAvailableNotifiers() []string {
+	notifiers := make([]string, 0, len(nm.notifiers))
+	for k := range nm.notifiers {
+		notifiers = append(notifiers, k)
+	}
+	return notifiers
 }
 
 // findSuccessfulDeliveriesWithThreadTS finds all successful notification deliveries that have ThreadTS.
@@ -442,7 +478,14 @@ func (nm *NotificationManager) sendResolutionNotification(
 
 	notifier, ok := nm.notifiers[decision.NotifierType]
 	if !ok {
-		return fmt.Errorf("notifier %s not initialized", decision.NotifierType)
+		availableNotifiers := nm.getAvailableNotifiers()
+		logger.Error(fmt.Errorf("notifier %s not initialized", decision.NotifierType),
+			"notifier not found for resolution notification",
+			"incident", incident.Name,
+			"notifier", decision.NotifierType,
+			"availableNotifiers", availableNotifiers,
+			"reason", "notifier_not_initialized")
+		return fmt.Errorf("notifier %s not initialized (available: %v)", decision.NotifierType, availableNotifiers)
 	}
 
 	// Create delivery context with ThreadTS for thread reply
