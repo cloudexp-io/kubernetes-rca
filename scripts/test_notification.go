@@ -1,3 +1,4 @@
+// Package main provides a test utility for testing notification sending locally.
 package main
 
 import (
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/scheme"
@@ -20,6 +22,7 @@ import (
 	"github.com/aimarjs/kubernetes-rca/internal/worker"
 )
 
+//nolint:gocyclo,funlen // Test script with complex setup logic
 func main() {
 	if len(os.Args) < 3 {
 		fmt.Fprintf(os.Stderr, "Usage: %s <namespace> <incident-name> [webhook-url]\n", os.Args[0])
@@ -37,7 +40,7 @@ func main() {
 	// Load kubeconfig
 	var kubeconfig *rest.Config
 	var err error
-	
+
 	// Try in-cluster first, then kubeconfig
 	kubeconfig, err = rest.InClusterConfig()
 	if err != nil {
@@ -54,15 +57,15 @@ func main() {
 
 	// Create scheme
 	s := runtime.NewScheme()
-	if err := corev1.AddToScheme(s); err != nil {
+	if err = corev1.AddToScheme(s); err != nil {
 		fmt.Fprintf(os.Stderr, "Error adding corev1 to scheme: %v\n", err)
 		os.Exit(1)
 	}
-	if err := v1alpha1.AddToScheme(s); err != nil {
+	if err = v1alpha1.AddToScheme(s); err != nil {
 		fmt.Fprintf(os.Stderr, "Error adding v1alpha1 to scheme: %v\n", err)
 		os.Exit(1)
 	}
-	if err := scheme.AddToScheme(s); err != nil {
+	if err = scheme.AddToScheme(s); err != nil {
 		fmt.Fprintf(os.Stderr, "Error adding kubernetes scheme: %v\n", err)
 		os.Exit(1)
 	}
@@ -78,7 +81,7 @@ func main() {
 	fmt.Printf("Fetching incident: %s/%s\n", namespace, incidentName)
 	var incident v1alpha1.Incident
 	key := client.ObjectKey{Namespace: namespace, Name: incidentName}
-	if err := k8sClient.Get(context.Background(), key, &incident); err != nil {
+	if err = k8sClient.Get(context.Background(), key, &incident); err != nil {
 		fmt.Fprintf(os.Stderr, "Error getting incident: %v\n", err)
 		os.Exit(1)
 	}
@@ -103,7 +106,7 @@ func main() {
 	if webhookURL != "" {
 		fmt.Printf("\nCreating/updating secret with webhook URL...\n")
 		fmt.Printf("Webhook URL: %s\n", webhookURL)
-		
+
 		// Delete existing secret first to ensure clean update
 		existingSecret := &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{
@@ -111,11 +114,16 @@ func main() {
 				Namespace: "default",
 			},
 		}
-		_ = k8sClient.Delete(context.Background(), existingSecret)
-		
+		if deleteErr := k8sClient.Delete(context.Background(), existingSecret); deleteErr != nil {
+			// Ignore not found errors, but log others
+			if !apierrors.IsNotFound(deleteErr) {
+				fmt.Printf("Warning: Error deleting existing secret: %v\n", deleteErr)
+			}
+		}
+
 		// Wait a moment for deletion
 		time.Sleep(1 * time.Second)
-		
+
 		secret := &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "slack-webhook-test",
@@ -125,17 +133,18 @@ func main() {
 				"webhook-url": webhookURL,
 			},
 		}
-		
+
 		// Create the secret
 		err = k8sClient.Create(context.Background(), secret)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Error creating secret: %v\n", err)
 			os.Exit(1)
 		}
-		
+
 		// Verify it was created correctly
 		verifySecret := &corev1.Secret{}
-		if err := k8sClient.Get(context.Background(), client.ObjectKey{Name: "slack-webhook-test", Namespace: "default"}, verifySecret); err == nil {
+		verifyKey := client.ObjectKey{Name: "slack-webhook-test", Namespace: "default"}
+		if err = k8sClient.Get(context.Background(), verifyKey, verifySecret); err == nil {
 			storedURL := string(verifySecret.Data["webhook-url"])
 			fmt.Printf("Secret verified - stored URL: %s\n", storedURL)
 			if storedURL != webhookURL {
@@ -173,8 +182,12 @@ func main() {
 	fmt.Printf("\n=== Results ===\n")
 	if len(incident.Status.Notifications) > 0 {
 		fmt.Printf("Notifications sent successfully:\n")
-		notificationsJSON, _ := json.MarshalIndent(incident.Status.Notifications, "", "  ")
-		fmt.Println(string(notificationsJSON))
+		notificationsJSON, err := json.MarshalIndent(incident.Status.Notifications, "", "  ")
+		if err != nil {
+			fmt.Printf("Error marshaling notifications: %v\n", err)
+		} else {
+			fmt.Println(string(notificationsJSON))
+		}
 	} else {
 		fmt.Printf("No notifications were sent or recorded\n")
 		fmt.Printf("Check logs above for reasons (severity threshold, routing, etc.)\n")

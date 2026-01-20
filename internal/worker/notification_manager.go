@@ -157,7 +157,9 @@ func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *
 
 	// Only send notifications for analyzed incidents
 	if incident.Status.Summary.State != v1alpha1.IncidentStateAnalyzed {
-		logger.V(1).Info("skipping notification: incident not in Analyzed state", "incident", incident.Name, "state", incident.Status.Summary.State)
+		logger.V(1).Info("skipping notification: incident not in Analyzed state",
+			"incident", incident.Name,
+			"state", incident.Status.Summary.State)
 		return nil
 	}
 

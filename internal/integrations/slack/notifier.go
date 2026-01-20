@@ -414,15 +414,21 @@ func (n *Notifier) sendMessage(ctx context.Context, payload *slackPayload) (*htt
 
 	// Read response body for error details
 	bodyBytes := make([]byte, 1024)
-	nRead, _ := resp.Body.Read(bodyBytes)
-	resp.Body.Close()
+	nRead, readErr := resp.Body.Read(bodyBytes)
+	closeErr := resp.Body.Close()
+	if closeErr != nil && readErr == nil {
+		readErr = closeErr
+	}
 
 	if resp.StatusCode != http.StatusOK {
 		errorMsg := fmt.Sprintf("slack API returned status %d", resp.StatusCode)
 		if nRead > 0 {
 			errorMsg += fmt.Sprintf(": %s", string(bodyBytes[:nRead]))
 		}
-		return nil, fmt.Errorf(errorMsg)
+		if readErr != nil {
+			return nil, fmt.Errorf("%s (read error: %w)", errorMsg, readErr)
+		}
+		return nil, fmt.Errorf("%s", errorMsg)
 	}
 
 	return resp, nil
