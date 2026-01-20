@@ -20,27 +20,35 @@ spec:
           command:
             - /bin/sh
             - -c
-            # Allocate memory aggressively until OOMKilled
-            # Start with 100MB and keep allocating 50MB chunks every second
+            # FIXED VERSION: Simple echo loop that doesn't allocate memory
+            # This allows the pod to run successfully and test resolution detection
+            # Original OOM version is commented below for reference
             - |
-              echo "Starting memory allocation..."
-              python3 << 'EOF'
-              import time
-              chunks = []
-              size_mb = 100
-              try:
-                  while True:
-                      print(f"Allocating {size_mb}MB...")
-                      chunk = bytearray(size_mb * 1024 * 1024)  # Allocate in MB
-                      chunks.append(chunk)
-                      total_allocated = len(chunks) * size_mb
-                      print(f"Total allocated: {total_allocated}MB")
-                      time.sleep(1)
-                      size_mb = 50  # Subsequent chunks are smaller
-              except MemoryError:
-                  print("MemoryError caught, but continuing...")
-                  pass
-              EOF
+              echo "Application started successfully (fixed version)"
+              while true; do
+                echo "Running normally at $(date)"
+                sleep 10
+              done
+            # ORIGINAL OOM VERSION (commented out for testing resolution):
+            # - |
+            #   echo "Starting memory allocation..."
+            #   python3 << 'EOF'
+            #   import time
+            #   chunks = []
+            #   size_mb = 100
+            #   try:
+            #       while True:
+            #           print(f"Allocating {size_mb}MB...")
+            #           chunk = bytearray(size_mb * 1024 * 1024)  # Allocate in MB
+            #           chunks.append(chunk)
+            #           total_allocated = len(chunks) * size_mb
+            #           print(f"Total allocated: {total_allocated}MB")
+            #           time.sleep(1)
+            #           size_mb = 50  # Subsequent chunks are smaller
+            #   except MemoryError:
+            #       print("MemoryError caught, but continuing...")
+            #       pass
+            #   EOF
           resources:
             requests:
               memory: "64Mi"

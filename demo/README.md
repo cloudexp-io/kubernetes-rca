@@ -209,6 +209,52 @@ kubectl get incidents -n demo-oom -o yaml
 kubectl get incidents -n demo-oom -w
 ```
 
+## Testing Resolution Detection
+
+The demo deployment includes a **fixed version** that doesn't OOM, allowing you to test the automatic resolution detection feature.
+
+### How Resolution Detection Works
+
+1. **Deploy the demo** (creates OOM incident):
+   ```bash
+   kubectl apply -k demo/
+   ```
+
+2. **Wait for incident to be created and analyzed**:
+   ```bash
+   # Watch incidents
+   kubectl get incidents -n demo-oom -w
+   ```
+
+3. **The deployment is already fixed** - it runs a simple echo loop instead of allocating memory
+
+4. **Wait for resolution** (15-30 minutes after last failure):
+   - The controller checks when pods are healthy (Ready state)
+   - After cooldown period, incident state changes to `Resolved`
+   - Worker sends resolution notification as thread reply
+
+5. **Verify resolution**:
+   ```bash
+   # Check incident state
+   kubectl get incidents -n demo-oom
+   
+   # View incident details
+   kubectl get incident <incident-name> -n demo-oom -o yaml | grep -A 5 "state:"
+   
+   # Check pod is Ready
+   kubectl get pods -n demo-oom
+   ```
+
+### To Test OOM Again
+
+If you want to test the OOM scenario again, uncomment the original OOM code in `demo/workload/deployment.yaml` and comment out the fixed version, then reapply:
+
+```bash
+# Edit demo/workload/deployment.yaml to swap commented sections
+# Then reapply
+kubectl apply -k demo/
+```
+
 ## Cleanup
 
 To remove the demo workload:
