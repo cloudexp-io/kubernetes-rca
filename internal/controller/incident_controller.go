@@ -28,7 +28,10 @@ import (
 )
 
 const (
-	kindDeployment = "Deployment"
+	kindDeployment  = "Deployment"
+	kindReplicaSet  = "ReplicaSet"
+	kindStatefulSet = "StatefulSet"
+	kindDaemonSet   = "DaemonSet"
 
 	// Trigger types
 	triggerTypeRestart          = "Restart"
@@ -224,7 +227,7 @@ func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) 
 	// Try to find owner through owner references
 	for _, ownerRef := range pod.OwnerReferences {
 		switch ownerRef.Kind {
-		case "ReplicaSet":
+		case kindReplicaSet:
 			// ReplicaSet is owned by Deployment
 			var rs appsv1.ReplicaSet
 			if err := r.Get(ctx, types.NamespacedName{Namespace: pod.Namespace, Name: ownerRef.Name}, &rs); err == nil {
@@ -238,19 +241,19 @@ func (r *PodReconciler) findWorkloadOwner(ctx context.Context, pod *corev1.Pod) 
 				}
 			}
 			// If no Deployment owner, use ReplicaSet itself
-			ref.Kind = "ReplicaSet"
+			ref.Kind = kindReplicaSet
 			ref.Name = ownerRef.Name
 			ref.UID = string(ownerRef.UID)
 			return ref
 
-		case "StatefulSet":
-			ref.Kind = "StatefulSet"
+		case kindStatefulSet:
+			ref.Kind = kindStatefulSet
 			ref.Name = ownerRef.Name
 			ref.UID = string(ownerRef.UID)
 			return ref
 
-		case "DaemonSet":
-			ref.Kind = "DaemonSet"
+		case kindDaemonSet:
+			ref.Kind = kindDaemonSet
 			ref.Name = ownerRef.Name
 			ref.UID = string(ownerRef.UID)
 			return ref
@@ -759,31 +762,125 @@ func (r *PodReconciler) findIncidentsForWorkload(
 	return matchingIncidents, nil
 }
 
-// hasFailingPods checks if any pods affected by the incident are still failing.
+// hasFailingPods checks if any pods for the workload are still failing.
+// This checks both the affected pods from the incident and current pods for the workload,
+// since after a deployment fix, new pods are created with different names.
 func (r *PodReconciler) hasFailingPods(ctx context.Context, incident *v1alpha1.Incident) bool {
-	if len(incident.Status.Summary.AffectedPods) == 0 {
+	workloadRef := incident.Spec.WorkloadRef
+	namespace := incident.Namespace
+
+	// First, check if any affected pods are still failing
+	if len(incident.Status.Summary.AffectedPods) > 0 {
+		// Check a sample of affected pods (limit to first 5 to avoid excessive API calls)
+		maxPodsToCheck := 5
+		podsToCheck := incident.Status.Summary.AffectedPods
+		if len(podsToCheck) > maxPodsToCheck {
+			podsToCheck = podsToCheck[:maxPodsToCheck]
+		}
+
+		allAffectedPodsDeleted := true
+		for _, podName := range podsToCheck {
+			var pod corev1.Pod
+			key := types.NamespacedName{Namespace: namespace, Name: podName}
+			if err := r.Get(ctx, key, &pod); err != nil {
+				// Pod not found - might have been deleted
+				continue
+			}
+
+			allAffectedPodsDeleted = false
+
+			// Check if pod is in a failing state
+			shouldProcess, _, _ := r.shouldProcessPod(&pod)
+			if shouldProcess {
+				// Pod is still failing
+				return true
+			}
+		}
+
+		// If all affected pods are deleted, check current pods for the workload
+		if allAffectedPodsDeleted {
+			return r.hasFailingPodsForWorkload(ctx, namespace, workloadRef)
+		}
+	}
+
+	// If no affected pods, check current pods for the workload
+	return r.hasFailingPodsForWorkload(ctx, namespace, workloadRef)
+}
+
+// hasFailingPodsForWorkload checks if any current pods for a workload are failing.
+func (r *PodReconciler) hasFailingPodsForWorkload(
+	ctx context.Context,
+	namespace string,
+	workloadRef v1alpha1.WorkloadReference,
+) bool {
+	// Get pods for the workload based on workload type
+	var podList corev1.PodList
+	var selector *metav1.LabelSelector
+
+	switch workloadRef.Kind {
+	case kindDeployment:
+		// Get the Deployment to find its selector
+		var dep appsv1.Deployment
+		key := types.NamespacedName{Namespace: namespace, Name: workloadRef.Name}
+		if err := r.Get(ctx, key, &dep); err != nil {
+			// Deployment not found - can't check pods, assume no failing pods
+			return false
+		}
+		selector = dep.Spec.Selector
+
+	case kindStatefulSet:
+		var sts appsv1.StatefulSet
+		key := types.NamespacedName{Namespace: namespace, Name: workloadRef.Name}
+		if err := r.Get(ctx, key, &sts); err != nil {
+			return false
+		}
+		selector = sts.Spec.Selector
+
+	case kindDaemonSet:
+		var ds appsv1.DaemonSet
+		key := types.NamespacedName{Namespace: namespace, Name: workloadRef.Name}
+		if err := r.Get(ctx, key, &ds); err != nil {
+			return false
+		}
+		selector = ds.Spec.Selector
+
+	case kindReplicaSet:
+		var rs appsv1.ReplicaSet
+		key := types.NamespacedName{Namespace: namespace, Name: workloadRef.Name}
+		if err := r.Get(ctx, key, &rs); err != nil {
+			return false
+		}
+		selector = rs.Spec.Selector
+
+	default:
+		// For other workload types, fall back to checking affected pods only
 		return false
 	}
 
-	// Check a sample of affected pods (limit to first 5 to avoid excessive API calls)
-	maxPodsToCheck := 5
-	podsToCheck := incident.Status.Summary.AffectedPods
-	if len(podsToCheck) > maxPodsToCheck {
-		podsToCheck = podsToCheck[:maxPodsToCheck]
+	if selector == nil {
+		return false
 	}
 
-	for _, podName := range podsToCheck {
-		var pod corev1.Pod
-		key := types.NamespacedName{Namespace: incident.Namespace, Name: podName}
-		if err := r.Get(ctx, key, &pod); err != nil {
-			// Pod not found - might have been deleted, continue checking others
-			continue
-		}
+	// Use matchLabels directly (covers most common cases)
+	// If selector has matchExpressions, we'll need to convert it, but for now
+	// matchLabels is sufficient for Deployments, StatefulSets, etc.
+	if len(selector.MatchLabels) == 0 {
+		// No matchLabels - can't list pods without a selector
+		return false
+	}
 
-		// Check if pod is in a failing state
-		shouldProcess, _, _ := r.shouldProcessPod(&pod)
+	// List pods matching the selector labels
+	if err := r.List(ctx, &podList,
+		client.InNamespace(namespace),
+		client.MatchingLabels(selector.MatchLabels)); err != nil {
+		return false
+	}
+
+	// Check if any current pods are failing
+	for i := range podList.Items {
+		pod := &podList.Items[i]
+		shouldProcess, _, _ := r.shouldProcessPod(pod)
 		if shouldProcess {
-			// Pod is still failing
 			return true
 		}
 	}
