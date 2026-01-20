@@ -194,17 +194,37 @@ func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *
 	}
 
 	// Send notifications for each routing decision
+	// Track if at least one notification was successfully sent
+	successCount := 0
+	failureCount := 0
+
 	for _, decision := range decisions {
 		if err := nm.sendNotification(ctx, incident, decision); err != nil {
+			failureCount++
 			logger.Error(err, "failed to send notification",
 				"incident", incident.Name,
 				"notifier", decision.NotifierType,
 				"target", decision.Target)
 			// Continue with other notifiers - don't fail all notifications if one fails
+		} else {
+			successCount++
 		}
 	}
 
-	return nil
+	logger.Info("notification sending completed",
+		"incident", incident.Name,
+		"successCount", successCount,
+		"failureCount", failureCount,
+		"totalDecisions", len(decisions))
+
+	// If at least one notification succeeded, we consider notifications sent
+	// The state will be updated to "Notified" by the caller if needed
+	if successCount > 0 {
+		return nil // Success
+	}
+
+	// All notifications failed
+	return fmt.Errorf("all %d notification(s) failed", len(decisions))
 }
 
 // sendNotification sends a notification using the specified notifier.
@@ -295,4 +315,158 @@ func (nm *NotificationManager) meetsSeverityThreshold(severity string) bool {
 	}
 
 	return severityLevel >= thresholdLevel
+}
+
+// findSuccessfulDeliveriesWithThreadTS finds all successful notification deliveries that have ThreadTS.
+func (nm *NotificationManager) findSuccessfulDeliveriesWithThreadTS(
+	incident *v1alpha1.Incident,
+) []*v1alpha1.NotificationDelivery {
+	var deliveries []*v1alpha1.NotificationDelivery
+	if incident.Status.Notifications == nil {
+		return deliveries
+	}
+
+	for i := range incident.Status.Notifications {
+		delivery := &incident.Status.Notifications[i]
+		if delivery.Status == v1alpha1.NotificationStatusSuccess && delivery.ThreadTS != "" {
+			deliveries = append(deliveries, delivery)
+		}
+	}
+
+	return deliveries
+}
+
+// findMatchingDelivery finds a delivery matching the given notifier type and target.
+func (nm *NotificationManager) findMatchingDelivery(
+	deliveries []*v1alpha1.NotificationDelivery,
+	notifierType, target string,
+) *v1alpha1.NotificationDelivery {
+	for _, delivery := range deliveries {
+		if delivery.NotifierType == notifierType && delivery.Target == target {
+			return delivery
+		}
+	}
+	return nil
+}
+
+// SendResolutionNotification sends a resolution notification as a thread reply to existing notifications.
+// This is called when an incident transitions to Resolved state.
+func (nm *NotificationManager) SendResolutionNotification(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+) error {
+	logger := log.FromContext(ctx)
+
+	if incident.Status.Summary.State != v1alpha1.IncidentStateResolved {
+		return fmt.Errorf("incident is not in Resolved state: %s", incident.Status.Summary.State)
+	}
+
+	// Find all successful notifications for this incident that can receive thread replies
+	existingDeliveries := nm.findSuccessfulDeliveriesWithThreadTS(incident)
+
+	if len(existingDeliveries) == 0 {
+		logger.Info("no existing notifications with ThreadTS found, skipping resolution notification",
+			"incident", incident.Name)
+		return nil // Not an error - just nothing to reply to
+	}
+
+	// Route notifications to determine targets (use same routing as initial notification)
+	decisions, err := nm.router.Route(ctx, incident)
+	if err != nil {
+		return fmt.Errorf("failed to route resolution notifications: %w", err)
+	}
+
+	if len(decisions) == 0 {
+		logger.Info("no notification routing decisions for resolution notification", "incident", incident.Name)
+		return nil
+	}
+
+	// Send resolution notification as thread reply to each matching existing delivery
+	successCount := nm.sendResolutionNotificationsForDecisions(ctx, incident, decisions, existingDeliveries)
+
+	logger.Info("resolution notification sending completed",
+		"incident", incident.Name,
+		"successCount", successCount,
+		"totalDecisions", len(decisions))
+
+	if successCount == 0 {
+		return fmt.Errorf("failed to send resolution notifications to any target")
+	}
+
+	return nil
+}
+
+// sendResolutionNotificationsForDecisions sends resolution notifications for each routing decision.
+func (nm *NotificationManager) sendResolutionNotificationsForDecisions(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	decisions []notify.RoutingDecision,
+	existingDeliveries []*v1alpha1.NotificationDelivery,
+) int {
+	logger := log.FromContext(ctx)
+	successCount := 0
+
+	for _, decision := range decisions {
+		matchingDelivery := nm.findMatchingDelivery(existingDeliveries, decision.NotifierType, decision.Target)
+		if matchingDelivery == nil {
+			logger.V(1).Info("no matching existing delivery for resolution notification",
+				"incident", incident.Name,
+				"notifier", decision.NotifierType,
+				"target", decision.Target)
+			continue
+		}
+
+		// Send resolution notification as thread reply
+		if err := nm.sendResolutionNotification(ctx, incident, decision, matchingDelivery); err != nil {
+			logger.Error(err, "failed to send resolution notification",
+				"incident", incident.Name,
+				"notifier", decision.NotifierType,
+				"target", decision.Target)
+			// Continue with other notifiers
+		} else {
+			successCount++
+		}
+	}
+
+	return successCount
+}
+
+// sendResolutionNotification sends a resolution notification as a thread reply.
+func (nm *NotificationManager) sendResolutionNotification(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+	decision notify.RoutingDecision,
+	existingDelivery *v1alpha1.NotificationDelivery,
+) error {
+	logger := log.FromContext(ctx)
+
+	notifier, ok := nm.notifiers[decision.NotifierType]
+	if !ok {
+		return fmt.Errorf("notifier %s not initialized", decision.NotifierType)
+	}
+
+	// Create delivery context with ThreadTS for thread reply
+	deliveryContext := &notify.DeliveryContext{
+		ExistingDelivery: existingDelivery,
+		Target:           decision.Target,
+		IsResolution:     true, // Indicate this is a resolution notification
+	}
+
+	result, err := notifier.Notify(ctx, incident, deliveryContext)
+	if err != nil {
+		// Record failure
+		notify.RecordDelivery(incident, decision.NotifierType, decision.Target, result)
+		return fmt.Errorf("resolution notification delivery failed: %w", err)
+	}
+
+	// Record success
+	notify.RecordDelivery(incident, decision.NotifierType, decision.Target, result)
+
+	logger.Info("resolution notification sent successfully",
+		"incident", incident.Name,
+		"notifier", decision.NotifierType,
+		"target", decision.Target,
+		"threadTS", existingDelivery.ThreadTS)
+
+	return nil
 }

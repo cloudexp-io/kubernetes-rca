@@ -122,10 +122,10 @@ func (n *Notifier) buildMessage(
 	}
 
 	// Build the main message text
-	messageText := n.buildMessageText(incident)
+	messageText := n.buildMessageText(incident, deliveryContext.IsResolution)
 
 	// Create blocks for rich formatting
-	blocks := n.buildBlocks(incident)
+	blocks := n.buildBlocks(incident, deliveryContext.IsResolution)
 
 	payload := &slackPayload{
 		Channel:   deliveryContext.Target,
@@ -140,11 +140,14 @@ func (n *Notifier) buildMessage(
 }
 
 // buildMessageText creates a concise text summary of the incident.
-func (n *Notifier) buildMessageText(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildMessageText(incident *v1alpha1.Incident, isResolution bool) string {
 	var parts []string
 
-	// Severity and category
-	if incident.Status.Classification != nil {
+	if isResolution {
+		// Resolution notification
+		parts = append(parts, ":white_check_mark: *Incident Resolved*")
+	} else if incident.Status.Classification != nil {
+		// Initial notification - Severity and category
 		severity := incident.Status.Classification.Severity
 		category := incident.Status.Classification.Category
 		parts = append(parts, fmt.Sprintf("*%s* - %s", severity, category))
@@ -166,8 +169,8 @@ func (n *Notifier) buildMessageText(incident *v1alpha1.Incident) string {
 	state := incident.Status.Summary.State
 	parts = append(parts, fmt.Sprintf("State: %s", state))
 
-	// Confidence if available
-	if incident.Status.Classification != nil {
+	// Confidence if available (only for initial notifications)
+	if !isResolution && incident.Status.Classification != nil {
 		parts = append(parts, fmt.Sprintf("Confidence: %.0f%%", incident.Status.Classification.Confidence*100))
 	}
 
@@ -182,21 +185,51 @@ func (n *Notifier) buildMessageText(incident *v1alpha1.Incident) string {
 }
 
 // buildBlocks creates Slack block kit blocks for rich formatting.
-func (n *Notifier) buildBlocks(incident *v1alpha1.Incident) []block {
-	blocks := n.buildClassificationBlocks(incident)
+func (n *Notifier) buildBlocks(incident *v1alpha1.Incident, isResolution bool) []block {
+	blocks := n.buildClassificationBlocks(incident, isResolution)
 
 	// Ensure total message size is bounded
 	if n.calculateBlocksSize(blocks) > maxMessageLength {
-		return n.buildSimpleTextBlock(incident)
+		return n.buildSimpleTextBlock(incident, isResolution)
 	}
 
 	return blocks
 }
 
 // buildClassificationBlocks builds blocks for incident classification details.
-func (n *Notifier) buildClassificationBlocks(incident *v1alpha1.Incident) []block {
+func (n *Notifier) buildClassificationBlocks(incident *v1alpha1.Incident, isResolution bool) []block {
 	var blocks []block
 
+	if isResolution {
+		// Resolution notification - simpler format
+		headerText := ":white_check_mark: *Incident Resolved*"
+		blocks = append(blocks, block{
+			Type: "header",
+			Text: &textBlock{
+				Type: "plain_text",
+				Text: headerText,
+			},
+		})
+
+		// Add summary
+		if summary := n.buildSummary(incident, true); summary != "" {
+			blocks = append(blocks, n.createTextSectionBlock(summary))
+		}
+
+		// Add divider and footer
+		blocks = append(blocks, block{Type: "divider"})
+		incidentRef := fmt.Sprintf("Incident: `%s` | Namespace: `%s`", incident.Name, incident.Spec.Scope.Namespace)
+		blocks = append(blocks, block{
+			Type: "context",
+			Elements: []textBlock{
+				{Type: "mrkdwn", Text: incidentRef},
+			},
+		})
+
+		return blocks
+	}
+
+	// Initial notification - full details
 	if incident.Status.Classification == nil {
 		return blocks
 	}
@@ -215,7 +248,7 @@ func (n *Notifier) buildClassificationBlocks(incident *v1alpha1.Incident) []bloc
 	})
 
 	// Summary section
-	if summary := n.buildSummary(incident); summary != "" {
+	if summary := n.buildSummary(incident, false); summary != "" {
 		blocks = append(blocks, n.createTextSectionBlock(summary))
 	}
 
@@ -267,8 +300,8 @@ func (n *Notifier) calculateBlocksSize(blocks []block) int {
 }
 
 // buildSimpleTextBlock returns a single text block with the summary.
-func (n *Notifier) buildSimpleTextBlock(incident *v1alpha1.Incident) []block {
-	simpleText := n.buildMessageText(incident)
+func (n *Notifier) buildSimpleTextBlock(incident *v1alpha1.Incident, isResolution bool) []block {
+	simpleText := n.buildMessageText(incident, isResolution)
 	return []block{
 		{
 			Type: "section",
@@ -281,22 +314,32 @@ func (n *Notifier) buildSimpleTextBlock(incident *v1alpha1.Incident) []block {
 }
 
 // buildSummary creates a 1-2 sentence summary of the incident.
-func (n *Notifier) buildSummary(incident *v1alpha1.Incident) string {
+func (n *Notifier) buildSummary(incident *v1alpha1.Incident, isResolution bool) string {
 	var parts []string
 
 	workload := incident.Spec.WorkloadRef
 	parts = append(parts, fmt.Sprintf("Workload *%s/%s* in namespace `%s`",
 		workload.Kind, workload.Name, incident.Spec.Scope.Namespace))
 
-	if incident.Status.Classification != nil {
-		category := incident.Status.Classification.Category
-		confidence := incident.Status.Classification.Confidence
-		parts = append(parts, fmt.Sprintf("Root cause: *%s* (%.0f%% confidence)", category, confidence*100))
-	}
+	if isResolution {
+		// Resolution summary
+		parts = append(parts, "has been *resolved*")
+		if incident.Status.Summary.LastObservedAt != nil {
+			resolvedAt := incident.Status.Summary.LastObservedAt.Time
+			parts = append(parts, fmt.Sprintf("resolved at %s", resolvedAt.Format(time.RFC3339)))
+		}
+	} else {
+		// Initial notification summary
+		if incident.Status.Classification != nil {
+			category := incident.Status.Classification.Category
+			confidence := incident.Status.Classification.Confidence
+			parts = append(parts, fmt.Sprintf("Root cause: *%s* (%.0f%% confidence)", category, confidence*100))
+		}
 
-	// Add state info
-	state := incident.Status.Summary.State
-	parts = append(parts, fmt.Sprintf("State: *%s*", state))
+		// Add state info
+		state := incident.Status.Summary.State
+		parts = append(parts, fmt.Sprintf("State: *%s*", state))
+	}
 
 	return strings.Join(parts, ". ") + "."
 }

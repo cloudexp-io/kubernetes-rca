@@ -61,63 +61,27 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		return ctrl.Result{}, nil
 	}
 
-	// Only process incidents in Pending state
-	if incident.Status.Summary.State != v1alpha1.IncidentStatePending {
+	// Process incidents in Pending state (for analysis), Notified state (for monitoring),
+	// or Resolved state (for resolution notifications)
+	currentState := incident.Status.Summary.State
+
+	// Handle Resolved state: send resolution notification if not already sent
+	if currentState == v1alpha1.IncidentStateResolved && r.NotificationManager != nil {
+		return r.handleResolvedIncident(ctx, logger, &incident)
+	}
+
+	// Handle Notified state: nothing to do, just return (resolution detection happens in controller)
+	if currentState == v1alpha1.IncidentStateNotified {
 		return ctrl.Result{}, nil
 	}
 
-	// Filter out stale incidents
-	if !r.shouldProcessIncident(&incident, logger) {
+	// Only process Pending state incidents for analysis
+	if currentState != v1alpha1.IncidentStatePending {
 		return ctrl.Result{}, nil
 	}
 
-	logger.Info("processing pending incident", "incident", incident.Name)
-
-	// Get current retry count from annotations
-	retryCount := r.getRetryCount(&incident)
-	retryConfig := r.RetryConfig
-	if retryConfig.MaxRetries == 0 {
-		retryConfig = DefaultRetryConfig()
-	}
-
-	// Check if we've exceeded max retries
-	if !ShouldRetry(retryCount, retryConfig) {
-		return r.handleMaxRetriesExceeded(ctx, logger, &incident, retryCount, retryConfig)
-	}
-
-	// If this is a retry (retryCount > 0), apply exponential backoff with jitter
-	if retryCount > 0 {
-		return r.handleRetry(ctx, logger, &incident, retryCount, retryConfig)
-	}
-
-	// Analyze the incident
-	err := r.Analyzer.Analyze(ctx, &incident)
-	if err != nil {
-		return r.handleAnalysisFailure(ctx, logger, &incident, retryCount, retryConfig, err)
-	}
-
-	// Reload incident to get updated status after analysis
-	if err := r.Get(ctx, req.NamespacedName, &incident); err != nil {
-		logger.Error(err, "failed to reload incident after analysis")
-		return ctrl.Result{}, err
-	}
-
-	// Send notifications if incident is analyzed
-	if incident.Status.Summary.State == v1alpha1.IncidentStateAnalyzed && r.NotificationManager != nil {
-		if notifyErr := r.NotificationManager.SendNotifications(ctx, &incident); notifyErr != nil {
-			logger.Error(notifyErr, "failed to send notifications", "incident", incident.Name)
-			// Don't fail the reconcile if notifications fail - analysis succeeded
-		}
-
-		// Update incident status with notification results
-		if err := r.Status().Update(ctx, &incident); err != nil {
-			logger.Error(err, "failed to update incident status with notifications", "incident", incident.Name)
-			// Non-fatal - notifications were sent, just status update failed
-		}
-	}
-
-	// Success - clear retry annotations
-	return r.handleAnalysisSuccess(ctx, logger, &incident, retryCount)
+	// Continue with Pending state processing (analysis flow)
+	return r.processPendingIncident(ctx, logger, req, &incident)
 }
 
 // handleMaxRetriesExceeded transitions the incident to NeedsReview when max retries are exceeded.
@@ -371,4 +335,140 @@ func (r *IncidentReconciler) SetupWithManager(mgr ctrl.Manager, maxConcurrentRec
 	}
 
 	return builder.Complete(r)
+}
+
+// processPendingIncident processes an incident in Pending state through analysis and notification.
+func (r *IncidentReconciler) processPendingIncident(
+	ctx context.Context,
+	logger logr.Logger,
+	req ctrl.Request,
+	incident *v1alpha1.Incident,
+) (ctrl.Result, error) {
+	// Filter out stale incidents
+	if !r.shouldProcessIncident(incident, logger) {
+		return ctrl.Result{}, nil
+	}
+
+	logger.Info("processing pending incident", "incident", incident.Name)
+
+	// Get current retry count from annotations
+	retryCount := r.getRetryCount(incident)
+	retryConfig := r.RetryConfig
+	if retryConfig.MaxRetries == 0 {
+		retryConfig = DefaultRetryConfig()
+	}
+
+	// Check if we've exceeded max retries
+	if !ShouldRetry(retryCount, retryConfig) {
+		return r.handleMaxRetriesExceeded(ctx, logger, incident, retryCount, retryConfig)
+	}
+
+	// If this is a retry (retryCount > 0), apply exponential backoff with jitter
+	if retryCount > 0 {
+		return r.handleRetry(ctx, logger, incident, retryCount, retryConfig)
+	}
+
+	// Analyze the incident
+	err := r.Analyzer.Analyze(ctx, incident)
+	if err != nil {
+		return r.handleAnalysisFailure(ctx, logger, incident, retryCount, retryConfig, err)
+	}
+
+	// Reload incident to get updated status after analysis
+	if err := r.Get(ctx, req.NamespacedName, incident); err != nil {
+		logger.Error(err, "failed to reload incident after analysis")
+		return ctrl.Result{}, err
+	}
+
+	// Send notifications if incident is analyzed
+	if incident.Status.Summary.State == v1alpha1.IncidentStateAnalyzed && r.NotificationManager != nil {
+		r.sendNotificationsForAnalyzedIncident(ctx, logger, incident)
+	}
+
+	// Success - clear retry annotations
+	return r.handleAnalysisSuccess(ctx, logger, incident, retryCount)
+}
+
+// sendNotificationsForAnalyzedIncident sends notifications for an analyzed incident and updates state.
+func (r *IncidentReconciler) sendNotificationsForAnalyzedIncident(
+	ctx context.Context,
+	logger logr.Logger,
+	incident *v1alpha1.Incident,
+) {
+	if notifyErr := r.NotificationManager.SendNotifications(ctx, incident); notifyErr != nil {
+		logger.Error(notifyErr, "failed to send notifications", "incident", incident.Name)
+		// Don't fail the reconcile if notifications fail - analysis succeeded
+		return
+	}
+
+	// Update state to Notified if at least one notification was successfully sent
+	if r.hasSuccessfulNotification(incident) {
+		incident.Status.Summary.State = v1alpha1.IncidentStateNotified
+		logger.Info("incident state updated to Notified", "incident", incident.Name)
+	}
+
+	// Update incident status with notification results and state change
+	if err := r.Status().Update(ctx, incident); err != nil {
+		logger.Error(err, "failed to update incident status with notifications", "incident", incident.Name)
+		// Non-fatal - notifications were sent, just status update failed
+	}
+}
+
+// hasSuccessfulNotification checks if there are any successful notification deliveries.
+func (r *IncidentReconciler) hasSuccessfulNotification(incident *v1alpha1.Incident) bool {
+	if incident.Status.Notifications == nil {
+		return false
+	}
+
+	for i := range incident.Status.Notifications {
+		if incident.Status.Notifications[i].Status == v1alpha1.NotificationStatusSuccess {
+			return true
+		}
+	}
+
+	return false
+}
+
+// handleResolvedIncident sends a resolution notification as a thread reply when an incident is resolved.
+func (r *IncidentReconciler) handleResolvedIncident(
+	ctx context.Context,
+	logger logr.Logger,
+	incident *v1alpha1.Incident,
+) (ctrl.Result, error) {
+	// Check if we've already sent a resolution notification
+	hasResolutionNotification := false
+	if incident.Status.Notifications != nil {
+		for i := range incident.Status.Notifications {
+			delivery := &incident.Status.Notifications[i]
+			// Check if this notification was sent after the incident was resolved
+			// (simple heuristic: if sent at or after the last updated time when resolved)
+			if delivery.Status == v1alpha1.NotificationStatusSuccess &&
+				incident.Status.Summary.State == v1alpha1.IncidentStateResolved &&
+				!delivery.SentAt.Before(&incident.Status.Summary.LastUpdatedAt) {
+				hasResolutionNotification = true
+				break
+			}
+		}
+	}
+
+	if hasResolutionNotification {
+		logger.V(1).Info("resolution notification already sent", "incident", incident.Name)
+		return ctrl.Result{}, nil
+	}
+
+	// Send resolution notification as thread reply
+	logger.Info("sending resolution notification", "incident", incident.Name)
+	if err := r.NotificationManager.SendResolutionNotification(ctx, incident); err != nil {
+		logger.Error(err, "failed to send resolution notification", "incident", incident.Name)
+		// Non-fatal - incident is already resolved
+		return ctrl.Result{}, nil
+	}
+
+	// Update status to record the resolution notification
+	if err := r.Status().Update(ctx, incident); err != nil {
+		logger.Error(err, "failed to update incident status with resolution notification", "incident", incident.Name)
+		// Non-fatal
+	}
+
+	return ctrl.Result{}, nil
 }

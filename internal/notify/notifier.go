@@ -26,6 +26,8 @@ type DeliveryContext struct {
 	ExistingDelivery *v1alpha1.NotificationDelivery
 	// Target is the target identifier (e.g., Slack channel name, PagerDuty service ID).
 	Target string
+	// IsResolution indicates this is a resolution notification (sent when incident is resolved).
+	IsResolution bool
 }
 
 // NotificationResult contains the result of a notification delivery.
