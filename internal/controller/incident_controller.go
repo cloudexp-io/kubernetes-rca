@@ -33,6 +33,10 @@ const (
 	// Trigger types
 	triggerTypeRestart          = "Restart"
 	triggerTypeCrashLoopBackOff = "CrashLoopBackOff"
+
+	// ResolutionCooldownPeriod is the minimum time an incident must be stable before being resolved.
+	// Default: 15 minutes
+	defaultResolutionCooldownPeriod = 15 * time.Minute
 )
 
 // PodReconciler reconciles Pod objects and creates/updates Incident resources.
@@ -63,6 +67,8 @@ func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.R
 	// Check if pod has restarted or is in CrashLoopBackOff
 	shouldProcess, triggerType, containerName := r.shouldProcessPod(&pod)
 	if !shouldProcess {
+		// Pod is healthy - check if any incidents for this workload should be resolved
+		r.checkForResolution(ctx, logger, &pod)
 		return ctrl.Result{}, nil
 	}
 
@@ -634,6 +640,182 @@ func (r *PodReconciler) createIncidentWithStatus(
 	}
 
 	return nil
+}
+
+// checkForResolution checks if any incidents for this workload should be resolved.
+// This is called when a pod is healthy (not failing) to detect resolution.
+func (r *PodReconciler) checkForResolution(
+	ctx context.Context,
+	logger logr.Logger,
+	pod *corev1.Pod,
+) {
+	// Only check resolution if pod is Ready
+	if !r.isPodReady(pod) {
+		return
+	}
+
+	// Find the workload owner
+	workloadRef := r.findWorkloadOwner(ctx, pod)
+
+	// Find incidents for this workload that are in Notified or Analyzed state
+	incidents, err := r.findIncidentsForWorkload(ctx, pod.Namespace, workloadRef)
+	if err != nil {
+		logger.V(1).Info("failed to find incidents for resolution check",
+			"workload", workloadRef.Name,
+			"error", err)
+		return
+	}
+
+	cooldownPeriod := defaultResolutionCooldownPeriod
+	if r.Config != nil && r.Config.DefaultDedupeWindowSeconds > 0 {
+		// Use dedupe window as cooldown period (conservative approach)
+		cooldownPeriod = time.Duration(r.Config.DefaultDedupeWindowSeconds) * time.Second
+		// But cap it at a reasonable maximum (30 minutes)
+		if cooldownPeriod > 30*time.Minute {
+			cooldownPeriod = 30 * time.Minute
+		}
+	}
+
+	now := time.Now()
+	for i := range incidents {
+		incident := &incidents[i]
+
+		// Only check incidents in Notified or Analyzed state
+		state := incident.Status.Summary.State
+		if state != v1alpha1.IncidentStateNotified && state != v1alpha1.IncidentStateAnalyzed {
+			continue
+		}
+
+		// Check if cooldown period has passed since last observed
+		if incident.Status.Summary.LastObservedAt == nil {
+			continue
+		}
+
+		lastObserved := incident.Status.Summary.LastObservedAt.Time
+		timeSinceLastObserved := now.Sub(lastObserved)
+
+		if timeSinceLastObserved < cooldownPeriod {
+			logger.V(1).Info("incident not ready for resolution yet",
+				"incident", incident.Name,
+				"timeSinceLastObserved", timeSinceLastObserved,
+				"cooldownPeriod", cooldownPeriod)
+			continue
+		}
+
+		// Check if any affected pods are still failing
+		if r.hasFailingPods(ctx, incident) {
+			logger.V(1).Info("incident has failing pods, not resolving",
+				"incident", incident.Name)
+			continue
+		}
+
+		// All conditions met - resolve the incident
+		logger.Info("resolving incident",
+			"incident", incident.Name,
+			"timeSinceLastObserved", timeSinceLastObserved,
+			"cooldownPeriod", cooldownPeriod)
+
+		if err := r.resolveIncident(ctx, incident); err != nil {
+			logger.Error(err, "failed to resolve incident", "incident", incident.Name)
+		}
+	}
+}
+
+// isPodReady checks if a pod is in Ready condition.
+func (r *PodReconciler) isPodReady(pod *corev1.Pod) bool {
+	for _, condition := range pod.Status.Conditions {
+		if condition.Type == corev1.PodReady {
+			return condition.Status == corev1.ConditionTrue
+		}
+	}
+	return false
+}
+
+// findIncidentsForWorkload finds all incidents for a given workload in Notified or Analyzed state.
+func (r *PodReconciler) findIncidentsForWorkload(
+	ctx context.Context,
+	namespace string,
+	workloadRef v1alpha1.WorkloadReference,
+) ([]v1alpha1.Incident, error) {
+	var incidentList v1alpha1.IncidentList
+	if err := r.List(ctx, &incidentList, client.InNamespace(namespace)); err != nil {
+		return nil, err
+	}
+
+	var matchingIncidents []v1alpha1.Incident
+	for i := range incidentList.Items {
+		incident := &incidentList.Items[i]
+		// Match by workload kind and name
+		if incident.Spec.WorkloadRef.Kind == workloadRef.Kind &&
+			incident.Spec.WorkloadRef.Name == workloadRef.Name {
+			// Only include Notified or Analyzed incidents
+			state := incident.Status.Summary.State
+			if state == v1alpha1.IncidentStateNotified || state == v1alpha1.IncidentStateAnalyzed {
+				matchingIncidents = append(matchingIncidents, *incident)
+			}
+		}
+	}
+
+	return matchingIncidents, nil
+}
+
+// hasFailingPods checks if any pods affected by the incident are still failing.
+func (r *PodReconciler) hasFailingPods(ctx context.Context, incident *v1alpha1.Incident) bool {
+	if len(incident.Status.Summary.AffectedPods) == 0 {
+		return false
+	}
+
+	// Check a sample of affected pods (limit to first 5 to avoid excessive API calls)
+	maxPodsToCheck := 5
+	podsToCheck := incident.Status.Summary.AffectedPods
+	if len(podsToCheck) > maxPodsToCheck {
+		podsToCheck = podsToCheck[:maxPodsToCheck]
+	}
+
+	for _, podName := range podsToCheck {
+		var pod corev1.Pod
+		key := types.NamespacedName{Namespace: incident.Namespace, Name: podName}
+		if err := r.Get(ctx, key, &pod); err != nil {
+			// Pod not found - might have been deleted, continue checking others
+			continue
+		}
+
+		// Check if pod is in a failing state
+		shouldProcess, _, _ := r.shouldProcessPod(&pod)
+		if shouldProcess {
+			// Pod is still failing
+			return true
+		}
+	}
+
+	return false
+}
+
+// resolveIncident updates an incident's state to Resolved.
+func (r *PodReconciler) resolveIncident(ctx context.Context, incident *v1alpha1.Incident) error {
+	key := types.NamespacedName{Namespace: incident.Namespace, Name: incident.Name}
+	return retry.OnError(retry.DefaultBackoff, apierrors.IsConflict, func() error {
+		// Always work from the latest object
+		if err := r.Get(ctx, key, incident); err != nil {
+			return err
+		}
+
+		// Double-check state hasn't changed
+		state := incident.Status.Summary.State
+		if state != v1alpha1.IncidentStateNotified && state != v1alpha1.IncidentStateAnalyzed {
+			// State changed, skip resolution
+			return nil
+		}
+
+		base := incident.DeepCopy()
+		now := metav1.Now()
+
+		// Update state to Resolved
+		incident.Status.Summary.State = v1alpha1.IncidentStateResolved
+		incident.Status.Summary.LastUpdatedAt = now
+
+		return r.Status().Patch(ctx, incident, client.MergeFrom(base))
+	})
 }
 
 // SetupWithManager sets up the controller with the Manager.
