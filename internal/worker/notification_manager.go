@@ -153,21 +153,24 @@ func (nm *NotificationManager) loadWebhookURLFromSecret(namespace, secretName, k
 func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *v1alpha1.Incident) error {
 	logger := log.FromContext(ctx)
 
+	logger.Info("SendNotifications called", "incident", incident.Name, "state", incident.Status.Summary.State)
+
 	// Only send notifications for analyzed incidents
 	if incident.Status.Summary.State != v1alpha1.IncidentStateAnalyzed {
+		logger.V(1).Info("skipping notification: incident not in Analyzed state", "incident", incident.Name, "state", incident.Status.Summary.State)
 		return nil
 	}
 
 	// Check if classification exists
 	if incident.Status.Classification == nil {
-		logger.V(1).Info("skipping notification: incident has no classification", "incident", incident.Name)
+		logger.Info("skipping notification: incident has no classification", "incident", incident.Name)
 		return nil
 	}
 
 	// Check severity threshold
 	severity := incident.Status.Classification.Severity
 	if !nm.meetsSeverityThreshold(severity) {
-		logger.V(1).Info("skipping notification: severity below threshold",
+		logger.Info("skipping notification: severity below threshold",
 			"incident", incident.Name,
 			"severity", severity,
 			"threshold", nm.config.SeverityThreshold)
@@ -180,8 +183,10 @@ func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *
 		return fmt.Errorf("failed to route notifications: %w", err)
 	}
 
+	logger.Info("routing decisions", "incident", incident.Name, "count", len(decisions), "decisions", decisions)
+
 	if len(decisions) == 0 {
-		logger.V(1).Info("no notification routing decisions for incident", "incident", incident.Name)
+		logger.Info("no notification routing decisions for incident", "incident", incident.Name)
 		return nil
 	}
 

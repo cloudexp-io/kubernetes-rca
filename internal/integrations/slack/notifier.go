@@ -411,10 +411,18 @@ func (n *Notifier) sendMessage(ctx context.Context, payload *slackPayload) (*htt
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request: %w", err)
 	}
-	defer resp.Body.Close()
+
+	// Read response body for error details
+	bodyBytes := make([]byte, 1024)
+	nRead, _ := resp.Body.Read(bodyBytes)
+	resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("slack API returned status %d", resp.StatusCode)
+		errorMsg := fmt.Sprintf("slack API returned status %d", resp.StatusCode)
+		if nRead > 0 {
+			errorMsg += fmt.Sprintf(": %s", string(bodyBytes[:nRead]))
+		}
+		return nil, fmt.Errorf(errorMsg)
 	}
 
 	return resp, nil
