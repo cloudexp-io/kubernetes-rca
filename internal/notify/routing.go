@@ -54,12 +54,14 @@ type RoutingDecision struct {
 // Router handles notification routing decisions.
 type Router struct {
 	config RoutingConfig
-	client client.Client
+	client client.Reader // Use Reader to avoid requiring list/watch permissions
 	scheme *runtime.Scheme
 }
 
 // NewRouter creates a new router with the given configuration.
-func NewRouter(config RoutingConfig, k8sClient client.Client, scheme *runtime.Scheme) *Router {
+// Uses client.Reader (non-cached) to avoid requiring list/watch RBAC permissions
+// for workload resources when fetching labels.
+func NewRouter(config RoutingConfig, k8sClient client.Reader, scheme *runtime.Scheme) *Router {
 	return &Router{
 		config: config,
 		client: k8sClient,

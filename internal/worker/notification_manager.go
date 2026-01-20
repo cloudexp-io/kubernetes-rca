@@ -47,12 +47,13 @@ func NewNotificationManager(
 	}
 
 	// Initialize router
+	// Use APIReader (non-cached) to avoid requiring list/watch permissions for workload resources
 	routingConfig := notify.RoutingConfig{
 		DefaultNotifiers: cfg.Notifiers,
 		DefaultTarget:    "default",              // Default target (e.g., channel name)
 		Rules:            []notify.RoutingRule{}, // No custom rules for now
 	}
-	nm.router = notify.NewRouter(routingConfig, k8sClient, scheme)
+	nm.router = notify.NewRouter(routingConfig, apiReader, scheme)
 
 	return nm, nil
 }
