@@ -563,6 +563,7 @@ kubectl delete -f crds/rca.aimarjs.io_incidents.yaml
 
 - Deploy a demo workload: See `../demo/README.md` for an OOM demo
 - Configure notifications: See `../docs/NOTIFICATIONS.md`
+- Troubleshoot and operate: See `../docs/RUNBOOK.md`
 - Review architecture: See `../docs/ARCHITECTURE.MD`
 
 ---

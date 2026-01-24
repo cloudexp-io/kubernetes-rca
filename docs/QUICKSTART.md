@@ -11,6 +11,14 @@ This guide provides step-by-step instructions to deploy the Kubernetes RCA opera
 
 ---
 
+## Operations (read this before production use)
+
+- **Runbook**: See [Runbook](RUNBOOK.md) for health checks, troubleshooting, upgrades, and a support bundle checklist.
+- **RBAC**: See [RBAC documentation](../deploy/rbac/RBAC.md) for the permission model.
+- **Network policies / privacy mode**: See `../deploy/networkpolicies/` if you need to restrict egress (Slack-only, AI-only, privacy mode).
+
+---
+
 ## Quick Start Options
 
 ### Option 1: Minimal Deterministic-Only (Recommended for First Deployment)
