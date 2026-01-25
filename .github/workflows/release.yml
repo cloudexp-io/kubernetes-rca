@@ -38,10 +38,10 @@ jobs:
             !contains(github.event.workflow_run.head_commit.author.name, 'dependabot'))
          )))
       )
-    
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -82,7 +82,7 @@ jobs:
         run: |
           TAG_EXISTS="${{ steps.current_version.outputs.tag_exists }}"
           CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
-          
+
           # If no tags exist, create the initial version (0.1.0-beta.1)
           if [ "$TAG_EXISTS" = "false" ]; then
             # Remove 'v' prefix if present
@@ -181,7 +181,7 @@ jobs:
               echo "Bumping version from $CURRENT_VERSION to $NEXT_VERSION ($BUMP_TYPE bump, starting beta)"
             fi
           fi
-          
+
           echo "next_version=$NEXT_VERSION" >> $GITHUB_OUTPUT
           echo "bump_type=$BUMP_TYPE" >> $GITHUB_OUTPUT
           echo "skip=false" >> $GITHUB_OUTPUT
@@ -206,10 +206,10 @@ jobs:
           NEXT_TAG="v${{ steps.next_version.outputs.next_version }}"
           BUMP_TYPE="${{ steps.next_version.outputs.bump_type }}"
           CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
-          
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
+
           # Create tag message
           if [ "$BUMP_TYPE" = "initial" ]; then
             TAG_MESSAGE="Release $NEXT_TAG
@@ -219,11 +219,11 @@ jobs:
             TAG_MESSAGE="Release $NEXT_TAG
 
           $BUMP_TYPE version bump
-          
+
           Changes since $CURRENT_TAG:
           $(git log ${CURRENT_TAG}..HEAD --pretty=format:'- %s' 2>/dev/null)"
           fi
-          
+
           git tag -a "$NEXT_TAG" -m "$TAG_MESSAGE"
           git push origin "$NEXT_TAG"
           echo "Tag $NEXT_TAG pushed successfully"
@@ -235,25 +235,25 @@ jobs:
           CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
           NEXT_VERSION="${{ steps.next_version.outputs.next_version }}"
           BUMP_TYPE="${{ steps.next_version.outputs.bump_type }}"
-          
+
           # Generate release notes from commits since last tag
           RELEASE_NOTES="## Release v${NEXT_VERSION}
-          
+
           **Type:** ${BUMP_TYPE} bump
-          
+
           ### Changes since ${CURRENT_TAG}
-          
+
           "
-          
+
           # Get commits since last tag and format them
           COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"- %s (%h)" 2>/dev/null)
-          
+
           if [ -n "$COMMITS" ]; then
             RELEASE_NOTES="${RELEASE_NOTES}${COMMITS}"
           else
             RELEASE_NOTES="${RELEASE_NOTES}No commits found"
           fi
-          
+
           # Output as multiline string
           echo "notes<<EOF" >> $GITHUB_OUTPUT
           echo "$RELEASE_NOTES" >> $GITHUB_OUTPUT

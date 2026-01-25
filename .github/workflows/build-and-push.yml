@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag to build (e.g., 0.1.0-beta.1 or v0.1.0-beta.1)'
+        description: "Version tag to build (e.g., 0.1.0-beta.1 or v0.1.0-beta.1)"
         required: true
         type: string
 
@@ -40,7 +40,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           # For manual/workflow_dispatch, checkout main first, then we'll checkout the tag
           # For tag push, use the tag directly
@@ -96,12 +96,12 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           IS_BETA="${{ steps.version.outputs.is_beta }}"
-          
+
           # Build tags list - always include full version tag
           TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${{ steps.version.outputs.tag }}"
           TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$VERSION"
-          
+
           # For beta versions, don't create major.minor or latest tags
           if [ "$IS_BETA" != "true" ]; then
             # Not a beta version - parse and add version component tags
@@ -132,12 +132,12 @@ jobs:
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:beta"
             fi
           fi
-          
+
           # Output as multiline string
           echo "tags<<EOF" >> $GITHUB_OUTPUT
           echo "$TAGS" >> $GITHUB_OUTPUT
           echo "EOF" >> $GITHUB_OUTPUT
-          
+
           echo "Generated tags:"
           echo "$TAGS"
 
