@@ -264,6 +264,11 @@ func (n *Notifier) buildClassificationBlocks(incident *v1alpha1.Incident, isReso
 		blocks = append(blocks, n.createTextSectionBlock(summary))
 	}
 
+	// Root cause line
+	if rootCause := n.buildRootCauseLine(incident); rootCause != "" {
+		blocks = append(blocks, n.createTextSectionBlock(rootCause))
+	}
+
 	// Why we think this section
 	if reasoning := n.buildReasoning(incident); reasoning != "" {
 		blocks = append(blocks, n.createTextSectionBlock("*Why we think this:*\n"+reasoning))
@@ -377,7 +382,7 @@ func (n *Notifier) buildSummary(incident *v1alpha1.Incident, isResolution bool) 
 	category := incident.Status.Classification.Category
 	causeDescription := n.getCauseDescription(category)
 
-	return fmt.Sprintf("%s *%s* in namespace `%s` is crash-looping due to %s.",
+	return fmt.Sprintf("%s *%s* in namespace `%s` is repeatedly crashing due to %s.",
 		workload.Kind, workload.Name, namespace, causeDescription)
 }
 
@@ -443,12 +448,34 @@ func (n *Notifier) buildReasoning(incident *v1alpha1.Incident) string {
 
 // getApplicationCrashReasoning returns reasoning for application crash incidents.
 func (n *Notifier) getApplicationCrashReasoning(evidence v1alpha1.EvidenceSnapshot) string {
+	var exitCodeStr string
+	var logSignal string
+
+	// Extract exit code
 	if evidence.PodSnapshot != nil && evidence.PodSnapshot.ExitCode != nil &&
 		*evidence.PodSnapshot.ExitCode != 0 {
-		return "Non-zero exit code indicates the application terminated with an error."
+		exitCodeStr = fmt.Sprintf("exit code %d", *evidence.PodSnapshot.ExitCode)
 	}
+
+	// Extract log signal
 	if evidence.LogSummary != nil && len(evidence.LogSummary.KeyLines) > 0 {
-		return "Application logs show crash indicators like panics or fatal errors."
+		firstKeyLine := evidence.LogSummary.KeyLines[0]
+		// Truncate long log lines for readability
+		if len(firstKeyLine) > 80 {
+			firstKeyLine = firstKeyLine[:77] + "..."
+		}
+		logSignal = fmt.Sprintf("log shows '%s'", firstKeyLine)
+	}
+
+	// Correlate both signals if available
+	if exitCodeStr != "" && logSignal != "" {
+		return fmt.Sprintf("Container terminated with %s, and %s.", exitCodeStr, logSignal)
+	}
+	if exitCodeStr != "" {
+		return fmt.Sprintf("Container terminated with %s, indicating application-level failure.", exitCodeStr)
+	}
+	if logSignal != "" {
+		return fmt.Sprintf("Application %s, indicating a crash condition.", logSignal)
 	}
 	return "Pod is restarting with application-level termination signals."
 }
@@ -596,9 +623,35 @@ func (n *Notifier) buildNextChecks(incident *v1alpha1.Incident) string {
 	}
 }
 
+// buildRootCauseLine creates the root cause line with category and confidence.
+func (n *Notifier) buildRootCauseLine(incident *v1alpha1.Incident) string {
+	if incident.Status.Classification == nil {
+		return ""
+	}
+
+	category := incident.Status.Classification.Category
+	confidence := incident.Status.Classification.Confidence
+	categoryFormatted := n.formatCategoryName(category)
+
+	return fmt.Sprintf("Root cause: *%s* (%.0f%% confidence)", categoryFormatted, confidence*100)
+}
+
 // buildMetadataFooter creates a compact metadata footer with cluster, namespace, and analysis mode.
 func (n *Notifier) buildMetadataFooter(incident *v1alpha1.Incident) string {
 	var parts []string
+
+	// Add cluster if available from metadata labels
+	cluster := ""
+	if incident.Labels != nil {
+		if val, ok := incident.Labels["cluster"]; ok && val != "" {
+			cluster = val
+		} else if val, ok := incident.Labels["cluster-name"]; ok && val != "" {
+			cluster = val
+		}
+	}
+	if cluster != "" {
+		parts = append(parts, fmt.Sprintf("Cluster: `%s`", cluster))
+	}
 
 	// Add namespace
 	parts = append(parts, fmt.Sprintf("Namespace: `%s`", incident.Spec.Scope.Namespace))
@@ -609,10 +662,6 @@ func (n *Notifier) buildMetadataFooter(incident *v1alpha1.Incident) string {
 		mode = "AI-enriched"
 	}
 	parts = append(parts, fmt.Sprintf("Mode: %s", mode))
-
-	// Cluster information - if available from metadata or environment
-	// For now, we'll skip cluster as it's not in the incident struct
-	// If cluster info becomes available, add: parts = append(parts, fmt.Sprintf("Cluster: `%s`", cluster))
 
 	// Join with separator
 	return strings.Join(parts, " • ")
