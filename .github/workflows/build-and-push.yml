@@ -146,6 +146,17 @@ jobs:
             # Add beta base tag (e.g., 0.1.0-beta for 0.1.0-beta.1)
             TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${BASE_VERSION}-beta"
+            
+            # Add 'beta' tag pointing to latest beta release (best practice: don't use 'latest' for beta)
+            if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+              # Tag push - add beta tag
+              TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:beta"
+            elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+              # Triggered by release workflow - add beta tag
+              TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:beta"
+            fi
           fi
           
           # Output as multiline string
