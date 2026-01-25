@@ -77,11 +77,24 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 
 	// Handle Analyzed state: send notifications if not already sent
 	if currentState == v1alpha1.IncidentStateAnalyzed && r.NotificationManager != nil {
-		// Check if notifications have already been sent
-		if len(incident.Status.Notifications) == 0 || !r.hasSuccessfulNotification(&incident) {
-			logger.Info("analyzed incident has no notifications, sending notifications",
+		// Check if notifications have already been sent for this fingerprint
+		// This prevents duplicate notifications when the incident is reconciled multiple times
+		if !r.hasNotificationForCurrentFingerprint(ctx, &incident) {
+			logger.Info("analyzed incident has no notifications for current fingerprint, sending notifications",
 				"incident", incident.Name)
 			r.sendNotificationsForAnalyzedIncident(ctx, logger, &incident)
+		} else {
+			logger.V(1).Info("notification already sent for current fingerprint, updating state to Notified",
+				"incident", incident.Name)
+			// If notification was already sent but state is still Analyzed, update to Notified
+			// This can happen if the state update failed previously
+			if r.hasSuccessfulNotification(&incident) {
+				incident.Status.Summary.State = v1alpha1.IncidentStateNotified
+				if err := r.Status().Update(ctx, &incident); err != nil {
+					logger.Error(err, "failed to update incident state to Notified",
+						"incident", incident.Name)
+				}
+			}
 		}
 		return ctrl.Result{}, nil
 	}
@@ -470,6 +483,20 @@ func (r *IncidentReconciler) hasSuccessfulNotification(incident *v1alpha1.Incide
 	}
 
 	return false
+}
+
+// hasNotificationForCurrentFingerprint checks if a notification has already been sent
+// for the current incident fingerprint (state + category + severity).
+// This provides proper deduplication to prevent sending duplicate notifications
+// when the incident is reconciled multiple times with the same state.
+func (r *IncidentReconciler) hasNotificationForCurrentFingerprint(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+) bool {
+	if r.NotificationManager == nil {
+		return false
+	}
+	return r.NotificationManager.HasNotificationForCurrentFingerprint(ctx, incident)
 }
 
 // handleResolvedIncident sends a resolution notification as a thread reply when an incident is resolved.

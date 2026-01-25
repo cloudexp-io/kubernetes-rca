@@ -150,6 +150,34 @@ func (nm *NotificationManager) loadWebhookURLFromSecret(namespace, secretName, k
 	return string(webhookURLBytes), nil
 }
 
+// HasNotificationForCurrentFingerprint checks if a notification has already been sent
+// for the current incident fingerprint (state + category + severity).
+// This provides proper deduplication to prevent sending duplicate notifications.
+func (nm *NotificationManager) HasNotificationForCurrentFingerprint(
+	ctx context.Context,
+	incident *v1alpha1.Incident,
+) bool {
+	// Compute current fingerprint
+	fingerprint := NotificationFingerprint(incident)
+
+	// Route to get all notification targets
+	decisions, err := nm.router.Route(ctx, incident)
+	if err != nil {
+		// If routing fails, return false to allow notification attempt
+		return false
+	}
+
+	// Check if notification has been sent for current fingerprint for any routing decision
+	// If at least one target has a notification for this fingerprint, we've already notified
+	for _, decision := range decisions {
+		if HasNotificationForFingerprint(incident, decision.NotifierType, decision.Target, fingerprint) {
+			return true
+		}
+	}
+
+	return false
+}
+
 // SendNotifications sends notifications for an analyzed incident.
 func (nm *NotificationManager) SendNotifications(ctx context.Context, incident *v1alpha1.Incident) error {
 	logger := log.FromContext(ctx)
