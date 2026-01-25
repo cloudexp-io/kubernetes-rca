@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: demo-image-pull-error
+  name: demo
   labels:
     app.kubernetes.io/name: image-pull-error-demo
     demo.kubernetes-rca.io/scenario: image-pull-error

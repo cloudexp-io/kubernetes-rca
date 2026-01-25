@@ -1,7 +1,0 @@
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: demo-oom
-  labels:
-    app.kubernetes.io/name: oom-demo
-    demo.kubernetes-rca.io/scenario: oom

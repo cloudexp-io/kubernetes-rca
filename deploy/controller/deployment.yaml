@@ -16,7 +16,7 @@ spec:
       serviceAccountName: kubernetes-rca-controller
       containers:
         - name: controller
-          image: ghcr.io/cloudexp-io/kubernetes-rca-controller:latest
+          image: ghcr.io/cloudexp-io/kubernetes-rca-controller:beta
           imagePullPolicy: Always
           ports:
             - name: metrics
@@ -30,7 +30,7 @@ spec:
             - name: DEDUPE_WINDOW_SECONDS
               value: "3600"
             - name: TARGET_NAMESPACES
-              value: "default,monitoring,argocd,domeca,external-secrets,demo-oom"
+              value: "default,monitoring,argocd,domeca,external-secrets,demo"
           resources:
             requests:
               cpu: 100m

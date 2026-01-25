@@ -16,7 +16,7 @@ spec:
       serviceAccountName: kubernetes-rca-worker
       containers:
         - name: worker
-          image: ghcr.io/cloudexp-io/kubernetes-rca-worker:latest
+          image: ghcr.io/cloudexp-io/kubernetes-rca-worker:beta
           imagePullPolicy: Always
           ports:
             - name: metrics
@@ -41,7 +41,7 @@ spec:
             - name: WORKER_MAX_INCIDENT_AGE_SECONDS
               value: "86400"
             - name: TARGET_NAMESPACES
-              value: "default,monitoring,argocd,domeca,external-secrets,demo-oom"
+              value: "default,monitoring,argocd,domeca,external-secrets,demo"
             - name: AI_CONFIDENCE_THRESHOLD
               value: "0.8"
             - name: NOTIFIERS
