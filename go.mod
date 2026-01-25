@@ -11,7 +11,7 @@ require (
 	github.com/prometheus/client_model v0.6.1
 	github.com/stretchr/testify v1.11.1
 	google.golang.org/api v0.237.0
-	k8s.io/api v0.34.1
+	k8s.io/api v0.35.0
 	k8s.io/apimachinery v0.35.0
 	k8s.io/client-go v0.34.1
 	sigs.k8s.io/controller-runtime v0.22.4
