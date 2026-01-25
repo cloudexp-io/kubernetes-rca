@@ -55,7 +55,7 @@ body:
         - OS: 
         - Operator version: 
         - Controller version: 
-        - Worker version: 
+        - Worker version:
     validations:
       required: true
   - type: textarea

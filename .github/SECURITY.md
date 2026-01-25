@@ -15,6 +15,7 @@ Please report security vulnerabilities privately by:
 2. Or emailing security@cloudexp.io (if you have a security contact)
 
 Please include:
+
 - Description of the vulnerability
 - Steps to reproduce
 - Potential impact
