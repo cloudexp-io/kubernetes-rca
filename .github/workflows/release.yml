@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     # Only run if CI workflow completed successfully
     # Skip if commit message starts with "docs" (case-insensitive)
+    # Skip for Dependabot PRs and dependency-only commits
     if: |
       (
         (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
@@ -24,7 +25,18 @@ jobs:
       ) &&
       (
         github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'workflow_run' && (github.event.workflow_run.head_commit.message == '' || (!startsWith(github.event.workflow_run.head_commit.message, 'docs') && !startsWith(github.event.workflow_run.head_commit.message, 'Docs') && !startsWith(github.event.workflow_run.head_commit.message, 'DOCS'))))
+        (github.event_name == 'workflow_run' && 
+         (github.event.workflow_run.head_commit.message == '' || (
+           !startsWith(github.event.workflow_run.head_commit.message, 'docs') &&
+           !startsWith(github.event.workflow_run.head_commit.message, 'Docs') &&
+           !startsWith(github.event.workflow_run.head_commit.message, 'DOCS') &&
+           !startsWith(github.event.workflow_run.head_commit.message, 'chore(deps)') &&
+           !startsWith(github.event.workflow_run.head_commit.message, 'chore: bump') &&
+           !contains(github.event.workflow_run.head_commit.message, '[skip release]') &&
+           !contains(github.event.workflow_run.head_commit.message, 'dependabot') &&
+           (github.event.workflow_run.head_commit.author.name == '' || 
+            !contains(github.event.workflow_run.head_commit.author.name, 'dependabot'))
+         )))
       )
     
     steps:
