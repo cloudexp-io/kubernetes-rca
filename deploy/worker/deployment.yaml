@@ -16,7 +16,7 @@ spec:
       serviceAccountName: kubernetes-rca-worker
       containers:
         - name: worker
-          image: ghcr.io/cloudexp-io/kubernetes-rca-worker:beta
+          image: ghcr.io/cloudexp-io/kubernetes-rca-worker:0.1.2-beta.1
           imagePullPolicy: Always
           ports:
             - name: metrics

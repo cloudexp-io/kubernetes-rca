@@ -16,7 +16,7 @@ spec:
       serviceAccountName: kubernetes-rca-controller
       containers:
         - name: controller
-          image: ghcr.io/cloudexp-io/kubernetes-rca-controller:beta
+          image: ghcr.io/cloudexp-io/kubernetes-rca-controller:0.1.2-beta.1
           imagePullPolicy: Always
           ports:
             - name: metrics
