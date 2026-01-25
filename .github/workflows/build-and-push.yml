@@ -112,12 +112,10 @@ jobs:
             TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR"
             
-            # Add latest for non-beta releases
-            if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-              # Tag push - add latest
-              TAGS="$TAGS
+            # Always add 'latest' tag for non-beta releases
+            # This ensures latest always points to the most recent non-beta release
+            TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
-            fi
           else
             # Beta version - extract base version for additional tags
             BASE_VERSION="${VERSION%-beta.*}"
@@ -127,7 +125,7 @@ jobs:
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${BASE_VERSION}-beta"
             
             # Always add 'beta' tag pointing to latest beta release
-            # This ensures the beta tag always points to the most recent beta build
+            # This works like 'latest' but for beta versions - always points to the most recent beta build
             TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:beta"
           fi
