@@ -16,7 +16,16 @@ jobs:
     name: Semantic Versioning
     runs-on: ubuntu-latest
     # Only run if CI workflow completed successfully
-    if: ${{ (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') || github.event_name == 'workflow_dispatch' }}
+    # Skip if commit message starts with "docs" (case-insensitive)
+    if: |
+      (
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+        github.event_name == 'workflow_dispatch'
+      ) &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'workflow_run' && (github.event.workflow_run.head_commit.message == '' || (!startsWith(github.event.workflow_run.head_commit.message, 'docs') && !startsWith(github.event.workflow_run.head_commit.message, 'Docs') && !startsWith(github.event.workflow_run.head_commit.message, 'DOCS'))))
+      )
     
     steps:
       - name: Checkout code
