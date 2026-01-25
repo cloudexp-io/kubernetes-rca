@@ -27,6 +27,13 @@ spec:
           volumeMounts:
             - name: data-volume
               mountPath: /data
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"
       volumes:
         - name: data-volume
           # Reference a non-existent PVC to trigger FailedMount
