@@ -3,7 +3,7 @@ package ai
 import (
 	"context"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 // Provider defines the interface for AI-assisted RCA analysis.

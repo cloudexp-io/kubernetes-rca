@@ -14,12 +14,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/ai"
-	"github.com/aimarjs/kubernetes-rca/internal/classifiers/deterministic"
-	"github.com/aimarjs/kubernetes-rca/internal/collectors"
-	"github.com/aimarjs/kubernetes-rca/internal/metrics"
-	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/ai"
+	"github.com/cloudexp-io/kubernetes-rca/internal/classifiers/deterministic"
+	"github.com/cloudexp-io/kubernetes-rca/internal/collectors"
+	"github.com/cloudexp-io/kubernetes-rca/internal/metrics"
+	"github.com/cloudexp-io/kubernetes-rca/internal/util/logfields"
 )
 
 const (

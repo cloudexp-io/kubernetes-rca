@@ -3,7 +3,7 @@ package deterministic
 import (
 	"fmt"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 // ClassifyDependencyUnavailable determines if an incident is due to unavailable dependencies.

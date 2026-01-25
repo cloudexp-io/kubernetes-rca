@@ -14,8 +14,8 @@ This guide provides step-by-step instructions to deploy the Kubernetes RCA opera
 ## Operations (read this before production use)
 
 - **Runbook**: See [Runbook](RUNBOOK.md) for health checks, troubleshooting, upgrades, and a support bundle checklist.
-- **RBAC**: See [RBAC documentation](../deploy/rbac/RBAC.md) for the permission model.
-- **Network policies / privacy mode**: See `../deploy/networkpolicies/` if you need to restrict egress (Slack-only, AI-only, privacy mode).
+- **RBAC**: See [RBAC documentation](../../deploy/rbac/RBAC.md) for the permission model.
+- **Network policies / privacy mode**: See `../../deploy/networkpolicies/` if you need to restrict egress (Slack-only, AI-only, privacy mode).
 
 ---
 
@@ -42,7 +42,7 @@ kubectl apply -k examples/minimal-deterministic-only
 
 ```bash
 # Check CRDs
-kubectl get crd incidents.rca.aimarjs.io
+kubectl get crd incidents.rca.cloudexp.io
 
 # Check controller
 kubectl get pods -l app=kubernetes-rca-controller
@@ -301,7 +301,7 @@ kubectl apply -k examples/<your-overlay>
 - **Configure AI**: See [AI Guidelines](AI_GUIDELINES.md) for AI configuration options
 - **Setup Notifications**: See [Notifications](NOTIFICATIONS.md) for notification configuration
 - **Troubleshoot**: See [Runbook](RUNBOOK.md) for operational procedures
-- **Deploy Demo**: See `../demo/README.md` for OOM demo workload
+- **Deploy Demo**: See [demo/README.md](../../demo/README.md) for OOM demo workload
 
 ---
 
@@ -316,7 +316,7 @@ kubectl delete -k examples/<your-overlay>
 # Or delete components individually
 kubectl delete deployment kubernetes-rca-controller kubernetes-rca-worker
 kubectl delete -f deploy/rbac/
-kubectl delete -f deploy/crds/rca.aimarjs.io_incidents.yaml
+kubectl delete -f deploy/crds/rca.cloudexp.io_incidents.yaml
 ```
 
 > **Warning**: Deleting CRDs will delete all Incident custom resources. Export important data first if needed.

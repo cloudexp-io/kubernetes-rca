@@ -7,7 +7,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 // CollectPodSnapshot collects pod status information and creates a PodSnapshot.

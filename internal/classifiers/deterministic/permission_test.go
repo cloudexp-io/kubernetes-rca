@@ -3,7 +3,7 @@ package deterministic
 import (
 	"testing"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 func TestClassifyPermissionDenied(t *testing.T) {

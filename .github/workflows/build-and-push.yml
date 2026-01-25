@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*.*.*"
+      - "v*.*.*-beta.*"
   workflow_run:
     workflows: ["Release"]
     types:
@@ -11,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag to build (e.g., 1.0.0 or v1.0.0)'
+        description: 'Version tag to build (e.g., 0.1.0-beta.1 or v0.1.0-beta.1)'
         required: true
         type: string
 
@@ -62,9 +63,10 @@ jobs:
               echo "Warning: Tag $TAG does not exist, building from current commit"
             fi
           elif [ "${{ github.event_name }}" = "workflow_run" ]; then
-            # Triggered by release workflow - get the latest tag
+            # Triggered by release workflow - get the latest tag (including beta tags)
             git fetch --tags
-            TAG=$(git tag --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)
+            # Get latest tag (beta or regular)
+            TAG=$(git tag --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' | head -1)
             if [ -z "$TAG" ]; then
               echo "Error: No version tag found"
               exit 1
@@ -80,7 +82,14 @@ jobs:
           # Extract version without 'v' prefix
           VERSION="${TAG#v}"
           echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Building version: $VERSION (tag: $TAG)"
+          # Check if this is a beta version
+          if [[ "$VERSION" =~ -beta\. ]]; then
+            echo "is_beta=true" >> $GITHUB_OUTPUT
+            echo "Building beta version: $VERSION (tag: $TAG)"
+          else
+            echo "is_beta=false" >> $GITHUB_OUTPUT
+            echo "Building version: $VERSION (tag: $TAG)"
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -96,26 +105,39 @@ jobs:
         id: tags
         run: |
           VERSION="${{ steps.version.outputs.version }}"
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          IS_BETA="${{ steps.version.outputs.is_beta }}"
           
-          # Build tags list
+          # Build tags list - always include full version tag
           TAGS="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${{ steps.version.outputs.tag }}"
           TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$VERSION"
-          TAGS="$TAGS
-          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR.$MINOR"
-          TAGS="$TAGS
-          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR"
           
-          # Add latest for tag pushes and workflow_run (releases), but not for manual triggers
-          if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            # Tag push - add latest
+          # For beta versions, don't create major.minor or latest tags
+          if [ "$IS_BETA" != "true" ]; then
+            # Not a beta version - parse and add version component tags
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
             TAGS="$TAGS
-          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
-          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
-            # Triggered by release workflow - add latest
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR.$MINOR"
             TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:$MAJOR"
+            
+            # Add latest for non-beta releases
+            if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+              # Tag push - add latest
+              TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
+            elif [ "${{ github.event_name }}" = "workflow_run" ]; then
+              # Triggered by release workflow - add latest
+              TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
+            fi
+          else
+            # Beta version - extract base version for additional tags
+            BASE_VERSION="${VERSION%-beta.*}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VERSION"
+            # Add beta base tag (e.g., 0.1.0-beta for 0.1.0-beta.1)
+            TAGS="$TAGS
+          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${BASE_VERSION}-beta"
           fi
           
           # Output as multiline string

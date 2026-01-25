@@ -1,7 +1,7 @@
 package deterministic
 
 import (
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 // ClassifyOOMKilled determines if an incident is due to OOMKilled.

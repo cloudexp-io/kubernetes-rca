@@ -84,7 +84,7 @@ kubectl create namespace "$TEST_NS" --dry-run=client -o yaml | kubectl apply -f 
 echo -e "\n${GREEN}Creating test incident...${NC}"
 FIRST_OBSERVED=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 cat <<EOF | kubectl apply -f -
-apiVersion: rca.aimarjs.io/v1alpha1
+apiVersion: rca.cloudexp.io/v1alpha1
 kind: Incident
 metadata:
   name: test-notification-incident

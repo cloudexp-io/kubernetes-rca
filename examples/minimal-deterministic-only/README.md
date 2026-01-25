@@ -32,9 +32,9 @@ After deployment, you should see:
 
 ```bash
 # CRD installed
-$ kubectl get crd incidents.rca.aimarjs.io
+$ kubectl get crd incidents.rca.cloudexp.io
 NAME                       CREATED AT
-incidents.rca.aimarjs.io   2024-01-01T00:00:00Z
+incidents.rca.cloudexp.io   2024-01-01T00:00:00Z
 
 # Controller running
 $ kubectl get pods -l app=kubernetes-rca-controller

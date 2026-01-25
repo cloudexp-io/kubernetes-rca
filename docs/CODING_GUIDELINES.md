@@ -74,7 +74,7 @@ internal/
   metrics/ # Prometheus metrics definitions
   util/ # small helpers (no god package)
 
-docs/
+docs/public/
   ... # vision/architecture/contracts
 ```
 
@@ -363,7 +363,7 @@ Minimum metrics:
 
 To keep Cursor generating good code:
 
-- Keep contracts stable (docs/\*.md)
+- Keep contracts stable (docs/public/*.md)
 - Keep types and interfaces explicit
 - Keep package responsibilities narrow
 - Prefer "boring" patterns (controller-runtime conventions)

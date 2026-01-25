@@ -12,10 +12,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/config"
-	"github.com/aimarjs/kubernetes-rca/internal/integrations/slack"
-	"github.com/aimarjs/kubernetes-rca/internal/notify"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/config"
+	"github.com/cloudexp-io/kubernetes-rca/internal/integrations/slack"
+	"github.com/cloudexp-io/kubernetes-rca/internal/notify"
 )
 
 // NotificationManager manages notification delivery for incidents.

@@ -21,10 +21,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/config"
-	"github.com/aimarjs/kubernetes-rca/internal/metrics"
-	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/config"
+	"github.com/cloudexp-io/kubernetes-rca/internal/metrics"
+	"github.com/cloudexp-io/kubernetes-rca/internal/util/logfields"
 )
 
 const (
@@ -50,8 +50,8 @@ type PodReconciler struct {
 }
 
 // +kubebuilder:rbac:groups=core,resources=pods,verbs=get;list;watch
-// +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;create;update;patch
-// +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=rca.cloudexp.io,resources=incidents,verbs=get;list;watch;create;update;patch
+// +kubebuilder:rbac:groups=rca.cloudexp.io,resources=incidents/status,verbs=get;update;patch
 
 // Reconcile processes a Pod and creates/updates an Incident if needed.
 func (r *PodReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {

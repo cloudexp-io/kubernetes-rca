@@ -22,11 +22,11 @@ rules:
 
   # Manage Incident CRs (namespaced resource, but cluster-scoped permission needed
   # because controller processes pods across multiple TARGET_NAMESPACES)
-  - apiGroups: ["rca.aimarjs.io"]
+  - apiGroups: ["rca.cloudexp.io"]
     resources: ["incidents"]
     verbs: ["get", "list", "watch", "create", "update", "patch"]
 
   # Update Incident status (separate subresource)
-  - apiGroups: ["rca.aimarjs.io"]
+  - apiGroups: ["rca.cloudexp.io"]
     resources: ["incidents/status"]
     verbs: ["get", "update", "patch"]

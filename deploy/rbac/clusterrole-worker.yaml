@@ -8,12 +8,12 @@ rules:
   # Cluster-scoped permissions (required for watching incidents across multiple namespaces)
   # Worker watches incidents in TARGET_NAMESPACES (can be multiple namespaces)
   # Controller-runtime requires cluster-scoped permissions when watching resources across namespaces
-  - apiGroups: ["rca.aimarjs.io"]
+  - apiGroups: ["rca.cloudexp.io"]
     resources: ["incidents"]
     verbs: ["get", "list", "watch", "update", "patch"]
 
   # Update Incident status (separate subresource)
-  - apiGroups: ["rca.aimarjs.io"]
+  - apiGroups: ["rca.cloudexp.io"]
     resources: ["incidents/status"]
     verbs: ["get", "update", "patch"]
 

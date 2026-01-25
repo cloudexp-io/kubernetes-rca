@@ -38,8 +38,8 @@ The project provides pre-built container images via GitHub Container Registry (G
 
 Images are automatically built and pushed to GHCR for each push to main/master and for tags:
 
-- **Controller**: `ghcr.io/aimarjs/kubernetes-rca-controller:<tag>`
-- **Worker**: `ghcr.io/aimarjs/kubernetes-rca-worker:<tag>`
+- **Controller**: `ghcr.io/cloudexp-io/kubernetes-rca-controller:<tag>`
+- **Worker**: `ghcr.io/cloudexp-io/kubernetes-rca-worker:<tag>`
 
 Available tags:
 
@@ -53,10 +53,10 @@ Available tags:
 ```bash
 # No changes needed - deployments reference default images
 # Or update to use GHCR images:
-sed -i.bak "s|image: kubernetes-rca/controller:dev|image: ghcr.io/aimarjs/kubernetes-rca-controller:latest|g" \
+sed -i.bak "s|image: kubernetes-rca/controller:dev|image: ghcr.io/cloudexp-io/kubernetes-rca-controller:latest|g" \
   controller/deployment.yaml
 
-sed -i.bak "s|image: kubernetes-rca/worker:dev|image: ghcr.io/aimarjs/kubernetes-rca-worker:latest|g" \
+sed -i.bak "s|image: kubernetes-rca/worker:dev|image: ghcr.io/cloudexp-io/kubernetes-rca-worker:latest|g" \
   worker/deployment.yaml
 ```
 
@@ -121,20 +121,20 @@ sed -i.bak "s|image: kubernetes-rca/worker:dev|image: ${REGISTRY}/kubernetes-rca
 Deploy the Incident CRD first (required before controller starts):
 
 ```bash
-kubectl apply -f crds/rca.aimarjs.io_incidents.yaml
+kubectl apply -f crds/rca.cloudexp.io_incidents.yaml
 ```
 
 **Verify CRD installation:**
 
 ```bash
-kubectl get crd incidents.rca.aimarjs.io
+kubectl get crd incidents.rca.cloudexp.io
 ```
 
 Expected output:
 
 ```
 NAME                       CREATED AT
-incidents.rca.aimarjs.io   2024-01-01T00:00:00Z
+incidents.rca.cloudexp.io   2024-01-01T00:00:00Z
 ```
 
 ---
@@ -419,7 +419,7 @@ Practical guidance:
 
 ### Notification Configuration
 
-See [Notifications](../docs/NOTIFICATIONS.md) for detailed notification setup.
+See [Notifications](../docs/public/NOTIFICATIONS.md) for detailed notification setup.
 
 ### NetworkPolicy Configuration (Optional)
 
@@ -552,7 +552,7 @@ kubectl delete -f worker/deployment.yaml
 kubectl delete -f rbac/
 
 # Delete CRDs (this will also delete all Incident resources!)
-kubectl delete -f crds/rca.aimarjs.io_incidents.yaml
+kubectl delete -f crds/rca.cloudexp.io_incidents.yaml
 ```
 
 > **Warning**: Deleting CRDs will delete all Incident custom resources. Export important data first if needed.
@@ -562,10 +562,10 @@ kubectl delete -f crds/rca.aimarjs.io_incidents.yaml
 ## Next Steps
 
 - Deploy a demo workload: See `../demo/README.md` for an OOM demo
-- Configure notifications: See `../docs/NOTIFICATIONS.md`
-- Troubleshoot and operate: See `../docs/RUNBOOK.md`
-- Review architecture: See `../docs/ARCHITECTURE.MD`
+- Configure notifications: See `../docs/public/NOTIFICATIONS.md`
+- Troubleshoot and operate: See `../docs/public/RUNBOOK.md`
+- Review architecture: See `../docs/public/ARCHITECTURE.MD`
 
 ---
 
-See also: [Notifications](../docs/NOTIFICATIONS.md) - notification system design and configuration
+See also: [Notifications](../docs/public/NOTIFICATIONS.md) - notification system design and configuration

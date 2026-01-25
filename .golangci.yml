@@ -21,7 +21,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/aimarjs/kubernetes-rca
+        - github.com/cloudexp-io/kubernetes-rca
 
 linters:
   default: none
@@ -99,7 +99,7 @@ linters:
     govet:
       enable-all: true
       disable:
-        - fieldalignment  # Disable fieldalignment - micro-optimization with negligible impact. See docs/GOVET_FIELDALIGNMENT_ANALYSIS.md
+        - fieldalignment  # Disable fieldalignment - micro-optimization with negligible impact. See docs/private/GOVET_FIELDALIGNMENT_ANALYSIS.md
     lll:
       line-length: 120
     misspell:

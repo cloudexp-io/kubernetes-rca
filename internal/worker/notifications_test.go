@@ -3,7 +3,7 @@ package worker
 import (
 	"testing"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 func TestNotificationFingerprint(t *testing.T) {
@@ -146,13 +146,13 @@ func TestNotificationFingerprintKey(t *testing.T) {
 			name:     "standard notifier and target",
 			notifier: "slack",
 			target:   "#alerts",
-			wantKey:  "rca.aimarjs.io/notification-fp-slack-#alerts",
+			wantKey:  "rca.cloudexp.io/notification-fp-slack-#alerts",
 		},
 		{
 			name:     "pagerduty notifier",
 			notifier: "pagerduty",
 			target:   "service-123",
-			wantKey:  "rca.aimarjs.io/notification-fp-pagerduty-service-123",
+			wantKey:  "rca.cloudexp.io/notification-fp-pagerduty-service-123",
 		},
 	}
 

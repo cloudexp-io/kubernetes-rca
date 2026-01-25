@@ -1,4 +1,4 @@
-module github.com/aimarjs/kubernetes-rca
+module github.com/cloudexp-io/kubernetes-rca
 
 go 1.25.0
 

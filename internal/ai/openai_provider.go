@@ -11,7 +11,7 @@ import (
 	"github.com/openai/openai-go/option"
 	openaiParam "github.com/openai/openai-go/packages/param"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 // OpenAIProvider implements the Provider interface using OpenAI's API.

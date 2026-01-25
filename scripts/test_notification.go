@@ -17,9 +17,9 @@ import (
 	"k8s.io/client-go/tools/clientcmd"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/config"
-	"github.com/aimarjs/kubernetes-rca/internal/worker"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/config"
+	"github.com/cloudexp-io/kubernetes-rca/internal/worker"
 )
 
 //nolint:gocyclo,funlen // Test script with complex setup logic

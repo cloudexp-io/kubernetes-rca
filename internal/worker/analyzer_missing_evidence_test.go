@@ -3,8 +3,8 @@ package worker
 import (
 	"testing"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/classifiers/deterministic"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/classifiers/deterministic"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 

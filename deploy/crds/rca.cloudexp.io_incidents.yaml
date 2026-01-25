@@ -4,9 +4,9 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.20.0
-  name: incidents.rca.aimarjs.io
+  name: incidents.rca.cloudexp.io
 spec:
-  group: rca.aimarjs.io
+  group: rca.cloudexp.io
   names:
     categories:
     - all

@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 )
 
 // Package notifications provides idempotency guarantees for incident notifications.
@@ -27,7 +27,7 @@ import (
 //	   }
 //
 //	3. After successful notification, record with fingerprint:
-//	   import "github.com/aimarjs/kubernetes-rca/internal/notify"
+//	   import "github.com/cloudexp-io/kubernetes-rca/internal/notify"
 //	   notify.RecordDeliveryWithFingerprint(incident, notifierType, target, result, fingerprint)
 //
 // This ensures that multiple reconciles of the same incident state will not
@@ -35,8 +35,8 @@ import (
 
 const (
 	// AnnotationNotificationFingerprintPrefix is the prefix for notification fingerprint annotations
-	// Format: rca.aimarjs.io/notification-fp-<notifierType>-<target>
-	AnnotationNotificationFingerprintPrefix = "rca.aimarjs.io/notification-fp"
+	// Format: rca.cloudexp.io/notification-fp-<notifierType>-<target>
+	AnnotationNotificationFingerprintPrefix = "rca.cloudexp.io/notification-fp"
 )
 
 // NotificationFingerprint generates a stable fingerprint for an incident state that can be used for deduplication.

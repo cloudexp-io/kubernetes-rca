@@ -16,15 +16,15 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/util/logfields"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/util/logfields"
 )
 
 const (
 	// AnnotationRetryCount tracks the number of retry attempts for an incident
-	AnnotationRetryCount = "rca.aimarjs.io/retry-count"
+	AnnotationRetryCount = "rca.cloudexp.io/retry-count"
 	// AnnotationLastRetryAt tracks when the last retry attempt occurred
-	AnnotationLastRetryAt = "rca.aimarjs.io/last-retry-at"
+	AnnotationLastRetryAt = "rca.cloudexp.io/last-retry-at"
 )
 
 // IncidentReconciler reconciles Incident objects with Pending state.
@@ -38,8 +38,8 @@ type IncidentReconciler struct {
 	MaxIncidentAge      time.Duration
 }
 
-// +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents,verbs=get;list;watch;update;patch
-// +kubebuilder:rbac:groups=rca.aimarjs.io,resources=incidents/status,verbs=get;update;patch
+// +kubebuilder:rbac:groups=rca.cloudexp.io,resources=incidents,verbs=get;list;watch;update;patch
+// +kubebuilder:rbac:groups=rca.cloudexp.io,resources=incidents/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=core,resources=pods,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core,resources=pods/log,verbs=get
 // +kubebuilder:rbac:groups=core,resources=events,verbs=get;list;watch

@@ -25,10 +25,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/ai"
-	"github.com/aimarjs/kubernetes-rca/internal/config"
-	"github.com/aimarjs/kubernetes-rca/internal/worker"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/ai"
+	"github.com/cloudexp-io/kubernetes-rca/internal/config"
+	"github.com/cloudexp-io/kubernetes-rca/internal/worker"
 )
 
 const (
@@ -208,7 +208,7 @@ func createManager(probeAddr string, enableLeaderElection bool) ctrl.Manager {
 		},
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       "rca-worker.aimarjs.io",
+		LeaderElectionID:       "rca-worker.cloudexp.io",
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")

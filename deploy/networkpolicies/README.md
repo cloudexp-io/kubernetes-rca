@@ -311,4 +311,4 @@ kubectl describe networkpolicy kubernetes-rca-worker-egress -n <namespace>
 - [Kubernetes NetworkPolicy Documentation](https://kubernetes.io/docs/concepts/services-networking/network-policies/)
 - [Worker Deployment Configuration](../worker/deployment.yaml)
 - [Configuration Reference](../README.md#configuration-reference)
-- [AI Guidelines](../../docs/AI_GUIDELINES.md)
+- [AI Guidelines](../../docs/public/AI_GUIDELINES.md)

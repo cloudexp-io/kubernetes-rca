@@ -41,12 +41,16 @@ jobs:
             echo "Current version from tag: $CURRENT_TAG"
           else
             echo "tag_exists=false" >> $GITHUB_OUTPUT
-            # No tags exist, use VERSION file or default to 1.0.0
+            # No tags exist, use VERSION file or default to 0.1.0-beta
             if [ -f VERSION ]; then
               VERSION=$(cat VERSION | tr -d ' \n')
-              CURRENT_TAG="v${VERSION}"
+              # If VERSION doesn't include -beta, add it
+              if [[ ! "$VERSION" =~ -beta ]]; then
+                VERSION="${VERSION}-beta"
+              fi
+              CURRENT_TAG="v${VERSION}.1"
             else
-              CURRENT_TAG="v1.0.0"
+              CURRENT_TAG="v0.1.0-beta.1"
             fi
             echo "current_tag=$CURRENT_TAG" >> $GITHUB_OUTPUT
             echo "No tags exist, will create initial version: $CURRENT_TAG"
@@ -58,7 +62,7 @@ jobs:
           TAG_EXISTS="${{ steps.current_version.outputs.tag_exists }}"
           CURRENT_TAG="${{ steps.current_version.outputs.current_tag }}"
           
-          # If no tags exist, create the initial version (1.0.0)
+          # If no tags exist, create the initial version (0.1.0-beta.1)
           if [ "$TAG_EXISTS" = "false" ]; then
             # Remove 'v' prefix if present
             CURRENT_VERSION="${CURRENT_TAG#v}"
@@ -68,41 +72,93 @@ jobs:
           else
             # Tags exist, calculate bump based on commits since last tag
             CURRENT_VERSION="${CURRENT_TAG#v}"
-            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
             
-            # Get commits since last tag
-            COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"%s" 2>/dev/null)
-            
-            if [ -z "$COMMITS" ]; then
-              echo "No commits since last tag, skipping release"
-              echo "skip=true" >> $GITHUB_OUTPUT
-              exit 0
-            fi
-            
-            # Check for breaking changes (BREAKING CHANGE, feat!, or major: in commit)
-            if echo "$COMMITS" | grep -qE "(BREAKING CHANGE|^feat!|^major:)" ; then
-              MAJOR=$((MAJOR + 1))
-              MINOR=0
-              PATCH=0
-              BUMP_TYPE="major"
-            # Check for features (feat:)
-            elif echo "$COMMITS" | grep -qE "^feat:" ; then
-              MINOR=$((MINOR + 1))
-              PATCH=0
-              BUMP_TYPE="minor"
-            # Check for fixes (fix:)
-            elif echo "$COMMITS" | grep -qE "^fix:" ; then
-              PATCH=$((PATCH + 1))
-              BUMP_TYPE="patch"
+            # Check if current tag is a beta version (e.g., v0.1.0-beta.1)
+            if [[ "$CURRENT_VERSION" =~ -beta\.([0-9]+)$ ]]; then
+              # Extract base version and beta number
+              BASE_VERSION="${CURRENT_VERSION%-beta.*}"
+              BETA_NUM="${BASH_REMATCH[1]}"
+              
+              # Get commits since last tag
+              COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"%s" 2>/dev/null)
+              
+              if [ -z "$COMMITS" ]; then
+                echo "No commits since last tag, skipping release"
+                echo "skip=true" >> $GITHUB_OUTPUT
+                exit 0
+              fi
+              
+              # Parse base version
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$BASE_VERSION"
+              
+              # Check for breaking changes (BREAKING CHANGE, feat!, or major: in commit)
+              if echo "$COMMITS" | grep -qE "(BREAKING CHANGE|^feat!|^major:)" ; then
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                BUMP_TYPE="major"
+                NEW_BASE_VERSION="$MAJOR.$MINOR.$PATCH"
+                BETA_NUM=1
+              # Check for features (feat:)
+              elif echo "$COMMITS" | grep -qE "^feat:" ; then
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                BUMP_TYPE="minor"
+                NEW_BASE_VERSION="$MAJOR.$MINOR.$PATCH"
+                BETA_NUM=1
+              # Check for fixes (fix:)
+              elif echo "$COMMITS" | grep -qE "^fix:" ; then
+                PATCH=$((PATCH + 1))
+                BUMP_TYPE="patch"
+                NEW_BASE_VERSION="$MAJOR.$MINOR.$PATCH"
+                BETA_NUM=1
+              else
+                # No conventional commits found, but increment beta number
+                BUMP_TYPE="beta"
+                NEW_BASE_VERSION="$BASE_VERSION"
+                BETA_NUM=$((BETA_NUM + 1))
+              fi
+              
+              NEXT_VERSION="${NEW_BASE_VERSION}-beta.${BETA_NUM}"
+              echo "Bumping version from $CURRENT_VERSION to $NEXT_VERSION ($BUMP_TYPE bump)"
             else
-              # No conventional commits found, skip release
-              echo "No conventional commits found, skipping release"
-              echo "skip=true" >> $GITHUB_OUTPUT
-              exit 0
+              # Not a beta version (shouldn't happen in beta phase, but handle gracefully)
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$CURRENT_VERSION"
+              
+              # Get commits since last tag
+              COMMITS=$(git log ${CURRENT_TAG}..HEAD --pretty=format:"%s" 2>/dev/null)
+              
+              if [ -z "$COMMITS" ]; then
+                echo "No commits since last tag, skipping release"
+                echo "skip=true" >> $GITHUB_OUTPUT
+                exit 0
+              fi
+              
+              # Check for breaking changes (BREAKING CHANGE, feat!, or major: in commit)
+              if echo "$COMMITS" | grep -qE "(BREAKING CHANGE|^feat!|^major:)" ; then
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                BUMP_TYPE="major"
+              # Check for features (feat:)
+              elif echo "$COMMITS" | grep -qE "^feat:" ; then
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                BUMP_TYPE="minor"
+              # Check for fixes (fix:)
+              elif echo "$COMMITS" | grep -qE "^fix:" ; then
+                PATCH=$((PATCH + 1))
+                BUMP_TYPE="patch"
+              else
+                # No conventional commits found, skip release
+                echo "No conventional commits found, skipping release"
+                echo "skip=true" >> $GITHUB_OUTPUT
+                exit 0
+              fi
+              
+              NEXT_VERSION="$MAJOR.$MINOR.$PATCH-beta.1"
+              echo "Bumping version from $CURRENT_VERSION to $NEXT_VERSION ($BUMP_TYPE bump, starting beta)"
             fi
-            
-            NEXT_VERSION="$MAJOR.$MINOR.$PATCH"
-            echo "Bumping version from $CURRENT_VERSION to $NEXT_VERSION ($BUMP_TYPE bump)"
           fi
           
           echo "next_version=$NEXT_VERSION" >> $GITHUB_OUTPUT
@@ -189,10 +245,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: v${{ steps.next_version.outputs.next_version }}
-          release_name: Release v${{ steps.next_version.outputs.next_version }}
+          release_name: Beta Release v${{ steps.next_version.outputs.next_version }}
           body: ${{ steps.release_notes.outputs.notes }}
           draft: false
-          prerelease: false
+          prerelease: true
 
       - name: Output version
         run: |

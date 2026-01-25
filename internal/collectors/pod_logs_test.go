@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/ai"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/ai"
 )
 
 func TestTruncateToSize(t *testing.T) {

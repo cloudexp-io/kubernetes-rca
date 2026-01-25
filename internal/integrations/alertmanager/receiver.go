@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/metrics"
-	"github.com/aimarjs/kubernetes-rca/internal/notify"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/metrics"
+	"github.com/cloudexp-io/kubernetes-rca/internal/notify"
 )
 
 const (

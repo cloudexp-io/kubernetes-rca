@@ -21,9 +21,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	"github.com/aimarjs/kubernetes-rca/api/v1alpha1"
-	"github.com/aimarjs/kubernetes-rca/internal/config"
-	"github.com/aimarjs/kubernetes-rca/internal/controller"
+	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
+	"github.com/cloudexp-io/kubernetes-rca/internal/config"
+	"github.com/cloudexp-io/kubernetes-rca/internal/controller"
 )
 
 var (
@@ -182,7 +182,7 @@ func main() {
 		},
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
-		LeaderElectionID:       "rca-controller.aimarjs.io",
+		LeaderElectionID:       "rca-controller.cloudexp.io",
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")

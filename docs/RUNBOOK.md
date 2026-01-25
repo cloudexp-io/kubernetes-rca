@@ -8,11 +8,11 @@ Operational guidance for running the Kubernetes RCA operator in production-like 
 - The **worker** collects bounded evidence, runs deterministic classifiers, optionally calls AI, updates `Incident.status`, and sends notifications.
 
 References:
-- Architecture: `docs/ARCHITECTURE.MD`
-- Incident model: `docs/INCIDENT_MODEL.md`
-- Evidence contract: `docs/EVIDENCE_PACKET.md`
-- Notifications: `docs/NOTIFICATIONS.md`
-- Quickstart: `docs/QUICKSTART.md`
+- Architecture: [ARCHITECTURE.MD](ARCHITECTURE.MD)
+- Incident model: [INCIDENT_MODEL.md](INCIDENT_MODEL.md)
+- Evidence contract: [EVIDENCE_PACKET.md](EVIDENCE_PACKET.md)
+- Notifications: [NOTIFICATIONS.md](NOTIFICATIONS.md)
+- Quickstart: [QUICKSTART.md](QUICKSTART.md)
 
 ---
 
@@ -34,7 +34,7 @@ Deploy manifests (default namespace):
 ### 1) Confirm CRD + workloads
 
 ```bash
-kubectl get crd incidents.rca.aimarjs.io
+kubectl get crd incidents.rca.cloudexp.io
 kubectl get deploy -n default | grep kubernetes-rca
 kubectl get pods -n default -l app=kubernetes-rca-controller
 kubectl get pods -n default -l app=kubernetes-rca-worker
@@ -91,8 +91,8 @@ kubectl get incident -n demo-oom <incident-name> -o yaml
 ```
 
 If Slack is enabled, validate the Slack setup:
-- `docs/SLACK_SETUP.md`
-- `examples/slack-enabled/`
+- [SLACK_SETUP.md](SLACK_SETUP.md)
+- `../../examples/slack-enabled/`
 
 ---
 
@@ -144,7 +144,7 @@ Verify controller can watch pods and create incidents:
 
 ```bash
 kubectl auth can-i watch pods --as=system:serviceaccount:default:kubernetes-rca-controller
-kubectl auth can-i create incidents.rca.aimarjs.io --as=system:serviceaccount:default:kubernetes-rca-controller
+kubectl auth can-i create incidents.rca.cloudexp.io --as=system:serviceaccount:default:kubernetes-rca-controller
 ```
 
 Check namespace scoping:
@@ -161,8 +161,8 @@ kubectl logs -n default -l app=kubernetes-rca-worker --tail=300
 Verify worker can read what it needs:
 
 ```bash
-kubectl auth can-i get incidents.rca.aimarjs.io --as=system:serviceaccount:default:kubernetes-rca-worker
-kubectl auth can-i patch incidents.rca.aimarjs.io/status --as=system:serviceaccount:default:kubernetes-rca-worker
+kubectl auth can-i get incidents.rca.cloudexp.io --as=system:serviceaccount:default:kubernetes-rca-worker
+kubectl auth can-i patch incidents.rca.cloudexp.io/status --as=system:serviceaccount:default:kubernetes-rca-worker
 kubectl auth can-i get pods/log --as=system:serviceaccount:default:kubernetes-rca-worker
 kubectl auth can-i list events --as=system:serviceaccount:default:kubernetes-rca-worker
 ```
@@ -275,7 +275,7 @@ kubectl get nodes -o wide
 ### Operator state
 
 ```bash
-kubectl get crd incidents.rca.aimarjs.io
+kubectl get crd incidents.rca.cloudexp.io
 kubectl get deploy -n default | grep kubernetes-rca
 kubectl get pods -n default -l app=kubernetes-rca-controller -o wide
 kubectl get pods -n default -l app=kubernetes-rca-worker -o wide
@@ -315,9 +315,9 @@ kubectl get networkpolicy --all-namespaces | egrep "kubernetes-rca|worker-egress
 
 ### Where is the “truth” stored?
 
-In Kubernetes, as `Incident` custom resources (`incidents.rca.aimarjs.io`). The worker updates `Incident.status` with evidence summaries, classification, AI output (if enabled), and notification deliveries.
+In Kubernetes, as `Incident` custom resources (`incidents.rca.cloudexp.io`). The worker updates `Incident.status` with evidence summaries, classification, AI output (if enabled), and notification deliveries.
 
 ### Does this replace observability tooling?
 
-No. It consumes Kubernetes signals and produces explanations; it does not replace metrics/logs/tracing backends. See `docs/NON_GOALS.md`.
+No. It consumes Kubernetes signals and produces explanations; it does not replace metrics/logs/tracing backends. See [NON_GOALS.md](NON_GOALS.md).
 
