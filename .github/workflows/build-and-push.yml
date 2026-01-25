@@ -40,7 +40,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           # For manual/workflow_dispatch, checkout main first, then we'll checkout the tag
           # For tag push, use the tag directly
