@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dependency-unavailable-demo-workload
+  labels:
+    app: dependency-unavailable-demo-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dependency-unavailable-demo-workload
+  template:
+    metadata:
+      labels:
+        app: dependency-unavailable-demo-workload
+    spec:
+      containers:
+        - name: app-container
+          image: python:3.11-alpine
+          command:
+            - /bin/sh
+            - -c
+            # Application that tries to connect to a non-existent dependency service
+            - |
+              echo "Application starting..."
+              while true; do
+                echo "Attempting to connect to database-service:5432..."
+                if ! nc -z database-service 5432 2>/dev/null; then
+                  echo "ERROR: Failed to connect to database-service:5432 - connection refused"
+                  echo "ERROR: Dependency unavailable: database-service"
+                else
+                  echo "Connected successfully"
+                fi
+                sleep 5
+              done
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"

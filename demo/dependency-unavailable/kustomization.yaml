@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: demo-dependency-unavailable
+
+resources:
+  - workload/namespace.yaml
+  - workload/deployment.yaml
+
+# Optional: Add labels and annotations
+commonLabels:
+  app.kubernetes.io/name: dependency-unavailable-demo
+  app.kubernetes.io/component: workload
+  demo.kubernetes-rca.io/scenario: dependency-unavailable

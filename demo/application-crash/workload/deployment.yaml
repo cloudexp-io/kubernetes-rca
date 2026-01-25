@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: application-crash-demo-workload
+  labels:
+    app: application-crash-demo-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: application-crash-demo-workload
+  template:
+    metadata:
+      labels:
+        app: application-crash-demo-workload
+    spec:
+      containers:
+        - name: crash-container
+          image: python:3.11-alpine
+          command:
+            - /bin/sh
+            - -c
+            # Application that crashes with exit code 1 and logs a panic-like error
+            - |
+              echo "Application starting..."
+              echo "ERROR: Fatal error occurred: database connection failed"
+              echo "panic: runtime error: connection refused"
+              echo "Stack trace:"
+              echo "  at main.connect()"
+              echo "  at main.init()"
+              exit 1
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"

@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: config-error-demo-workload
+  labels:
+    app: config-error-demo-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: config-error-demo-workload
+  template:
+    metadata:
+      labels:
+        app: config-error-demo-workload
+    spec:
+      containers:
+        - name: config-container
+          image: busybox:latest
+          command:
+            - /bin/sh
+            - -c
+            # Application that requires a config file that doesn't exist
+            # This will cause CreateContainerConfigError
+            - |
+              if [ ! -f /config/app.conf ]; then
+                echo "ERROR: Required config file /config/app.conf not found"
+                exit 1
+              fi
+              cat /config/app.conf
+              sleep 3600
+          volumeMounts:
+            # Mount a volume that references a non-existent ConfigMap
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          # This ConfigMap doesn't exist, causing CreateContainerConfigError
+          configMap:
+            name: missing-config-map

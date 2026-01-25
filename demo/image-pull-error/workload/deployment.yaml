@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: image-pull-error-demo-workload
+  labels:
+    app: image-pull-error-demo-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: image-pull-error-demo-workload
+  template:
+    metadata:
+      labels:
+        app: image-pull-error-demo-workload
+    spec:
+      containers:
+        - name: image-container
+          # Use a non-existent image tag to trigger ImagePullBackOff
+          image: nonexistent-registry.example.com/nonexistent-image:does-not-exist
+          command:
+            - /bin/sh
+            - -c
+            - echo "This will never run"
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"

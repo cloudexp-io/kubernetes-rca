@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-probe-failure
+  labels:
+    app.kubernetes.io/name: probe-failure-demo
+    demo.kubernetes-rca.io/scenario: probe-failure

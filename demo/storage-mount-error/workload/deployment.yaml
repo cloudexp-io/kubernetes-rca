@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-mount-error-demo-workload
+  labels:
+    app: storage-mount-error-demo-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storage-mount-error-demo-workload
+  template:
+    metadata:
+      labels:
+        app: storage-mount-error-demo-workload
+    spec:
+      containers:
+        - name: storage-container
+          image: busybox:latest
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for volume mount..."
+              ls -la /data
+              sleep 3600
+          volumeMounts:
+            - name: data-volume
+              mountPath: /data
+      volumes:
+        - name: data-volume
+          # Reference a non-existent PVC to trigger FailedMount
+          persistentVolumeClaim:
+            claimName: missing-pvc

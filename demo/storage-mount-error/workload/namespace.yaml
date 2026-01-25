@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-storage-mount-error
+  labels:
+    app.kubernetes.io/name: storage-mount-error-demo
+    demo.kubernetes-rca.io/scenario: storage-mount-error

@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: probe-failure-demo-workload
+  labels:
+    app: probe-failure-demo-workload
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: probe-failure-demo-workload
+  template:
+    metadata:
+      labels:
+        app: probe-failure-demo-workload
+    spec:
+      containers:
+        - name: probe-container
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          # Configure liveness probe that will fail
+          # The probe checks /healthz which doesn't exist, causing Unhealthy events
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Configure readiness probe that will also fail
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "100m"
+            limits:
+              memory: "128Mi"
+              cpu: "200m"

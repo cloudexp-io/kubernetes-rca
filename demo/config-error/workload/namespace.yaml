@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: demo-config-error
+  labels:
+    app.kubernetes.io/name: config-error-demo
+    demo.kubernetes-rca.io/scenario: config-error
