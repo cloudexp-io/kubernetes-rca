@@ -3,6 +3,9 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/go-1.25+-00ADD8.svg)](https://golang.org/)
 [![Kubernetes](https://img.shields.io/badge/kubernetes-1.19+-326CE5.svg)](https://kubernetes.io/)
+[![Beta](https://img.shields.io/badge/status-beta-orange.svg)](docs/RELEASE.md)
+
+**⚠️ Beta Release** - This project is currently in beta. See [RELEASE.md](docs/RELEASE.md) for versioning information.
 
 AI-Assisted Root Cause Analysis Operator for Kubernetes.
 
@@ -120,7 +123,7 @@ This project is licensed under the Apache License 2.0 - see the [LICENSE](LICENS
 
 ## Status
 
-⚠️ **Beta Release** - This project is currently in beta. See [RELEASE.md](docs/RELEASE.md) for versioning information.
+⚠️ **Beta Release** - This project is currently in beta. Features and APIs may change. See [RELEASE.md](docs/RELEASE.md) for versioning information and release notes.
 
 ## Acknowledgments
 
