@@ -5,10 +5,6 @@ on:
     tags:
       - "v*.*.*"
       - "v*.*.*-beta.*"
-  workflow_run:
-    workflows: ["Release"]
-    types:
-      - completed
   workflow_dispatch:
     inputs:
       version:
@@ -23,18 +19,16 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
-    # Only run if release workflow succeeded, or on tag push, or manual trigger
+    # Only run on tag push or manual trigger
     # Skip if commit message starts with "docs" (case-insensitive)
     if: |
       (
-        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
         github.event_name == 'workflow_dispatch'
       ) &&
       (
         github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
-        (github.event_name == 'workflow_run' && (github.event.workflow_run.head_commit.message == '' || (!startsWith(github.event.workflow_run.head_commit.message, 'docs') && !startsWith(github.event.workflow_run.head_commit.message, 'Docs') && !startsWith(github.event.workflow_run.head_commit.message, 'DOCS'))))
+        (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS'))))
       )
     permissions:
       contents: read
@@ -48,10 +42,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          # For workflow_run, use the commit from release workflow
           # For manual/workflow_dispatch, checkout main first, then we'll checkout the tag
           # For tag push, use the tag directly
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Determine version tag
@@ -70,17 +63,6 @@ jobs:
             else
               echo "Warning: Tag $TAG does not exist, building from current commit"
             fi
-          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
-            # Triggered by release workflow - get the latest tag (including beta tags)
-            git fetch --tags
-            # Get latest tag (beta or regular)
-            TAG=$(git tag --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$' | head -1)
-            if [ -z "$TAG" ]; then
-              echo "Error: No version tag found"
-              exit 1
-            fi
-            echo "Building for latest tag: $TAG"
-            git checkout "$TAG"
           else
             # Tag push - use the pushed tag (already checked out)
             TAG="${GITHUB_REF#refs/tags/}"
@@ -134,10 +116,6 @@ jobs:
               # Tag push - add latest
               TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
-            elif [ "${{ github.event_name }}" = "workflow_run" ]; then
-              # Triggered by release workflow - add latest
-              TAGS="$TAGS
-          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:latest"
             fi
           else
             # Beta version - extract base version for additional tags
@@ -150,10 +128,6 @@ jobs:
             # Add 'beta' tag pointing to latest beta release (best practice: don't use 'latest' for beta)
             if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
               # Tag push - add beta tag
-              TAGS="$TAGS
-          ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:beta"
-            elif [ "${{ github.event_name }}" = "workflow_run" ]; then
-              # Triggered by release workflow - add beta tag
               TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:beta"
             fi

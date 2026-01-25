@@ -18,9 +18,13 @@ jobs:
     name: Format Check
     runs-on: ubuntu-latest
     # Skip if commit message or PR title starts with "docs" (case-insensitive)
+    # Skip for Dependabot PRs (they only update dependencies)
     if: |
-      (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
-      (github.event_name == 'pull_request' && (github.event.pull_request.title == '' || (!startsWith(github.event.pull_request.title, 'docs') && !startsWith(github.event.pull_request.title, 'Docs') && !startsWith(github.event.pull_request.title, 'DOCS'))))
+      (
+        (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
+        (github.event_name == 'pull_request' && (github.event.pull_request.title == '' || (!startsWith(github.event.pull_request.title, 'docs') && !startsWith(github.event.pull_request.title, 'Docs') && !startsWith(github.event.pull_request.title, 'DOCS'))))
+      ) &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]')
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -42,9 +46,13 @@ jobs:
     name: Lint
     runs-on: ubuntu-latest
     # Skip if commit message or PR title starts with "docs" (case-insensitive)
+    # Skip for Dependabot PRs (they only update dependencies)
     if: |
-      (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
-      (github.event_name == 'pull_request' && (github.event.pull_request.title == '' || (!startsWith(github.event.pull_request.title, 'docs') && !startsWith(github.event.pull_request.title, 'Docs') && !startsWith(github.event.pull_request.title, 'DOCS'))))
+      (
+        (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
+        (github.event_name == 'pull_request' && (github.event.pull_request.title == '' || (!startsWith(github.event.pull_request.title, 'docs') && !startsWith(github.event.pull_request.title, 'Docs') && !startsWith(github.event.pull_request.title, 'DOCS'))))
+      ) &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]')
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -77,6 +85,7 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     # Skip if commit message or PR title starts with "docs" (case-insensitive)
+    # Note: We still run tests for Dependabot PRs to ensure dependency updates don't break things
     if: |
       (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
       (github.event_name == 'pull_request' && (github.event.pull_request.title == '' || (!startsWith(github.event.pull_request.title, 'docs') && !startsWith(github.event.pull_request.title, 'Docs') && !startsWith(github.event.pull_request.title, 'DOCS'))))
@@ -118,9 +127,13 @@ jobs:
     name: Controller-Gen Check
     runs-on: ubuntu-latest
     # Skip if commit message or PR title starts with "docs" (case-insensitive)
+    # Skip for Dependabot PRs (they only update dependencies)
     if: |
-      (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
-      (github.event_name == 'pull_request' && (github.event.pull_request.title == '' || (!startsWith(github.event.pull_request.title, 'docs') && !startsWith(github.event.pull_request.title, 'Docs') && !startsWith(github.event.pull_request.title, 'DOCS'))))
+      (
+        (github.event_name == 'push' && (github.event.head_commit.message == '' || (!startsWith(github.event.head_commit.message, 'docs') && !startsWith(github.event.head_commit.message, 'Docs') && !startsWith(github.event.head_commit.message, 'DOCS')))) ||
+        (github.event_name == 'pull_request' && (github.event.pull_request.title == '' || (!startsWith(github.event.pull_request.title, 'docs') && !startsWith(github.event.pull_request.title, 'Docs') && !startsWith(github.event.pull_request.title, 'DOCS'))))
+      ) &&
+      !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]')
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
