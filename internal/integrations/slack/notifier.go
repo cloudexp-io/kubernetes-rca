@@ -20,6 +20,17 @@ const (
 	// maxMessageLength is the maximum length of a Slack message (4000 characters).
 	// We use a conservative limit to ensure messages are scannable.
 	maxMessageLength = 3500
+
+	// Incident category constants
+	categoryApplicationCrash      = "ApplicationCrash"
+	categoryOOMKilled             = "OOMKilled"
+	categoryProbeFailure          = "ProbeFailure"
+	categoryImagePullError        = "ImagePullError"
+	categoryConfigError           = "ConfigError"
+	categoryDependencyUnavailable = "DependencyUnavailable"
+	categoryStorageMountError     = "StorageMountError"
+	categoryPermissionDenied      = "PermissionDenied"
+	categoryNodePressure          = "NodePressure"
 )
 
 // Notifier implements the notify.Notifier interface for Slack.
@@ -348,7 +359,9 @@ func (n *Notifier) buildSummary(incident *v1alpha1.Incident, isResolution bool) 
 	if isResolution {
 		// Resolution summary
 		var parts []string
-		parts = append(parts, fmt.Sprintf("%s *%s* in namespace `%s` has been *resolved*", workload.Kind, workload.Name, namespace))
+		resolvedMsg := fmt.Sprintf("%s *%s* in namespace `%s` has been *resolved*",
+			workload.Kind, workload.Name, namespace)
+		parts = append(parts, resolvedMsg)
 		if incident.Status.Summary.LastObservedAt != nil {
 			resolvedAt := incident.Status.Summary.LastObservedAt.Time
 			parts = append(parts, fmt.Sprintf("resolved at %s", resolvedAt.Format(time.RFC3339)))
@@ -371,23 +384,23 @@ func (n *Notifier) buildSummary(incident *v1alpha1.Incident, isResolution bool) 
 // getCauseDescription returns a human-readable cause description for the category.
 func (n *Notifier) getCauseDescription(category string) string {
 	switch category {
-	case "ApplicationCrash":
+	case categoryApplicationCrash:
 		return "an application-level error"
-	case "OOMKilled":
+	case categoryOOMKilled:
 		return "out-of-memory conditions"
-	case "ProbeFailure":
+	case categoryProbeFailure:
 		return "health probe failures"
-	case "ImagePullError":
+	case categoryImagePullError:
 		return "image pull errors"
-	case "ConfigError":
+	case categoryConfigError:
 		return "configuration errors"
-	case "DependencyUnavailable":
+	case categoryDependencyUnavailable:
 		return "unavailable dependencies"
-	case "StorageMountError":
+	case categoryStorageMountError:
 		return "storage mount errors"
-	case "PermissionDenied":
+	case categoryPermissionDenied:
 		return "permission issues"
-	case "NodePressure":
+	case categoryNodePressure:
 		return "node resource pressure"
 	default:
 		return "an unknown issue"
@@ -405,33 +418,39 @@ func (n *Notifier) buildReasoning(incident *v1alpha1.Incident) string {
 
 	// Build reasoning based on category and available evidence
 	switch category {
-	case "ApplicationCrash":
-		if evidence.PodSnapshot != nil && evidence.PodSnapshot.ExitCode != nil && *evidence.PodSnapshot.ExitCode != 0 {
-			return "Non-zero exit code indicates the application terminated with an error."
-		}
-		if evidence.LogSummary != nil && len(evidence.LogSummary.KeyLines) > 0 {
-			return "Application logs show crash indicators like panics or fatal errors."
-		}
-		return "Pod is restarting with application-level termination signals."
-	case "OOMKilled":
+	case categoryApplicationCrash:
+		return n.getApplicationCrashReasoning(evidence)
+	case categoryOOMKilled:
 		return "Container was terminated by the kernel due to memory limits being exceeded."
-	case "ProbeFailure":
+	case categoryProbeFailure:
 		return "Health probes are consistently failing, indicating the application is not responding correctly."
-	case "ImagePullError":
+	case categoryImagePullError:
 		return "Kubernetes cannot pull the container image from the registry."
-	case "ConfigError":
+	case categoryConfigError:
 		return "Configuration files or settings appear to be invalid or missing."
-	case "DependencyUnavailable":
+	case categoryDependencyUnavailable:
 		return "The application cannot connect to required external dependencies."
-	case "StorageMountError":
+	case categoryStorageMountError:
 		return "Persistent volume claims or storage mounts are failing to attach."
-	case "PermissionDenied":
+	case categoryPermissionDenied:
 		return "The container lacks required permissions to access resources."
-	case "NodePressure":
+	case categoryNodePressure:
 		return "The node is under resource pressure, affecting pod scheduling and execution."
 	default:
 		return "Evidence suggests this classification based on available signals."
 	}
+}
+
+// getApplicationCrashReasoning returns reasoning for application crash incidents.
+func (n *Notifier) getApplicationCrashReasoning(evidence v1alpha1.EvidenceSnapshot) string {
+	if evidence.PodSnapshot != nil && evidence.PodSnapshot.ExitCode != nil &&
+		*evidence.PodSnapshot.ExitCode != 0 {
+		return "Non-zero exit code indicates the application terminated with an error."
+	}
+	if evidence.LogSummary != nil && len(evidence.LogSummary.KeyLines) > 0 {
+		return "Application logs show crash indicators like panics or fatal errors."
+	}
+	return "Pod is restarting with application-level termination signals."
 }
 
 // buildEvidenceText creates a bulleted list of top evidence (max 3 items) with human-readable labels.
@@ -448,7 +467,7 @@ func (n *Notifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 			if i >= 3 {
 				break
 			}
-			humanReadable := n.formatEvidenceItem(ref, incident)
+			humanReadable := n.formatEvidenceItem(ref)
 			evidenceItems = append(evidenceItems, fmt.Sprintf("• %s", humanReadable))
 		}
 	} else {
@@ -479,7 +498,7 @@ func (n *Notifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 }
 
 // formatEvidenceItem converts technical evidence keys to human-readable labels.
-func (n *Notifier) formatEvidenceItem(evidenceRef string, incident *v1alpha1.Incident) string {
+func (n *Notifier) formatEvidenceItem(evidenceRef string) string {
 	// Handle podSnapshot.exitCode=X format
 	if strings.HasPrefix(evidenceRef, "podSnapshot.exitCode=") {
 		exitCode := strings.TrimPrefix(evidenceRef, "podSnapshot.exitCode=")
@@ -534,39 +553,39 @@ func (n *Notifier) buildNextChecks(incident *v1alpha1.Incident) string {
 
 	// Provide category-specific suggestions with 2-3 actionable steps
 	switch category {
-	case "OOMKilled":
+	case categoryOOMKilled:
 		return "• Check current memory usage: `kubectl top pod -n <namespace>`\n" +
 			"• Review memory limits in deployment spec\n" +
 			"• Consider increasing memory limits or optimizing application memory usage"
-	case "ProbeFailure":
+	case categoryProbeFailure:
 		return "• Verify probe endpoints are accessible: `kubectl exec -it <pod> -- curl <probe-path>`\n" +
 			"• Review probe configuration (timeouts, thresholds) in deployment\n" +
 			"• Check application health endpoint logs for errors"
-	case "ImagePullError":
+	case categoryImagePullError:
 		return "• Verify image pull secrets: `kubectl get secrets -n <namespace>`\n" +
 			"• Test image pull manually: `docker pull <image>`\n" +
 			"• Check network connectivity to image registry"
-	case "ConfigError":
+	case categoryConfigError:
 		return "• Review ConfigMap and Secret contents: `kubectl describe configmap/secret <name> -n <namespace>`\n" +
 			"• Validate application configuration syntax\n" +
 			"• Check for missing or incorrect environment variables"
-	case "DependencyUnavailable":
+	case categoryDependencyUnavailable:
 		return "• Verify dependent service endpoints are reachable\n" +
 			"• Check network policies and service mesh configuration\n" +
 			"• Review service discovery and DNS resolution"
-	case "StorageMountError":
+	case categoryStorageMountError:
 		return "• Verify PersistentVolumeClaim exists: `kubectl get pvc -n <namespace>`\n" +
 			"• Check storage class and provisioner status\n" +
 			"• Review volume mount paths in deployment spec"
-	case "PermissionDenied":
+	case categoryPermissionDenied:
 		return "• Review RBAC roles and bindings: `kubectl describe rolebinding -n <namespace>`\n" +
 			"• Check security context settings (runAsUser, fsGroup)\n" +
 			"• Verify file system permissions on mounted volumes"
-	case "NodePressure":
+	case categoryNodePressure:
 		return "• Check node resource usage: `kubectl describe node <node-name>`\n" +
 			"• Review pod resource requests and limits\n" +
 			"• Consider pod rescheduling or node scaling"
-	case "ApplicationCrash":
+	case categoryApplicationCrash:
 		return "• Review application logs: `kubectl logs <pod> -n <namespace> --previous`\n" +
 			"• Check for stack traces or panic messages in logs\n" +
 			"• Verify application dependencies and configuration"
