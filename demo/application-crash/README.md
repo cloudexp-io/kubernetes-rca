@@ -27,16 +27,16 @@ Or using kustomize:
 kustomize build demo/application-crash/ | kubectl apply -f -
 ```
 
-This will create a namespace `demo-application-crash` and deploy a deployment that crashes on startup.
+This will create a namespace `demo` and deploy a deployment that crashes on startup.
 
 ### Verify the deployment:
 
 ```bash
 # Watch the pod status
-kubectl get pods -n demo-application-crash -w
+kubectl get pods -n demo -w
 
 # Check pod events
-kubectl describe pod -n demo-application-crash -l app=application-crash-demo-workload
+kubectl describe pod -n demo -l app=application-crash-demo-workload
 ```
 
 The pod should enter a CrashLoopBackOff state after crashing.
@@ -45,13 +45,13 @@ The pod should enter a CrashLoopBackOff state after crashing.
 
 ```bash
 # List incidents
-kubectl get incidents -n demo-application-crash
+kubectl get incidents -n demo
 
 # Or if incidents are cluster-scoped or in default namespace:
 kubectl get incidents --all-namespaces
 
 # View a specific incident
-kubectl get incident <incident-name> -n demo-application-crash -o yaml
+kubectl get incident <incident-name> -n demo -o yaml
 ```
 
 ## Expected Incident Output
@@ -66,12 +66,12 @@ spec:
     kind: Deployment
     name: application-crash-demo-workload
   scope:
-    namespace: demo-application-crash
+    namespace: demo
     containerName: crash-container
   trigger:
     type: CrashLoopBackOff
     firstObservedAt: "<timestamp>"
-  incidentKey: "demo-application-crash/Deployment/application-crash-demo-workload/crash-container:CrashLoopBackOff"
+  incidentKey: "demo/Deployment/application-crash-demo-workload/crash-container:CrashLoopBackOff"
 ```
 
 ### Incident Status
@@ -143,19 +143,19 @@ classification:
 
 ```bash
 # Check pod status and restarts
-kubectl get pods -n demo-application-crash
+kubectl get pods -n demo
 
 # View pod termination details
-kubectl describe pod -n demo-application-crash -l app=application-crash-demo-workload
+kubectl describe pod -n demo -l app=application-crash-demo-workload
 
 # Check pod logs for crash messages
-kubectl logs -n demo-application-crash -l app=application-crash-demo-workload --tail=20
+kubectl logs -n demo -l app=application-crash-demo-workload --tail=20
 
 # View incident details
-kubectl get incidents -n demo-application-crash -o yaml
+kubectl get incidents -n demo -o yaml
 
 # Watch incident status updates
-kubectl get incidents -n demo-application-crash -w
+kubectl get incidents -n demo -w
 ```
 
 ## Testing Resolution Detection
@@ -164,7 +164,7 @@ To test resolution detection, fix the application:
 
 1. **Edit the deployment** to remove the crash:
    ```bash
-   kubectl edit deployment application-crash-demo-workload -n demo-application-crash
+   kubectl edit deployment application-crash-demo-workload -n demo
    ```
    Change the command to a simple loop that doesn't exit:
    ```yaml
@@ -187,13 +187,13 @@ To test resolution detection, fix the application:
 3. **Verify resolution**:
    ```bash
    # Check incident state
-   kubectl get incidents -n demo-application-crash
+   kubectl get incidents -n demo
    
    # View incident details
-   kubectl get incident <incident-name> -n demo-application-crash -o yaml | grep -A 5 "state:"
+   kubectl get incident <incident-name> -n demo -o yaml | grep -A 5 "state:"
    
    # Check pod is Ready
-   kubectl get pods -n demo-application-crash
+   kubectl get pods -n demo
    ```
 
 ## Cleanup
@@ -207,8 +207,8 @@ kubectl delete -k demo/application-crash/
 Or:
 
 ```bash
-kubectl delete deployment application-crash-demo-workload -n demo-application-crash
-kubectl delete namespace demo-application-crash
+kubectl delete deployment application-crash-demo-workload -n demo
+kubectl delete namespace demo
 ```
 
 ## Troubleshooting
@@ -227,6 +227,6 @@ kubectl delete namespace demo-application-crash
 
 ### Pod not crashing
 
-- Check pod logs: `kubectl logs -n demo-application-crash -l app=application-crash-demo-workload`
-- Verify the exit code: `kubectl describe pod -n demo-application-crash`
+- Check pod logs: `kubectl logs -n demo -l app=application-crash-demo-workload`
+- Verify the exit code: `kubectl describe pod -n demo`
 - Ensure the container command is executing correctly

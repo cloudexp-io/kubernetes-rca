@@ -75,6 +75,17 @@ func (r *IncidentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (c
 		return ctrl.Result{}, nil
 	}
 
+	// Handle Analyzed state: send notifications if not already sent
+	if currentState == v1alpha1.IncidentStateAnalyzed && r.NotificationManager != nil {
+		// Check if notifications have already been sent
+		if len(incident.Status.Notifications) == 0 || !r.hasSuccessfulNotification(&incident) {
+			logger.Info("analyzed incident has no notifications, sending notifications",
+				"incident", incident.Name)
+			r.sendNotificationsForAnalyzedIncident(ctx, logger, &incident)
+		}
+		return ctrl.Result{}, nil
+	}
+
 	// Only process Pending state incidents for analysis
 	if currentState != v1alpha1.IncidentStatePending {
 		return ctrl.Result{}, nil
