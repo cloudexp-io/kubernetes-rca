@@ -1,0 +1,24 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { marked } from 'marked';
+
+const docsPath = join(process.cwd(), '../docs/FAILURE_PLAYBOOKS.md');
+let content = '';
+
+try {
+  const markdown = await readFile(docsPath, 'utf-8');
+  content = await marked.parse(markdown);
+} catch (error) {
+  content = '<p class="text-red-500">Error loading documentation.</p>';
+  console.error('Error loading FAILURE_PLAYBOOKS.md:', error);
+}
+---
+
+<DocsLayout
+  title="Failure Playbooks"
+  description="Deterministic classifier logic for common failure patterns."
+>
+  <Fragment set:html={content} />
+</DocsLayout>

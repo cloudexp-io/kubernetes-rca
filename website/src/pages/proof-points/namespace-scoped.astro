@@ -1,0 +1,162 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import Section from '../../components/Section.astro';
+import Card from '../../components/Card.astro';
+import Button from '../../components/Button.astro';
+import Badge from '../../components/Badge.astro';
+import { config } from '../../config';
+
+const calendarUrl = config.calendarUrl;
+---
+
+<BaseLayout
+  title="Namespace-Scoped - CloudExp Kubernetes RCA"
+  description="Learn how CloudExp Kubernetes RCA operates only on the namespaces you specify, reducing noise and respecting cluster boundaries."
+>
+  <Header />
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <Section id="hero" class="pt-32 pb-20 bg-gradient-to-br from-bg via-bg-secondary to-bg relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-40"></div>
+      <div class="absolute top-20 right-[20%] w-96 h-96 bg-purple/20 rounded-full blur-[120px]"></div>
+
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-4xl mx-auto text-center">
+          <a href="/" class="inline-flex items-center gap-2 text-sm text-ink-lighter hover:text-accent mb-6 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Back to home
+          </a>
+
+          <div class="inline-block px-5 py-2.5 bg-bg-card/60 backdrop-blur-sm rounded-full mb-6 border border-purple/30 shadow-glow">
+            <span class="text-sm font-bold bg-gradient-to-r from-purple via-accent to-teal bg-clip-text text-transparent">Technical Proof Point</span>
+          </div>
+
+          <h1 class="text-4xl md:text-5xl font-semibold mb-6 text-white">
+            Namespace-Scoped Operation
+          </h1>
+
+          <p class="text-xl text-ink-light mb-10 leading-relaxed max-w-3xl mx-auto">
+            CloudExp Kubernetes RCA watches <strong class="text-white">only the namespaces you specify</strong>. This reduces noise, respects multi-tenant boundaries, and makes onboarding faster.
+          </p>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Main Content -->
+    <Section class="bg-bg-secondary py-20">
+      <div class="container mx-auto px-6">
+        <div class="max-w-4xl mx-auto space-y-12">
+          
+          <!-- What it means -->
+          <Card hover gradient>
+            <h2 class="text-h3 mb-4 text-white">What is namespace scoping?</h2>
+            <p class="text-body text-ink-lighter mb-4">
+              You configure the operator to watch specific namespaces via the <code class="font-mono text-accent-light bg-bg/60 px-2 py-1 rounded">TARGET_NAMESPACES</code> environment variable:
+            </p>
+            <div class="bg-bg/60 rounded-lg p-4 font-mono text-sm text-accent-light border border-accent/20 mb-4">
+              <span class="text-ink-lighter">TARGET_NAMESPACES=</span>production,staging,frontend
+            </div>
+            <p class="text-body text-ink-lighter">
+              When set, the controller <strong class="text-ink-light">only creates Incidents for failures in those namespaces</strong>. Everything else is ignored.
+            </p>
+          </Card>
+
+          <!-- Why it matters -->
+          <Card hover gradient>
+            <h2 class="text-h3 mb-4 text-white">Why namespace scoping matters</h2>
+            <div class="space-y-6">
+              <div class="p-4 bg-bg/40 rounded-lg border border-purple/20">
+                <h3 class="text-h4 mb-2 text-purple">Faster onboarding</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  Start with <strong class="text-ink-light">one namespace</strong> (e.g., <code class="font-mono text-xs bg-bg/60 px-1.5 py-0.5 rounded">production</code>). Validate the system works. Expand scope gradually.
+                </p>
+              </div>
+              <div class="p-4 bg-bg/40 rounded-lg border border-accent/20">
+                <h3 class="text-h4 mb-2 text-accent-light">Reduced noise</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  If you have 50+ namespaces but only 5 are customer-facing, scope to those 5. No need to track dev/test incident churn.
+                </p>
+              </div>
+              <div class="p-4 bg-bg/40 rounded-lg border border-teal/20">
+                <h3 class="text-h4 mb-2 text-teal">Multi-tenant respect</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  If multiple teams share a cluster, each can run their own instance of the operator scoped to their namespaces — no cross-team noise.
+                </p>
+              </div>
+              <div class="p-4 bg-bg/40 rounded-lg border border-pink/20">
+                <h3 class="text-h4 mb-2 text-pink">Lower resource usage</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  Scoping reduces Kubernetes API watch load and memory consumption. The operator only tracks pods/events in target namespaces.
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <!-- Configuration -->
+          <Card hover gradient>
+            <h2 class="text-h3 mb-4 text-white">How to configure it</h2>
+            <p class="text-body text-ink-lighter mb-4">
+              Set the environment variable in both the controller and worker deployments:
+            </p>
+            <div class="bg-bg/60 rounded-lg p-4 font-mono text-sm text-accent-light space-y-1 border border-accent/20">
+              <div><span class="text-ink-lighter"># Watch multiple namespaces (comma-separated)</span></div>
+              <div>TARGET_NAMESPACES=prod,staging</div>
+              <div class="mt-3"><span class="text-ink-lighter"># Watch all namespaces (not recommended for large clusters)</span></div>
+              <div>TARGET_NAMESPACES=</div>
+            </div>
+            <p class="text-body-sm text-ink-lighter mt-4">
+              <strong class="text-ink-light">Tip:</strong> During the paid pilot, we help you choose the right scope and validate it works before expanding.
+            </p>
+          </Card>
+
+          <!-- RBAC note -->
+          <Card hover gradient class="border-accent/20">
+            <div class="flex items-start gap-4">
+              <svg class="w-6 h-6 text-purple flex-shrink-0 mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div>
+                <h3 class="text-h4 mb-2 text-white">RBAC is still cluster-scoped</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  The operator uses ClusterRole/ClusterRoleBinding to read pods and events. This is standard for operators and auditable via <code class="font-mono text-xs bg-bg/60 px-1.5 py-0.5 rounded text-accent-light">kubectl auth can-i</code>. The namespace scoping is a <strong class="text-ink-light">runtime filter</strong> — not an RBAC constraint.
+                </p>
+              </div>
+            </div>
+          </Card>
+
+        </div>
+      </div>
+    </Section>
+
+    <!-- CTA Section -->
+    <Section class="bg-bg py-20 relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-30"></div>
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl mx-auto text-center">
+          <h2 class="text-3xl md:text-4xl font-semibold mb-6 text-white">
+            Start small, expand confidently
+          </h2>
+          <p class="text-lg text-ink-light mb-8">
+            Book a pilot and we'll help you configure namespace scoping for fast, low-risk validation in your cluster.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer">
+              Book a paid pilot
+            </Button>
+            <Button variant="secondary" href="/">
+              Back to home
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+  </main>
+
+  <Footer />
+</BaseLayout>

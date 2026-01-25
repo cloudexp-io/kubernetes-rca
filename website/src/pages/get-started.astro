@@ -1,0 +1,301 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Section from '../components/Section.astro';
+import Card from '../components/Card.astro';
+import Button from '../components/Button.astro';
+import Badge from '../components/Badge.astro';
+import CodeSnippet from '../components/CodeSnippet.astro';
+import { config } from '../config';
+
+const calendarUrl = config.calendarUrl;
+---
+
+<BaseLayout
+  title="Get Started - CloudExp Kubernetes RCA"
+  description="Install CloudExp Kubernetes RCA in your cluster in ~5 minutes. Get automated root cause analysis for pod failures."
+>
+  <Header />
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <Section id="hero" class="pt-32 pb-20 bg-gradient-to-br from-bg via-bg-secondary to-bg relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-40"></div>
+      <div class="absolute top-20 right-[20%] w-96 h-96 bg-accent/20 rounded-full blur-[120px]"></div>
+
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-4xl mx-auto text-center">
+          <div class="inline-block px-5 py-2.5 bg-bg-card/60 backdrop-blur-sm rounded-full mb-6 border border-accent/30 shadow-glow">
+            <span class="text-sm font-bold bg-gradient-to-r from-accent via-purple to-pink bg-clip-text text-transparent">Install in ~5 minutes</span>
+          </div>
+
+          <h1 class="text-4xl md:text-5xl font-semibold mb-6 text-white">
+            Get Your First RCA in Minutes
+          </h1>
+
+          <p class="text-xl text-ink-light mb-10 leading-relaxed max-w-3xl mx-auto">
+            Three commands to install CloudExp Kubernetes RCA in your cluster. Start with deterministic-first analysis, no AI required.
+          </p>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Installation Steps -->
+    <Section class="bg-bg-secondary py-20">
+      <div class="container mx-auto px-6">
+        <div class="max-w-4xl mx-auto space-y-12">
+          
+          <!-- Step 1 -->
+          <Card hover gradient class="border-accent/30">
+            <div class="flex items-start gap-4 mb-6">
+              <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-purple flex items-center justify-center flex-shrink-0">
+                <span class="text-white font-bold text-xl">1</span>
+              </div>
+              <div class="flex-1">
+                <h2 class="text-h3 text-white mb-2">Install the Operator</h2>
+                <p class="text-body text-ink-lighter">
+                  Deploy the controller and worker to your cluster using Helm or kubectl apply.
+                </p>
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <p class="text-sm font-semibold text-ink-light mb-2">Option A: Using Helm (recommended)</p>
+                <CodeSnippet language="bash" code={`helm repo add cloudexp https://charts.cloudexp.io
+helm install kubernetes-rca cloudexp/kubernetes-rca \\
+  --namespace rca-system --create-namespace`} />
+              </div>
+
+              <div>
+                <p class="text-sm font-semibold text-ink-light mb-2">Option B: Using kubectl</p>
+                <CodeSnippet language="bash" code={`kubectl apply -f https://raw.githubusercontent.com/cloudexp/kubernetes-rca/main/deploy/install.yaml`} />
+              </div>
+            </div>
+          </Card>
+
+          <!-- Step 2 -->
+          <Card hover gradient class="border-teal/30">
+            <div class="flex items-start gap-4 mb-6">
+              <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-teal to-accent flex items-center justify-center flex-shrink-0">
+                <span class="text-white font-bold text-xl">2</span>
+              </div>
+              <div class="flex-1">
+                <h2 class="text-h3 text-white mb-2">Verify It's Running</h2>
+                <p class="text-body text-ink-lighter">
+                  Check that the controller and worker pods are healthy.
+                </p>
+              </div>
+            </div>
+
+            <CodeSnippet language="bash" code={`kubectl get pods -n rca-system
+
+# Expected output:
+# NAME                                     READY   STATUS    RESTARTS   AGE
+# kubernetes-rca-controller-xxx            1/1     Running   0          30s
+# kubernetes-rca-worker-xxx                1/1     Running   0          30s`} />
+          </Card>
+
+          <!-- Step 3 -->
+          <Card hover gradient class="border-purple/30">
+            <div class="flex items-start gap-4 mb-6">
+              <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-purple to-pink flex items-center justify-center flex-shrink-0">
+                <span class="text-white font-bold text-xl">3</span>
+              </div>
+              <div class="flex-1">
+                <h2 class="text-h3 text-white mb-2">See Your First Incident</h2>
+                <p class="text-body text-ink-lighter">
+                  Wait for a pod failure or create a test incident to see the system in action.
+                </p>
+              </div>
+            </div>
+
+            <div class="space-y-4">
+              <div>
+                <p class="text-sm font-semibold text-ink-light mb-2">Watch for incidents</p>
+                <CodeSnippet language="bash" code={`kubectl get incidents --all-namespaces -w`} />
+              </div>
+
+              <div>
+                <p class="text-sm font-semibold text-ink-light mb-2">Or create a test OOMKilled incident</p>
+                <CodeSnippet language="bash" code={`kubectl apply -f - <<EOF
+apiVersion: v1
+kind: Pod
+metadata:
+  name: oom-test
+spec:
+  containers:
+  - name: oom
+    image: polinux/stress
+    resources:
+      limits:
+        memory: "50Mi"
+    command: ["stress"]
+    args: ["--vm", "1", "--vm-bytes", "100M"]
+EOF`} />
+              </div>
+            </div>
+          </Card>
+
+        </div>
+      </div>
+    </Section>
+
+    <!-- What Happens Next -->
+    <Section class="bg-bg py-20 relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-30"></div>
+      
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-4xl mx-auto">
+          <div class="text-center mb-12">
+            <Badge variant="accent" class="mb-4">What happens next?</Badge>
+            <h2 class="text-3xl md:text-4xl font-semibold mb-4 text-white">
+              Automatic RCA on Every Failure
+            </h2>
+            <p class="text-lg text-ink-light">
+              The operator watches for pod failures and automatically creates Incident resources with root cause analysis.
+            </p>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6 mb-12">
+            <Card hover class="bg-bg-card/40 border-accent/20">
+              <div class="flex items-start gap-3 mb-3">
+                <svg class="w-6 h-6 text-accent flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                </svg>
+                <div>
+                  <h3 class="text-h4 text-white mb-1">Deterministic Classifiers</h3>
+                  <p class="text-body-sm text-ink-lighter">
+                    Rule-based analysis for OOMKilled, ImagePullBackOff, probes, mounts, and more — no AI needed.
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card hover class="bg-bg-card/40 border-teal/20">
+              <div class="flex items-start gap-3 mb-3">
+                <svg class="w-6 h-6 text-teal flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <div>
+                  <h3 class="text-h4 text-white mb-1">Bounded Evidence</h3>
+                  <p class="text-body-sm text-ink-lighter">
+                    Collects only relevant events, pod status, and log excerpts — respecting time, line, and byte limits.
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card hover class="bg-bg-card/40 border-purple/20">
+              <div class="flex items-start gap-3 mb-3">
+                <svg class="w-6 h-6 text-purple flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+                <div>
+                  <h3 class="text-h4 text-white mb-1">Kubernetes-Native</h3>
+                  <p class="text-body-sm text-ink-lighter">
+                    Incidents are CRDs — inspect with kubectl, export to Git, integrate with existing workflows.
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card hover class="bg-bg-card/40 border-pink/20">
+              <div class="flex items-start gap-3 mb-3">
+                <svg class="w-6 h-6 text-pink flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                </svg>
+                <div>
+                  <h3 class="text-h4 text-white mb-1">Optional Notifications</h3>
+                  <p class="text-body-sm text-ink-lighter">
+                    Add Slack, PagerDuty, or Alertmanager integration when you're ready — works great without them too.
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          <div class="bg-bg-card/40 border border-accent/20 rounded-xl p-6">
+            <h3 class="text-h4 text-white mb-3 flex items-center gap-2">
+              <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Default Configuration
+            </h3>
+            <p class="text-body-sm text-ink-lighter mb-3">
+              The operator starts with sensible defaults:
+            </p>
+            <ul class="space-y-2 text-body-sm text-ink-lighter">
+              <li class="flex items-start gap-2">
+                <span class="text-accent mt-0.5">•</span>
+                <span><strong class="text-ink-light">All namespaces:</strong> Watches for failures everywhere (configure <code class="text-xs font-mono bg-bg/60 px-1.5 py-0.5 rounded text-accent-light">TARGET_NAMESPACES</code> to scope down)</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-accent mt-0.5">•</span>
+                <span><strong class="text-ink-light">Deterministic-only:</strong> AI is disabled by default (<code class="text-xs font-mono bg-bg/60 px-1.5 py-0.5 rounded text-accent-light">AI_ENABLED=false</code>)</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-accent mt-0.5">•</span>
+                <span><strong class="text-ink-light">No external calls:</strong> Everything stays in your cluster until you configure notifications</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Next Steps -->
+    <Section class="bg-bg-secondary py-20">
+      <div class="container mx-auto px-6">
+        <div class="max-w-4xl mx-auto">
+          <h2 class="text-3xl md:text-4xl font-semibold mb-8 text-center text-white">
+            Ready for Production?
+          </h2>
+
+          <div class="grid md:grid-cols-2 gap-6 mb-12">
+            <Card hover gradient class="border-accent/20">
+              <h3 class="text-h4 text-white mb-3">DIY Path</h3>
+              <p class="text-body-sm text-ink-lighter mb-4">
+                Configure namespace scoping, Slack notifications, evidence bounds, and privacy settings yourself.
+              </p>
+              <Button variant="secondary" href="/docs/runbook" class="w-full">
+                Read the Runbook
+              </Button>
+            </Card>
+
+            <Card hover gradient class="border-purple/20">
+              <h3 class="text-h4 text-white mb-3">Guided Setup</h3>
+              <p class="text-body-sm text-ink-lighter mb-4">
+                Book a paid pilot (€2k–€7k) and we'll configure, tune, and validate the system in your cluster.
+              </p>
+              <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer" class="w-full">
+                Book a Paid Pilot
+              </Button>
+            </Card>
+          </div>
+
+          <div class="text-center">
+            <p class="text-body-sm text-ink-lighter mb-4">
+              Need help deciding? Check out our full documentation or pricing page.
+            </p>
+            <div class="flex flex-wrap justify-center gap-4">
+              <Button variant="link" href="/docs">
+                Browse Documentation
+              </Button>
+              <Button variant="link" href="/pricing">
+                View Pricing
+              </Button>
+              <Button variant="link" href="/#faq">
+                Read FAQ
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+  </main>
+
+  <Footer />
+</BaseLayout>

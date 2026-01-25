@@ -12,7 +12,8 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "astro": "^4.15.0"
+    "astro": "^4.15.0",
+    "marked": "^17.0.1"
   },
   "devDependencies": {
     "@astrojs/tailwind": "^5.1.3",

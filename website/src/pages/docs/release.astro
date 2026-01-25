@@ -1,0 +1,24 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { marked } from 'marked';
+
+const docsPath = join(process.cwd(), '../docs/RELEASE.md');
+let content = '';
+
+try {
+  const markdown = await readFile(docsPath, 'utf-8');
+  content = await marked.parse(markdown);
+} catch (error) {
+  content = '<p class="text-red-500">Error loading documentation.</p>';
+  console.error('Error loading RELEASE.md:', error);
+}
+---
+
+<DocsLayout
+  title="Release Process"
+  description="How releases are built and published."
+>
+  <Fragment set:html={content} />
+</DocsLayout>

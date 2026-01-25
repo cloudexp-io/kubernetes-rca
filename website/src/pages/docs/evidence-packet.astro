@@ -1,0 +1,24 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { marked } from 'marked';
+
+const docsPath = join(process.cwd(), '../docs/EVIDENCE_PACKET.md');
+let content = '';
+
+try {
+  const markdown = await readFile(docsPath, 'utf-8');
+  content = await marked.parse(markdown);
+} catch (error) {
+  content = '<p class="text-red-500">Error loading documentation.</p>';
+  console.error('Error loading EVIDENCE_PACKET.md:', error);
+}
+---
+
+<DocsLayout
+  title="Evidence Packet"
+  description="How evidence is collected and bounded."
+>
+  <Fragment set:html={content} />
+</DocsLayout>

@@ -37,7 +37,7 @@ const contactEmail = config.contactEmail;
       <!-- Subtle grid pattern -->
       <div class="absolute inset-0 bg-grid-pattern opacity-[0.03]"></div>
       
-      <div class="container mx-auto px-6 relative z-10 py-20">
+      <div class="container mx-auto px-6 relative z-10">
         <div class="max-w-7xl mx-auto">
           <div class="grid lg:grid-cols-2 gap-12 items-center">
             <!-- Left: Hero Content -->
@@ -66,7 +66,7 @@ const contactEmail = config.contactEmail;
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
                   </svg>
                 </Button>
-                <Button variant="secondary" href="/docs/QUICKSTART.md" class="text-lg px-8 py-4 font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50">
+                <Button variant="secondary" href="/get-started" class="text-lg px-8 py-4 font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50">
                   Quickstart install
                 </Button>
               </div>
@@ -118,38 +118,79 @@ const contactEmail = config.contactEmail;
       </div>
     </Section>
 
-    <!-- Social Proof Strip -->
-    <Section id="social-proof" class="bg-bg-secondary/80 backdrop-blur-sm py-12 border-y border-accent/10">
+    <!-- Social Proof Strip / Technical Proof Points -->
+    <Section id="social-proof" class="bg-bg-secondary/80 backdrop-blur-sm py-8 border-y border-accent/10">
       <div class="container mx-auto px-6">
-        <div class="text-center">
-          <p class="text-sm text-ink-lighter uppercase tracking-wider mb-8 font-semibold">
-            Technical proof points
-          </p>
-          <div class="flex flex-wrap justify-center gap-4 max-w-4xl mx-auto">
-            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-accent/20 shadow-card hover:shadow-card-hover hover:border-accent/40 transition-all">
-              <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="max-w-5xl mx-auto">
+          <div class="text-center mb-6">
+            <h2 class="text-sm text-ink-lighter uppercase tracking-wider mb-2 font-semibold">
+              Technical proof points
+            </h2>
+            <p class="text-xs text-ink-lighter/70">
+              Click each to learn how the system works under the hood.
+            </p>
+          </div>
+          
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-w-5xl mx-auto">
+            <!-- Bounded evidence -->
+            <a 
+              href="/proof-points/bounded-evidence"
+              class="proof-point-link group flex items-center gap-3 px-5 py-3.5 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-accent/20 shadow-card hover:shadow-card-hover hover:border-accent/50 hover:bg-bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary transition-all min-h-[56px]"
+              aria-label="Learn about bounded evidence collection"
+            >
+              <svg class="w-5 h-5 text-accent flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
-              <span class="text-sm font-semibold text-ink-light">Bounded evidence</span>
-            </div>
-            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-teal/20 shadow-card hover:shadow-card-hover hover:border-teal/40 transition-all">
-              <svg class="w-5 h-5 text-teal" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <span class="text-sm font-semibold text-ink-light group-hover:text-white transition-colors flex-1">Bounded evidence</span>
+              <svg class="w-4 h-4 text-accent/50 group-hover:text-accent group-hover:translate-x-0.5 transition-all flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </a>
+
+            <!-- Deterministic-first -->
+            <a 
+              href="/proof-points/deterministic-first"
+              class="proof-point-link group flex items-center gap-3 px-5 py-3.5 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-teal/20 shadow-card hover:shadow-card-hover hover:border-teal/50 hover:bg-bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary transition-all min-h-[56px]"
+              aria-label="Learn about deterministic-first design philosophy"
+            >
+              <svg class="w-5 h-5 text-teal flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span class="text-sm font-semibold text-ink-light">Deterministic-first design</span>
-            </div>
-            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-purple/20 shadow-card hover:shadow-card-hover hover:border-purple/40 transition-all">
-              <svg class="w-5 h-5 text-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <span class="text-sm font-semibold text-ink-light group-hover:text-white transition-colors flex-1">Deterministic-first design</span>
+              <svg class="w-4 h-4 text-teal/50 group-hover:text-teal group-hover:translate-x-0.5 transition-all flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </a>
+
+            <!-- Namespace-scoped -->
+            <a 
+              href="/proof-points/namespace-scoped"
+              class="proof-point-link group flex items-center gap-3 px-5 py-3.5 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-purple/20 shadow-card hover:shadow-card-hover hover:border-purple/50 hover:bg-bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary transition-all min-h-[56px]"
+              aria-label="Learn about namespace scoping configuration"
+            >
+              <svg class="w-5 h-5 text-purple flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
               </svg>
-              <span class="text-sm font-semibold text-ink-light">Namespace-scoped</span>
-            </div>
-            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-pink/20 shadow-card hover:shadow-card-hover hover:border-pink/40 transition-all">
-              <svg class="w-5 h-5 text-pink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <span class="text-sm font-semibold text-ink-light group-hover:text-white transition-colors flex-1">Namespace-scoped</span>
+              <svg class="w-4 h-4 text-purple/50 group-hover:text-purple group-hover:translate-x-0.5 transition-all flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </a>
+
+            <!-- CRD-driven -->
+            <a 
+              href="/proof-points/crd-driven"
+              class="proof-point-link group flex items-center gap-3 px-5 py-3.5 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-pink/20 shadow-card hover:shadow-card-hover hover:border-pink/50 hover:bg-bg-card/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary transition-all min-h-[56px]"
+              aria-label="Learn about the CRD-driven incident model"
+            >
+              <svg class="w-5 h-5 text-pink flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
               </svg>
-              <span class="text-sm font-semibold text-ink-light">CRD-driven incident model</span>
-            </div>
+              <span class="text-sm font-semibold text-ink-light group-hover:text-white transition-colors flex-1">CRD-driven incident model</span>
+              <svg class="w-4 h-4 text-pink/50 group-hover:text-pink group-hover:translate-x-0.5 transition-all flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+              </svg>
+            </a>
           </div>
         </div>
       </div>

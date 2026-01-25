@@ -1,0 +1,95 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import Section from '../../components/Section.astro';
+import Card from '../../components/Card.astro';
+---
+
+<DocsLayout
+  title="Documentation"
+  description="Complete documentation for CloudExp Kubernetes RCA - from quickstart to advanced configuration."
+>
+  <h1>CloudExp Kubernetes RCA Documentation</h1>
+  
+  <p class="text-xl text-ink-light mb-8">
+    Complete technical documentation for deploying, configuring, and operating CloudExp Kubernetes RCA in production.
+  </p>
+
+  <div class="grid md:grid-cols-2 gap-6 not-prose mb-12">
+    <a href="/docs/quickstart" class="block p-6 bg-bg-card/40 border border-accent/20 rounded-xl hover:border-accent/40 hover:bg-bg-card/60 transition-all">
+      <h3 class="text-h4 text-white mb-2 flex items-center gap-2">
+        <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+        Quickstart
+      </h3>
+      <p class="text-body-sm text-ink-lighter">Get CloudExp Kubernetes RCA running in your cluster in minutes.</p>
+    </a>
+
+    <a href="/docs/architecture" class="block p-6 bg-bg-card/40 border border-teal/20 rounded-xl hover:border-teal/40 hover:bg-bg-card/60 transition-all">
+      <h3 class="text-h4 text-white mb-2 flex items-center gap-2">
+        <svg class="w-5 h-5 text-teal" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+        </svg>
+        Architecture
+      </h3>
+      <p class="text-body-sm text-ink-lighter">Learn how the controller, worker, and CRDs work together.</p>
+    </a>
+
+    <a href="/docs/runbook" class="block p-6 bg-bg-card/40 border border-purple/20 rounded-xl hover:border-purple/40 hover:bg-bg-card/60 transition-all">
+      <h3 class="text-h4 text-white mb-2 flex items-center gap-2">
+        <svg class="w-5 h-5 text-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+        </svg>
+        Runbook
+      </h3>
+      <p class="text-body-sm text-ink-lighter">Production operations, troubleshooting, and configuration tuning.</p>
+    </a>
+
+    <a href="/docs/slack-setup" class="block p-6 bg-bg-card/40 border border-pink/20 rounded-xl hover:border-pink/40 hover:bg-bg-card/60 transition-all">
+      <h3 class="text-h4 text-white mb-2 flex items-center gap-2">
+        <svg class="w-5 h-5 text-pink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+        </svg>
+        Slack Integration
+      </h3>
+      <p class="text-body-sm text-ink-lighter">Configure Slack notifications for incident alerts.</p>
+    </a>
+  </div>
+
+  <h2>Documentation Sections</h2>
+
+  <h3>Getting Started</h3>
+  <ul>
+    <li><a href="/docs/quickstart">Quickstart</a> - Install and validate in your cluster</li>
+    <li><a href="/docs/architecture">Architecture</a> - System design and components</li>
+    <li><a href="/docs/vision">Vision & Philosophy</a> - Design principles and goals</li>
+  </ul>
+
+  <h3>Configuration</h3>
+  <ul>
+    <li><a href="/docs/runbook">Runbook</a> - Production operations and troubleshooting</li>
+    <li><a href="/docs/evidence-packet">Evidence Packet</a> - How evidence is collected and bounded</li>
+    <li><a href="/docs/incident-model">Incident Model</a> - Understanding the Incident CRD</li>
+    <li><a href="/docs/crd">CRD Reference</a> - Complete CRD specification</li>
+  </ul>
+
+  <h3>Integrations</h3>
+  <ul>
+    <li><a href="/docs/slack-setup">Slack Setup</a> - Configure Slack webhooks</li>
+    <li><a href="/docs/notifications">Notifications</a> - Routing and notification configuration</li>
+  </ul>
+
+  <h3>AI & Analysis</h3>
+  <ul>
+    <li><a href="/docs/ai-guidelines">AI Guidelines</a> - When and how AI is used</li>
+    <li><a href="/docs/prompt-templates">Prompt Templates</a> - Customizing AI prompts</li>
+    <li><a href="/docs/failure-playbooks">Failure Playbooks</a> - Deterministic classifier logic</li>
+  </ul>
+
+  <h3>Development</h3>
+  <ul>
+    <li><a href="/docs/coding-guidelines">Coding Guidelines</a> - Contributing to the project</li>
+    <li><a href="/docs/release">Release Process</a> - How releases are built and published</li>
+  </ul>
+
+</DocsLayout>

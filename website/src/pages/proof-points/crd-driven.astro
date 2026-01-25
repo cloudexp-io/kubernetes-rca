@@ -1,0 +1,208 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Header from '../../components/Header.astro';
+import Footer from '../../components/Footer.astro';
+import Section from '../../components/Section.astro';
+import Card from '../../components/Card.astro';
+import Button from '../../components/Button.astro';
+import Badge from '../../components/Badge.astro';
+import { config } from '../../config';
+
+const calendarUrl = config.calendarUrl;
+---
+
+<BaseLayout
+  title="CRD-Driven Incident Model - CloudExp Kubernetes RCA"
+  description="Learn how CloudExp Kubernetes RCA uses a custom Incident CRD as the source of truth for RCA state and evidence."
+>
+  <Header />
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <Section id="hero" class="pt-32 pb-20 bg-gradient-to-br from-bg via-bg-secondary to-bg relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-40"></div>
+      <div class="absolute top-20 right-[20%] w-96 h-96 bg-pink/20 rounded-full blur-[120px]"></div>
+
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-4xl mx-auto text-center">
+          <a href="/" class="inline-flex items-center gap-2 text-sm text-ink-lighter hover:text-accent mb-6 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Back to home
+          </a>
+
+          <div class="inline-block px-5 py-2.5 bg-bg-card/60 backdrop-blur-sm rounded-full mb-6 border border-pink/30 shadow-glow">
+            <span class="text-sm font-bold bg-gradient-to-r from-pink via-purple to-accent bg-clip-text text-transparent">Technical Proof Point</span>
+          </div>
+
+          <h1 class="text-4xl md:text-5xl font-semibold mb-6 text-white">
+            CRD-Driven Incident Model
+          </h1>
+
+          <p class="text-xl text-ink-light mb-10 leading-relaxed max-w-3xl mx-auto">
+            Every incident is a <strong class="text-white">Kubernetes custom resource</strong>. This means RCA state lives in etcd, is auditable via kubectl, and integrates naturally with GitOps and observability tools.
+          </p>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Main Content -->
+    <Section class="bg-bg-secondary py-20">
+      <div class="container mx-auto px-6">
+        <div class="max-w-4xl mx-auto space-y-12">
+          
+          <!-- What it means -->
+          <Card hover gradient>
+            <h2 class="text-h3 mb-4 text-white">What is a CRD-driven model?</h2>
+            <p class="text-body text-ink-lighter mb-4">
+              CloudExp Kubernetes RCA defines a custom resource called <code class="font-mono text-accent-light bg-bg/60 px-2 py-1 rounded">Incident</code>:
+            </p>
+            <div class="bg-bg/60 rounded-lg p-4 font-mono text-xs text-accent-light border border-accent/20 overflow-x-auto">
+              <div><span class="text-pink">apiVersion:</span> rca.aimarjs.io/v1alpha1</div>
+              <div><span class="text-pink">kind:</span> Incident</div>
+              <div><span class="text-pink">metadata:</span></div>
+              <div class="ml-4"><span class="text-teal">name:</span> web-crashloop-abc123</div>
+              <div class="ml-4"><span class="text-teal">namespace:</span> production</div>
+              <div><span class="text-pink">spec:</span></div>
+              <div class="ml-4"><span class="text-teal">podName:</span> web-5d7c8f9b-xk2mw</div>
+              <div class="ml-4"><span class="text-teal">severity:</span> critical</div>
+              <div><span class="text-pink">status:</span></div>
+              <div class="ml-4"><span class="text-teal">phase:</span> Analyzed</div>
+              <div class="ml-4"><span class="text-teal">likelyCause:</span> "OOMKilled: container exceeded memory limit"</div>
+            </div>
+            <p class="text-body text-ink-lighter mt-4">
+              This resource is the <strong class="text-ink-light">source of truth</strong>. The controller creates it, the worker updates it, and you can inspect it with <code class="font-mono text-xs bg-bg/60 px-1.5 py-0.5 rounded text-accent-light">kubectl get incidents</code>.
+            </p>
+          </Card>
+
+          <!-- Why it matters -->
+          <Card hover gradient>
+            <h2 class="text-h3 mb-4 text-white">Why CRD-driven matters</h2>
+            <div class="grid md:grid-cols-2 gap-6">
+              <div class="p-4 bg-bg/40 rounded-lg border border-pink/20">
+                <h3 class="text-h4 mb-2 text-pink">Kubernetes-native</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  No external database or SaaS state. Incidents live in etcd alongside your other K8s resources.
+                </p>
+              </div>
+              <div class="p-4 bg-bg/40 rounded-lg border border-purple/20">
+                <h3 class="text-h4 mb-2 text-purple">kubectl inspection</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  Use standard kubectl commands to list, describe, and debug incidents — no custom CLI or API calls required.
+                </p>
+              </div>
+              <div class="p-4 bg-bg/40 rounded-lg border border-accent/20">
+                <h3 class="text-h4 mb-2 text-accent-light">GitOps-ready</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  Export incident manifests for postmortems, version-control RCA results, and integrate with ArgoCD or Flux.
+                </p>
+              </div>
+              <div class="p-4 bg-bg/40 rounded-lg border border-teal/20">
+                <h3 class="text-h4 mb-2 text-teal">RBAC-controlled</h3>
+                <p class="text-body-sm text-ink-lighter">
+                  Access to incidents is controlled by Kubernetes RBAC. Teams can be granted read-only or full access per namespace.
+                </p>
+              </div>
+            </div>
+          </Card>
+
+          <!-- Example commands -->
+          <Card hover gradient>
+            <h2 class="text-h3 mb-4 text-white">Working with Incident CRs</h2>
+            <p class="text-body text-ink-lighter mb-4">
+              Common kubectl operations:
+            </p>
+            <div class="space-y-3">
+              <div>
+                <p class="text-body-sm text-ink-light mb-1 font-semibold">List all incidents</p>
+                <div class="bg-bg/60 rounded-lg p-3 font-mono text-sm text-accent-light border border-accent/20">
+                  kubectl get incidents --all-namespaces
+                </div>
+              </div>
+              <div>
+                <p class="text-body-sm text-ink-light mb-1 font-semibold">Get incident details</p>
+                <div class="bg-bg/60 rounded-lg p-3 font-mono text-sm text-accent-light border border-accent/20">
+                  kubectl describe incident web-crashloop-abc123 -n production
+                </div>
+              </div>
+              <div>
+                <p class="text-body-sm text-ink-light mb-1 font-semibold">Export for postmortem</p>
+                <div class="bg-bg/60 rounded-lg p-3 font-mono text-sm text-accent-light border border-accent/20">
+                  kubectl get incident web-crashloop-abc123 -n production -o yaml > incident.yaml
+                </div>
+              </div>
+              <div>
+                <p class="text-body-sm text-ink-light mb-1 font-semibold">Watch for new incidents</p>
+                <div class="bg-bg/60 rounded-lg p-3 font-mono text-sm text-accent-light border border-accent/20">
+                  kubectl get incidents -w
+                </div>
+              </div>
+            </div>
+          </Card>
+
+          <!-- Schema -->
+          <Card hover gradient>
+            <h2 class="text-h3 mb-4 text-white">Incident schema highlights</h2>
+            <p class="text-body text-ink-lighter mb-4">
+              Key fields in the Incident CRD:
+            </p>
+            <div class="space-y-2">
+              <div class="flex items-start gap-3">
+                <code class="font-mono text-xs bg-bg/60 px-2 py-1 rounded text-pink flex-shrink-0">spec.podName</code>
+                <span class="text-body-sm text-ink-lighter">The failing pod that triggered this incident</span>
+              </div>
+              <div class="flex items-start gap-3">
+                <code class="font-mono text-xs bg-bg/60 px-2 py-1 rounded text-pink flex-shrink-0">spec.severity</code>
+                <span class="text-body-sm text-ink-lighter">critical, high, medium, low, or info</span>
+              </div>
+              <div class="flex items-start gap-3">
+                <code class="font-mono text-xs bg-bg/60 px-2 py-1 rounded text-purple flex-shrink-0">status.phase</code>
+                <span class="text-body-sm text-ink-lighter">Pending, Analyzing, Analyzed, or Failed</span>
+              </div>
+              <div class="flex items-start gap-3">
+                <code class="font-mono text-xs bg-bg/60 px-2 py-1 rounded text-purple flex-shrink-0">status.likelyCause</code>
+                <span class="text-body-sm text-ink-lighter">Human-readable root cause summary</span>
+              </div>
+              <div class="flex items-start gap-3">
+                <code class="font-mono text-xs bg-bg/60 px-2 py-1 rounded text-accent flex-shrink-0">status.evidencePacket</code>
+                <span class="text-body-sm text-ink-lighter">Events, pod status, and log excerpts used for analysis</span>
+              </div>
+              <div class="flex items-start gap-3">
+                <code class="font-mono text-xs bg-bg/60 px-2 py-1 rounded text-accent flex-shrink-0">status.nextChecks</code>
+                <span class="text-body-sm text-ink-lighter">Recommended actions for on-call engineers</span>
+              </div>
+            </div>
+          </Card>
+
+        </div>
+      </div>
+    </Section>
+
+    <!-- CTA Section -->
+    <Section class="bg-bg py-20 relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-30"></div>
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl mx-auto text-center">
+          <h2 class="text-3xl md:text-4xl font-semibold mb-6 text-white">
+            See the Incident CRD in action
+          </h2>
+          <p class="text-lg text-ink-light mb-8">
+            Book a pilot and inspect your first incident resource with kubectl in your own cluster.
+          </p>
+          <div class="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer">
+              Book a paid pilot
+            </Button>
+            <Button variant="secondary" href="/">
+              Back to home
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+  </main>
+
+  <Footer />
+</BaseLayout>

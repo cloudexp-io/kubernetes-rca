@@ -1,0 +1,306 @@
+---
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description } = Astro.props;
+
+const docsSections = [
+  {
+    title: 'Getting Started',
+    items: [
+      { label: 'Quickstart', href: '/docs/quickstart' },
+      { label: 'Architecture', href: '/docs/architecture' },
+      { label: 'Vision & Philosophy', href: '/docs/vision' },
+    ],
+  },
+  {
+    title: 'Configuration',
+    items: [
+      { label: 'Runbook', href: '/docs/runbook' },
+      { label: 'Evidence Packet', href: '/docs/evidence-packet' },
+      { label: 'Incident Model', href: '/docs/incident-model' },
+      { label: 'CRD Reference', href: '/docs/crd' },
+    ],
+  },
+  {
+    title: 'Integrations',
+    items: [
+      { label: 'Slack Setup', href: '/docs/slack-setup' },
+      { label: 'Notifications', href: '/docs/notifications' },
+    ],
+  },
+  {
+    title: 'AI & Analysis',
+    items: [
+      { label: 'AI Guidelines', href: '/docs/ai-guidelines' },
+      { label: 'Prompt Templates', href: '/docs/prompt-templates' },
+      { label: 'Failure Playbooks', href: '/docs/failure-playbooks' },
+    ],
+  },
+  {
+    title: 'Development',
+    items: [
+      { label: 'Coding Guidelines', href: '/docs/coding-guidelines' },
+      { label: 'Release Process', href: '/docs/release' },
+    ],
+  },
+];
+
+const currentPath = Astro.url.pathname;
+---
+
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} - CloudExp Kubernetes RCA Docs</title>
+    <meta name="description" content={description || "Documentation for CloudExp Kubernetes RCA"} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="bg-bg text-ink antialiased">
+    <!-- Docs-specific header -->
+    <header class="sticky top-0 z-50 bg-bg-secondary/95 backdrop-blur-md border-b border-accent/10">
+      <div class="flex items-center justify-between px-4 py-3">
+        <!-- Left: Logo and Docs title - aligned with sidebar -->
+        <div class="flex items-center gap-3 w-64 flex-shrink-0">
+          <a href="/" class="flex items-center gap-2 text-white hover:text-accent-light transition-colors">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-accent via-purple to-pink flex items-center justify-center text-white font-bold text-xs shadow-glow">
+              CE
+            </div>
+            <span class="font-semibold">CloudExp</span>
+          </a>
+          <span class="text-ink-lighter text-sm">/</span>
+          <a href="/docs" class="text-sm font-semibold text-ink-light hover:text-white transition-colors">
+            Docs
+          </a>
+        </div>
+
+        <!-- Right side links -->
+        <div class="flex items-center gap-4 pr-2">
+          <a 
+            href="https://github.com/yourusername/kubernetes-rca" 
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-sm text-ink-lighter hover:text-white transition-colors flex items-center gap-2"
+          >
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/>
+            </svg>
+            <span class="hidden sm:inline">GitHub</span>
+          </a>
+          <a href="/" class="text-sm text-ink-lighter hover:text-white transition-colors">
+            ← Back to site
+          </a>
+        </div>
+      </div>
+    </header>
+    
+    <div class="flex min-h-screen">
+      <!-- Sidebar -->
+      <aside class="hidden lg:flex lg:flex-shrink-0 lg:w-64 border-r border-accent/10 bg-bg-secondary/50">
+        <div class="sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto py-8 px-4">
+          <nav aria-label="Documentation navigation">
+            {docsSections.map((section) => (
+              <div class="mb-8">
+                <h3 class="text-sm font-semibold text-ink-light uppercase tracking-wider mb-3 px-3">
+                  {section.title}
+                </h3>
+                <ul class="space-y-1">
+                  {section.items.map((item) => {
+                    const isActive = currentPath === item.href || currentPath === item.href + '/';
+                    return (
+                      <li>
+                        <a
+                          href={item.href}
+                          class={`block px-3 py-2 rounded-lg text-sm transition-colors ${
+                            isActive
+                              ? 'bg-accent/10 text-accent-light font-semibold'
+                              : 'text-ink-lighter hover:text-white hover:bg-bg-card/30'
+                          }`}
+                          aria-current={isActive ? 'page' : undefined}
+                        >
+                          {item.label}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="flex-1 min-w-0">
+        <div class="max-w-4xl mx-auto px-6 lg:px-8 py-12">
+          <article class="prose prose-invert prose-slate max-w-none">
+            <slot />
+          </article>
+        </div>
+        
+        <!-- Simple footer -->
+        <footer class="border-t border-accent/10 py-8 px-6">
+          <div class="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-ink-lighter">
+            <p>&copy; {new Date().getFullYear()} CloudExp Kubernetes RCA. Open source software.</p>
+            <div class="flex gap-4">
+              <a href="/" class="hover:text-white transition-colors">Home</a>
+              <a href="/pricing" class="hover:text-white transition-colors">Pricing</a>
+              <a href="https://github.com/yourusername/kubernetes-rca" target="_blank" rel="noopener noreferrer" class="hover:text-white transition-colors">GitHub</a>
+            </div>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <style is:global>
+      /* Documentation prose styles */
+      .prose {
+        color: #E2E8F0;
+      }
+
+      .prose h1 {
+        color: #ffffff;
+        font-size: 2.5rem;
+        font-weight: 600;
+        margin-bottom: 1.5rem;
+        line-height: 1.2;
+      }
+
+      .prose h2 {
+        color: #ffffff;
+        font-size: 1.875rem;
+        font-weight: 600;
+        margin-top: 2.5rem;
+        margin-bottom: 1rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 1px solid rgba(79, 111, 255, 0.2);
+      }
+
+      .prose h3 {
+        color: #ffffff;
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-top: 2rem;
+        margin-bottom: 0.75rem;
+      }
+
+      .prose h4 {
+        color: #E2E8F0;
+        font-size: 1.25rem;
+        font-weight: 600;
+        margin-top: 1.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .prose p {
+        margin-bottom: 1.25rem;
+        line-height: 1.75;
+      }
+
+      .prose a {
+        color: #6B88FF;
+        text-decoration: underline;
+        text-decoration-color: rgba(107, 136, 255, 0.3);
+        transition: all 0.2s;
+      }
+
+      .prose a:hover {
+        color: #4F6FFF;
+        text-decoration-color: rgba(79, 111, 255, 0.8);
+      }
+
+      .prose code {
+        background: rgba(26, 26, 38, 0.8);
+        color: #6B88FF;
+        padding: 0.2em 0.4em;
+        border-radius: 0.25rem;
+        font-size: 0.875em;
+        font-weight: 500;
+        border: 1px solid rgba(79, 111, 255, 0.2);
+      }
+
+      .prose pre {
+        background: rgba(26, 26, 38, 0.8);
+        border: 1px solid rgba(79, 111, 255, 0.2);
+        border-radius: 0.5rem;
+        padding: 1.25rem;
+        overflow-x: auto;
+        margin: 1.5rem 0;
+      }
+
+      .prose pre code {
+        background: transparent;
+        padding: 0;
+        border: none;
+        color: #E2E8F0;
+      }
+
+      .prose ul, .prose ol {
+        margin: 1.25rem 0;
+        padding-left: 1.5rem;
+      }
+
+      .prose li {
+        margin: 0.5rem 0;
+        line-height: 1.75;
+      }
+
+      .prose li::marker {
+        color: #4F6FFF;
+      }
+
+      .prose blockquote {
+        border-left: 4px solid #4F6FFF;
+        padding-left: 1rem;
+        margin: 1.5rem 0;
+        color: #94A3B8;
+        font-style: italic;
+      }
+
+      .prose table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1.5rem 0;
+      }
+
+      .prose th {
+        background: rgba(79, 111, 255, 0.1);
+        color: #ffffff;
+        padding: 0.75rem;
+        text-align: left;
+        border: 1px solid rgba(79, 111, 255, 0.2);
+        font-weight: 600;
+      }
+
+      .prose td {
+        padding: 0.75rem;
+        border: 1px solid rgba(79, 111, 255, 0.15);
+      }
+
+      .prose tr:hover {
+        background: rgba(79, 111, 255, 0.05);
+      }
+
+      .prose strong {
+        color: #ffffff;
+        font-weight: 600;
+      }
+
+      .prose hr {
+        border: none;
+        border-top: 1px solid rgba(79, 111, 255, 0.2);
+        margin: 2rem 0;
+      }
+
+      .prose img {
+        border-radius: 0.5rem;
+        border: 1px solid rgba(79, 111, 255, 0.2);
+        margin: 1.5rem 0;
+      }
+    </style>
+  </body>
+</html>
