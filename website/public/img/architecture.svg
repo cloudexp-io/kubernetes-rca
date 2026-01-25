@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" fill="none">
+	<text x="400" y="200" text-anchor="middle" font-family="system-ui" font-size="16" fill="#666">
+		Architecture diagram placeholder: Controller � Worker � Incident CRD � Notifier
+	</text>
+</svg>

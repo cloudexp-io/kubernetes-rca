@@ -1,0 +1,487 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Section from '../components/Section.astro';
+import Button from '../components/Button.astro';
+import Card from '../components/Card.astro';
+import Badge from '../components/Badge.astro';
+import { config } from '../config';
+
+const calendarUrl = config.calendarUrl;
+---
+
+<BaseLayout
+  title="Pricing - CloudExp Kubernetes RCA"
+  description="Open source operator with paid onboarding and support. From €2k pilots to €300-4k/month support subscriptions."
+>
+  <Header />
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <Section id="pricing-hero" class="pt-32 pb-20 bg-gradient-to-br from-bg via-bg-secondary to-bg relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-40"></div>
+      <div class="absolute top-20 right-[20%] w-96 h-96 bg-accent/20 rounded-full blur-[120px]"></div>
+      
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-4xl mx-auto text-center">
+          <div class="inline-block px-5 py-2.5 bg-bg-card/60 backdrop-blur-sm rounded-full mb-6 border border-accent/30 shadow-glow">
+            <span class="text-sm font-bold bg-gradient-to-r from-accent via-purple to-pink bg-clip-text text-transparent">Transparent Pricing</span>
+          </div>
+          
+          <h1 class="text-5xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-white via-accent-light to-white bg-clip-text text-transparent">
+            Pay for time-to-value,<br />not for the software
+          </h1>
+          
+          <p class="text-xl text-ink-light mb-10 leading-relaxed max-w-3xl mx-auto">
+            The <strong class="text-white">CloudExp Kubernetes RCA</strong> operator is <strong class="text-white">open source</strong>. You pay for <strong class="text-white">onboarding</strong> and <strong class="text-white">reliable operations</strong> — not licenses or seats.
+          </p>
+          
+          <div class="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer">
+              Book a paid pilot
+            </Button>
+            <Button variant="secondary" href="#comparison">
+              Compare plans
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Who This Is For -->
+    <Section id="who-for" class="bg-bg-secondary">
+      <div class="container mx-auto px-6">
+        <div class="max-w-5xl mx-auto">
+          <h2 class="text-h2 mb-12 text-center text-white">Who this is for</h2>
+          <div class="grid md:grid-cols-2 gap-8">
+            <Card hover gradient class="border-accent/20">
+              <div class="flex items-start gap-4 mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-purple flex items-center justify-center flex-shrink-0">
+                  <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="text-h4 mb-2 text-white">Startups</h3>
+                  <p class="text-body-sm text-ink-lighter">
+                    You want "working in our cluster, in Slack, with sane noise levels" <strong class="text-ink-light">without weeks of internal integration work</strong>.
+                  </p>
+                </div>
+              </div>
+            </Card>
+
+            <Card hover gradient class="border-purple/20">
+              <div class="flex items-start gap-4 mb-4">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-purple to-pink flex items-center justify-center flex-shrink-0">
+                  <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="text-h4 mb-2 text-white">Scaleups</h3>
+                  <p class="text-body-sm text-ink-lighter">
+                    You have <strong class="text-ink-light">real on-call pain</strong> and need fast iteration on scope, routing, and evidence bounds.
+                  </p>
+                </div>
+              </div>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Paid Pilot Section -->
+    <Section id="pilot" class="bg-bg relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-30"></div>
+      <div class="absolute bottom-0 left-1/4 w-80 h-80 bg-teal/15 rounded-full blur-[120px]"></div>
+      
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-5xl mx-auto">
+          <div class="text-center mb-12">
+            <Badge variant="accent" class="mb-4">One-time Investment</Badge>
+            <h2 class="text-h2 mb-4 text-white">Paid Pilot / Onboarding</h2>
+            <p class="text-xl text-ink-lighter max-w-3xl mx-auto">
+              "Working in your cluster + tuned + first real RCA delivered"
+            </p>
+          </div>
+
+          <Card gradient class="border-accent/30 mb-12">
+            <div class="text-center mb-8">
+              <p class="text-h1 mb-2 bg-gradient-to-r from-accent via-purple to-pink bg-clip-text text-transparent font-bold">€2k–€7k</p>
+              <p class="text-body text-ink-lighter">Single cluster / a few namespaces</p>
+              <p class="text-body-sm text-ink-lighter mt-2">Typical delivery: <strong class="text-ink-light">1–3 sessions over 1–2 weeks</strong></p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6 mb-8">
+              <div>
+                <h3 class="text-h4 mb-4 text-white flex items-center gap-2">
+                  <span class="flex items-center justify-center w-8 h-8 rounded-full bg-accent/20 text-accent font-bold text-sm">1</span>
+                  Install & Verify
+                </h3>
+                <ul class="space-y-2 text-body-sm text-ink-lighter">
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Deploy controller + worker</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Confirm health/readiness</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Baseline wedge: deterministic-first, Slack-first</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 class="text-h4 mb-4 text-white flex items-center gap-2">
+                  <span class="flex items-center justify-center w-8 h-8 rounded-full bg-teal/20 text-teal font-bold text-sm">2</span>
+                  Configure Scope
+                </h3>
+                <ul class="space-y-2 text-body-sm text-ink-lighter">
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Set <code class="font-mono bg-ink/5 px-1 py-0.5 rounded text-xs">TARGET_NAMESPACES</code></span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Tune dedupe window for restart storms</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Align severity threshold</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 class="text-h4 mb-4 text-white flex items-center gap-2">
+                  <span class="flex items-center justify-center w-8 h-8 rounded-full bg-purple/20 text-purple font-bold text-sm">3</span>
+                  Evidence & Privacy
+                </h3>
+                <ul class="space-y-2 text-body-sm text-ink-lighter">
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Tune evidence bounds (window, lines, bytes)</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Decide AI policy (deterministic-only or AI-enabled)</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Apply NetworkPolicy for egress control</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 class="text-h4 mb-4 text-white flex items-center gap-2">
+                  <span class="flex items-center justify-center w-8 h-8 rounded-full bg-pink/20 text-pink font-bold text-sm">4</span>
+                  Validate & Handover
+                </h3>
+                <ul class="space-y-2 text-body-sm text-ink-lighter">
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-pink mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>1–2 safe induced incidents (demo OOM)</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-pink mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>1 real incident validation (if available)</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-pink mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Operational runbook + support bundle workflow</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="border-t border-accent/10 pt-6">
+              <h4 class="text-body font-semibold mb-3 text-white">What we need from you:</h4>
+              <ul class="grid md:grid-cols-2 gap-3 text-body-sm text-ink-lighter">
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-0.5">•</span>
+                  <span>Cluster access to apply CRDs/RBAC/Deployments</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-0.5">•</span>
+                  <span>List of target namespaces</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-0.5">•</span>
+                  <span>Notification target (Slack recommended)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-0.5">•</span>
+                  <span>AI policy decision (deterministic-first is common)</span>
+                </li>
+              </ul>
+            </div>
+          </Card>
+
+          <div class="text-center">
+            <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer" class="inline-flex">
+              Schedule your pilot
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Support Plans Comparison -->
+    <Section id="comparison" class="bg-bg-secondary">
+      <div class="container mx-auto px-6">
+        <div class="max-w-6xl mx-auto">
+          <div class="text-center mb-12">
+            <Badge variant="accent" class="mb-4">Month-to-Month</Badge>
+            <h2 class="text-h2 mb-4 text-white">Support Subscriptions</h2>
+            <p class="text-xl text-ink-lighter max-w-3xl mx-auto">
+              Ongoing help after your pilot. Both tiers are month-to-month with no long-term commitment.
+            </p>
+          </div>
+
+          <!-- Comparison Table -->
+          <div class="bg-bg-card/60 backdrop-blur-sm border border-accent/10 rounded-2xl overflow-hidden mb-12">
+            <div class="overflow-x-auto">
+              <table class="w-full">
+                <thead>
+                  <tr class="border-b border-accent/10">
+                    <th class="text-left p-6 text-body font-semibold text-white">Feature</th>
+                    <th class="p-6 text-center border-l border-accent/10">
+                      <div class="mb-2">
+                        <Badge variant="accent" class="mb-2">Starter</Badge>
+                        <p class="text-h3 bg-gradient-to-r from-teal to-accent bg-clip-text text-transparent font-bold">€300–€900</p>
+                        <p class="text-body-sm text-ink-lighter">per month</p>
+                      </div>
+                    </th>
+                    <th class="p-6 text-center border-l border-accent/10 bg-accent/5">
+                      <div class="mb-2">
+                        <Badge variant="accent" class="mb-2">Standard</Badge>
+                        <p class="text-h3 bg-gradient-to-r from-purple to-pink bg-clip-text text-transparent font-bold">€1.5k–€4k</p>
+                        <p class="text-body-sm text-ink-lighter">per month</p>
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="text-body-sm">
+                  <tr class="border-b border-accent/10">
+                    <td class="p-4 text-ink-light">Best for</td>
+                    <td class="p-4 text-center border-l border-accent/10 text-ink-lighter">1–3 clusters, small team</td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5 text-ink-lighter">Scaleups with on-call pain</td>
+                  </tr>
+                  <tr class="border-b border-accent/10">
+                    <td class="p-4 text-ink-light">Support channel</td>
+                    <td class="p-4 text-center border-l border-accent/10 text-ink-lighter">Email or Slack connect</td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5 text-ink-lighter">Email or Slack connect</td>
+                  </tr>
+                  <tr class="border-b border-accent/10">
+                    <td class="p-4 text-ink-light">Response SLA</td>
+                    <td class="p-4 text-center border-l border-accent/10 text-ink-lighter">1 business day</td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5 text-ink-lighter">Same-day (8 business hours)</td>
+                  </tr>
+                  <tr class="border-b border-accent/10">
+                    <td class="p-4 text-ink-light">Troubleshooting</td>
+                    <td class="p-4 text-center border-l border-accent/10">
+                      <svg class="w-5 h-5 text-accent mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5">
+                      <svg class="w-5 h-5 text-accent mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr class="border-b border-accent/10">
+                    <td class="p-4 text-ink-light">Monthly tuning session</td>
+                    <td class="p-4 text-center border-l border-accent/10 text-ink-lighter">30–60 min</td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5 text-ink-lighter">30–60 min</td>
+                  </tr>
+                  <tr class="border-b border-accent/10">
+                    <td class="p-4 text-ink-light">Upgrade assistance</td>
+                    <td class="p-4 text-center border-l border-accent/10 text-ink-lighter">Guidance (you apply)</td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5 text-ink-lighter"><strong class="text-purple">Performed by us</strong></td>
+                  </tr>
+                  <tr class="border-b border-accent/10">
+                    <td class="p-4 text-ink-light">Incident-assist</td>
+                    <td class="p-4 text-center border-l border-accent/10">
+                      <span class="text-ink-lighter">—</span>
+                    </td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5">
+                      <svg class="w-5 h-5 text-purple mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="p-4 text-ink-light">Quarterly reliability review</td>
+                    <td class="p-4 text-center border-l border-accent/10">
+                      <span class="text-ink-lighter">—</span>
+                    </td>
+                    <td class="p-4 text-center border-l border-accent/10 bg-accent/5">
+                      <svg class="w-5 h-5 text-purple mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                      </svg>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Add-ons -->
+          <Card class="bg-bg-card/40 border-accent/10">
+            <h3 class="text-h4 mb-4 text-white">Optional Add-ons</h3>
+            <div class="grid md:grid-cols-2 gap-4 text-body-sm text-ink-lighter">
+              <div class="flex items-start gap-2">
+                <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+                <span><strong class="text-ink-light">Extra clusters:</strong> Fixed €/cluster/month</span>
+              </div>
+              <div class="flex items-start gap-2">
+                <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+                <span><strong class="text-ink-light">PagerDuty integration:</strong> One-time setup</span>
+              </div>
+              <div class="flex items-start gap-2">
+                <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+                <span><strong class="text-ink-light">Security review:</strong> Egress + secrets + RBAC audit</span>
+              </div>
+              <div class="flex items-start gap-2">
+                <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                </svg>
+                <span><strong class="text-ink-light">Custom playbooks:</strong> One-time development</span>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </Section>
+
+    <!-- FAQ Section -->
+    <Section id="pricing-faq" class="bg-bg">
+      <div class="container mx-auto px-6">
+        <div class="max-w-3xl mx-auto">
+          <h2 class="text-h2 mb-12 text-center text-white">Pricing & Procurement FAQ</h2>
+          <div class="space-y-6">
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Is the software really open source?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Yes. The entire operator (controller + worker) is available on GitHub under an open source license. You can install and run it yourself for free. You pay for our time during onboarding and for ongoing support subscriptions.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">What's included in the pilot price?</h3>
+              <p class="text-body-sm text-ink-lighter mb-2">
+                The pilot is a fixed-scope engagement: install, configuration, tuning, and validation. See the "Paid Pilot" section above for the complete list.
+              </p>
+              <p class="text-body-sm text-ink-lighter">
+                <strong class="text-ink-light">Not included:</strong> Operating your cluster, custom feature development, or guaranteeing a production incident occurs during the pilot window.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Can we start with just the pilot?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Absolutely. The pilot is designed to deliver immediate value with no ongoing commitment. Many customers start with a pilot and decide on support subscriptions afterward.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Do you offer annual contracts?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Our support subscriptions are month-to-month by default. If you prefer annual pricing for budgeting purposes, we can arrange that — just ask during booking.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">What payment terms do you accept?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Pilots are typically due upfront (unless otherwise agreed). Monthly support subscriptions are invoiced monthly in advance. We accept bank transfer (preferred) and credit card.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">How do we upgrade or cancel?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Support subscriptions are month-to-month. You can upgrade from Starter to Standard anytime. To cancel, just give us notice before the next billing cycle — no penalties or lock-in.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Can we get a custom quote?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Yes. If you have unique requirements (many clusters, custom SLAs, extended features), we're happy to provide a custom quote. Use the calendar link below to schedule a call.
+              </p>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Final CTA -->
+    <Section id="pricing-cta" class="bg-gradient-to-br from-bg-secondary via-bg to-bg-secondary relative overflow-hidden">
+      <div class="absolute inset-0 bg-gradient-mesh opacity-40"></div>
+      <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-accent/20 rounded-full blur-[120px]"></div>
+      
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-3xl mx-auto text-center">
+          <h2 class="text-4xl md:text-5xl font-bold mb-6 bg-gradient-to-r from-white via-accent-light to-white bg-clip-text text-transparent">
+            Ready to get started?
+          </h2>
+          <p class="text-xl text-ink-light mb-10 leading-relaxed">
+            Book a pilot session and get your first evidence-backed RCA delivered in 1–2 weeks.
+          </p>
+          
+          <div class="flex flex-col sm:flex-row gap-4 justify-center mb-8">
+            <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer">
+              Schedule a pilot call
+            </Button>
+            <Button variant="secondary" href="/#contact">
+              Contact us
+            </Button>
+          </div>
+
+          <p class="text-body-sm text-ink-lighter">
+            Questions? Email us or check the <a href="/#faq" class="text-accent hover:text-accent-light underline">general FAQ</a>.
+          </p>
+        </div>
+      </div>
+    </Section>
+  </main>
+
+  <Footer />
+</BaseLayout>

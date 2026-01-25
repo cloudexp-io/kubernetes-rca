@@ -1,0 +1,1050 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import Section from '../components/Section.astro';
+import Button from '../components/Button.astro';
+import Card from '../components/Card.astro';
+import Badge from '../components/Badge.astro';
+import CodeSnippet from '../components/CodeSnippet.astro';
+import SlackThread from '../components/SlackThread.astro';
+import ArchitectureDiagram from '../components/ArchitectureDiagram.astro';
+import { config } from '../config';
+
+// Configuration for CTAs
+const calendarUrl = config.calendarUrl;
+const formEndpoint = config.formEndpoint;
+const contactEmail = config.contactEmail;
+---
+
+<BaseLayout
+  title="CloudExp Kubernetes RCA - AI-powered root cause analysis"
+  description="Automatically explain Kubernetes failures using events, pod status, and bounded logs. Deterministic-first. Optional AI. Privacy-controlled."
+>
+  <Header />
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <Section id="hero" class="relative min-h-screen flex items-center overflow-hidden bg-gradient-to-br from-bg via-bg-secondary to-bg">
+      <!-- Animated gradient mesh background -->
+      <div class="absolute inset-0 bg-gradient-mesh opacity-60"></div>
+      
+      <!-- Animated gradient orbs -->
+      <div class="absolute top-20 right-[10%] w-96 h-96 bg-accent/30 rounded-full blur-[120px] animate-pulse"></div>
+      <div class="absolute bottom-20 left-[5%] w-80 h-80 bg-pink/25 rounded-full blur-[100px] animate-pulse" style="animation-delay: 1s;"></div>
+      <div class="absolute top-[40%] left-[50%] w-72 h-72 bg-purple/20 rounded-full blur-[100px] animate-pulse" style="animation-delay: 2s;"></div>
+      
+      <!-- Subtle grid pattern -->
+      <div class="absolute inset-0 bg-grid-pattern opacity-[0.03]"></div>
+      
+      <div class="container mx-auto px-6 relative z-10 py-20">
+        <div class="max-w-7xl mx-auto">
+          <div class="grid lg:grid-cols-2 gap-12 items-center">
+            <!-- Left: Hero Content -->
+            <div class="text-center lg:text-left">
+              <div class="inline-flex items-center gap-2 px-4 py-2 bg-bg-card/50 backdrop-blur-sm border border-accent/20 rounded-full mb-6 shadow-glow">
+                <svg class="w-4 h-4 text-accent" fill="currentColor" viewBox="0 0 20 20">
+                  <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                </svg>
+                <span class="text-sm font-semibold bg-gradient-to-r from-accent via-purple to-pink bg-clip-text text-transparent">Open source • Kubernetes-native • Runs in your cluster</span>
+              </div>
+              
+              <h1 class="text-4xl md:text-5xl lg:text-6xl font-semibold mb-6 leading-tight">
+                <span class="bg-gradient-to-r from-white via-accent-light to-white bg-clip-text text-transparent">Turn Kubernetes incidents</span>
+                <br />
+                <span class="bg-gradient-to-r from-accent via-pink to-purple bg-clip-text text-transparent animate-gradient bg-[length:200%_auto]">into clear RCAs in Slack</span>
+              </h1>
+              
+              <p class="text-lg md:text-xl text-ink-light mb-10 leading-relaxed max-w-2xl mx-auto lg:mx-0 font-normal">
+                <strong class="text-white font-semibold">CloudExp Kubernetes RCA</strong> automatically explains why workloads fail — using Kubernetes events, pod status, and bounded logs. Deterministic-first. Optional AI. Privacy-controlled.
+              </p>
+              
+              <div class="flex flex-col sm:flex-row gap-4 mb-4 justify-center lg:justify-start">
+                <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer" class="text-lg px-8 py-4 shadow-glow hover:shadow-glow-pink transition-all font-semibold group focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50">
+                  Book a paid pilot 
+                  <svg class="inline-block w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                  </svg>
+                </Button>
+                <Button variant="secondary" href="/docs/QUICKSTART.md" class="text-lg px-8 py-4 font-semibold focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50">
+                  Quickstart install
+                </Button>
+              </div>
+              
+              <!-- Trust microcopy -->
+              <p class="text-sm text-ink-lighter/80 mb-12 text-center lg:text-left">
+                Helm install in ~5 minutes • Works with AI disabled • No vendor lock-in
+              </p>
+              
+              <!-- Trust badges -->
+              <div class="flex flex-wrap gap-4 justify-center lg:justify-start items-center text-sm text-ink-lighter">
+                <div class="flex items-center gap-2">
+                  <svg class="w-5 h-5 text-teal" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                  <span>Bounded evidence</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <svg class="w-5 h-5 text-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  <span>Privacy mode</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <svg class="w-5 h-5 text-pink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  <span>Event-driven analysis</span>
+                </div>
+              </div>
+            </div>
+            
+            <!-- Right: Dashboard Preview -->
+            <div class="relative">
+              <div class="relative rounded-2xl border border-accent/30 shadow-hero overflow-hidden bg-bg-card/40 backdrop-blur-sm transform hover:scale-[1.02] transition-all duration-300">
+                <!-- Glass morphism effect -->
+                <div class="absolute inset-0 bg-gradient-to-br from-accent/5 via-purple/5 to-pink/5"></div>
+                <div class="relative">
+                  <SlackThread privacyMode={true} />
+                </div>
+              </div>
+              
+              <!-- Floating accent elements -->
+              <div class="absolute -top-4 -right-4 w-24 h-24 bg-gradient-to-br from-accent to-purple rounded-full blur-2xl opacity-30 animate-pulse"></div>
+              <div class="absolute -bottom-4 -left-4 w-24 h-24 bg-gradient-to-br from-pink to-purple rounded-full blur-2xl opacity-30 animate-pulse" style="animation-delay: 1.5s;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Social Proof Strip -->
+    <Section id="social-proof" class="bg-bg-secondary/80 backdrop-blur-sm py-12 border-y border-accent/10">
+      <div class="container mx-auto px-6">
+        <div class="text-center">
+          <p class="text-sm text-ink-lighter uppercase tracking-wider mb-8 font-semibold">
+            Technical proof points
+          </p>
+          <div class="flex flex-wrap justify-center gap-4 max-w-4xl mx-auto">
+            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-accent/20 shadow-card hover:shadow-card-hover hover:border-accent/40 transition-all">
+              <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+              </svg>
+              <span class="text-sm font-semibold text-ink-light">Bounded evidence</span>
+            </div>
+            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-teal/20 shadow-card hover:shadow-card-hover hover:border-teal/40 transition-all">
+              <svg class="w-5 h-5 text-teal" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span class="text-sm font-semibold text-ink-light">Deterministic-first design</span>
+            </div>
+            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-purple/20 shadow-card hover:shadow-card-hover hover:border-purple/40 transition-all">
+              <svg class="w-5 h-5 text-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+              </svg>
+              <span class="text-sm font-semibold text-ink-light">Namespace-scoped</span>
+            </div>
+            <div class="flex items-center gap-2 px-5 py-3 bg-bg-card/60 backdrop-blur-sm rounded-xl border border-pink/20 shadow-card hover:shadow-card-hover hover:border-pink/40 transition-all">
+              <svg class="w-5 h-5 text-pink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+              </svg>
+              <span class="text-sm font-semibold text-ink-light">CRD-driven incident model</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Problem → Outcomes Section -->
+    <Section id="product" class="bg-bg-secondary py-24">
+      <div class="container mx-auto px-6">
+        <div class="max-w-4xl mx-auto text-center mb-20">
+          <div class="inline-block px-5 py-2.5 bg-bg-card/60 backdrop-blur-sm rounded-full mb-6 border border-pink/30 shadow-glow-pink">
+            <span class="text-sm font-bold bg-gradient-to-r from-pink via-accent to-purple bg-clip-text text-transparent">The Problem</span>
+          </div>
+          <h2 class="text-4xl md:text-5xl font-bold mb-6 bg-gradient-to-r from-white via-accent-light to-white bg-clip-text text-transparent">Alerts tell you something happened.<br />They don't tell you why.</h2>
+          <p class="text-xl md:text-2xl mb-4 text-ink-light leading-relaxed">
+            On-call shouldn't spelunk events and logs during an incident.
+          </p>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+          <Card hover gradient class="border-accent/20 group">
+            <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-accent to-purple flex items-center justify-center mb-4 shadow-glow group-hover:scale-110 transition-transform">
+              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 class="text-h4 mb-4 font-bold text-white">Evidence-backed analysis</h3>
+            <ul class="space-y-2 text-body-sm text-ink-lighter">
+              <li class="flex items-start gap-2">
+                <span class="text-accent mt-1">•</span>
+                <span>Links to exact events, pod status, log excerpts</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-accent mt-1">•</span>
+                <span>Deterministic classifiers: OOMKilled, ImagePullBackOff, etc.</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-accent mt-1">•</span>
+                <span>Optional AI summary when <code class="font-mono text-body-sm bg-accent/10 px-1.5 py-0.5 rounded border border-accent/30 text-accent-light">AI_ENABLED=true</code></span>
+              </li>
+            </ul>
+          </Card>
+
+          <Card hover gradient class="border-teal/20 group">
+            <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-teal to-accent flex items-center justify-center mb-4 shadow-glow group-hover:scale-110 transition-transform">
+              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+            </div>
+            <h3 class="text-h4 mb-4 font-bold text-white">One incident → one thread</h3>
+            <ul class="space-y-2 text-body-sm text-ink-lighter">
+              <li class="flex items-start gap-2">
+                <span class="text-teal mt-1">•</span>
+                <span><code class="font-mono text-body-sm bg-teal/10 px-1.5 py-0.5 rounded border border-teal/30 text-teal-light">DEDUPE_WINDOW_SECONDS</code> prevents restart storm spam</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-teal mt-1">•</span>
+                <span>Thread updates as <code class="font-mono text-body-sm bg-teal/10 px-1.5 py-0.5 rounded border border-teal/30 text-teal-light">Incident.status</code> changes</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-teal mt-1">•</span>
+                <span>Severity threshold filters Info-level noise</span>
+              </li>
+            </ul>
+          </Card>
+
+          <Card hover gradient class="border-purple/20 group">
+            <div class="w-14 h-14 rounded-xl bg-gradient-to-br from-purple to-pink flex items-center justify-center mb-4 shadow-glow-purple group-hover:scale-110 transition-transform">
+              <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+              </svg>
+            </div>
+            <h3 class="text-h4 mb-4 font-bold text-white">Namespace-scoped + bounded</h3>
+            <ul class="space-y-2 text-body-sm text-ink-lighter">
+              <li class="flex items-start gap-2">
+                <span class="text-purple mt-1">•</span>
+                <span><code class="font-mono text-body-sm bg-purple/10 px-1.5 py-0.5 rounded border border-purple/30 text-purple-light">TARGET_NAMESPACES</code> limits scope</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-purple mt-1">•</span>
+                <span>Evidence bounds: window, max lines, max bytes</span>
+              </li>
+              <li class="flex items-start gap-2">
+                <span class="text-purple mt-1">•</span>
+                <span><code class="font-mono text-body-sm bg-purple/10 px-1.5 py-0.5 rounded border border-purple/30 text-purple-light">AI_ENABLED=false</code> for privacy mode</span>
+              </li>
+            </ul>
+          </Card>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Product Highlights -->
+    <Section id="highlights" class="relative bg-bg py-24 overflow-hidden">
+      <!-- Background gradient -->
+      <div class="absolute inset-0 bg-gradient-mesh opacity-40"></div>
+      <div class="absolute top-0 left-0 w-96 h-96 bg-purple/20 rounded-full blur-[120px]"></div>
+      <div class="absolute bottom-0 right-0 w-96 h-96 bg-teal/15 rounded-full blur-[120px]"></div>
+      
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="text-center mb-16">
+          <div class="inline-block px-5 py-2.5 bg-bg-card/60 backdrop-blur-sm rounded-full mb-6 border border-purple/30 shadow-glow-purple">
+            <span class="text-sm font-bold bg-gradient-to-r from-purple via-accent to-teal bg-clip-text text-transparent">Features</span>
+          </div>
+          <h2 class="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-white via-accent-light to-white bg-clip-text text-transparent">What it does</h2>
+          <p class="text-xl text-ink-lighter max-w-2xl mx-auto">Core features that make Kubernetes RCA reliable and privacy-first</p>
+        </div>
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
+          <Card hover gradient class="border-accent/20">
+            <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-accent/30 to-accent/10 flex items-center justify-center mb-4">
+              <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+              </svg>
+            </div>
+            <h3 class="text-h4 mb-3 font-semibold text-white">Incident CRD</h3>
+            <p class="text-body-sm text-ink-lighter mb-3">
+              <code class="text-body-sm font-mono bg-accent/10 px-2 py-1 rounded-md border border-accent/20 text-accent-light">incidents.rca.aimarjs.io</code> as source of truth
+            </p>
+          </Card>
+
+          <Card hover>
+            <h3 class="text-h4 mb-2 text-white">Deterministic classifiers</h3>
+            <p class="text-body-sm text-ink-lighter">
+              Common failure modes detected without AI: OOMKilled, ImagePullBackOff, CrashLoopBackOff, and more.
+            </p>
+          </Card>
+
+          <Card hover>
+            <h3 class="text-h4 mb-2 text-white">Evidence packet</h3>
+            <ul class="space-y-1 text-body-sm text-ink-lighter">
+              <li>• Kubernetes events (last N minutes)</li>
+              <li>• Pod status snapshots</li>
+              <li>• Bounded log excerpts (window + max lines/bytes)</li>
+            </ul>
+          </Card>
+
+          <Card hover>
+            <h3 class="text-h4 mb-2 text-white">Slack notifications</h3>
+            <ul class="space-y-1 text-body-sm text-ink-lighter">
+              <li>• One thread per <code class="font-mono text-body-sm bg-ink/5 px-1 py-0.5 rounded">Incident</code> (deduped)</li>
+              <li>• Optional: PagerDuty, Alertmanager</li>
+              <li>• Thread updates on status changes</li>
+            </ul>
+          </Card>
+
+          <Card hover>
+            <h3 class="text-h4 mb-2 text-white">Namespace scoping</h3>
+            <p class="text-body-sm text-ink-lighter mb-3">
+              <CodeSnippet code="TARGET_NAMESPACES=production,staging" language="bash" class="mt-2" />
+            </p>
+          </Card>
+
+          <Card hover>
+            <h3 class="text-h4 mb-2 text-white">Privacy mode</h3>
+            <p class="text-body-sm text-ink-lighter mb-3">
+              <CodeSnippet code="AI_ENABLED=false" language="bash" class="mt-2" />
+            </p>
+            <p class="text-body-sm text-ink-lighter">
+              NetworkPolicy options for egress control.
+            </p>
+          </Card>
+        </div>
+      </div>
+    </Section>
+
+    <!-- How it works -->
+    <Section id="how-it-works" class="bg-bg-secondary">
+      <div class="container mx-auto px-6">
+        <div class="text-center mb-16">
+          <h2 class="text-h2 mb-4 text-white">How it works</h2>
+          <p class="text-xl text-ink-lighter max-w-2xl mx-auto">From pod failure detection to Slack notification in four steps</p>
+        </div>
+        <div class="max-w-5xl mx-auto mb-12">
+          <div class="w-full rounded-2xl border border-accent/20 shadow-card bg-gradient-to-br from-bg-card/80 to-bg-card/40 p-8 overflow-hidden backdrop-blur-sm">
+            <ArchitectureDiagram class="w-full h-auto" />
+          </div>
+        </div>
+        <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto">
+          <Card hover class="border-accent/20">
+            <div class="flex items-center gap-3 mb-4">
+              <span class="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-accent to-purple text-white font-bold text-lg shadow-glow">1</span>
+              <h3 class="text-h4 text-white">Controller detects failures</h3>
+            </div>
+            <p class="text-body-sm text-ink-lighter">
+              Creates or updates <code class="font-mono text-body-sm bg-accent/10 px-1.5 py-0.5 rounded border border-accent/30 text-accent-light">Incident</code> CRD when pod failures are detected.
+            </p>
+          </Card>
+
+          <Card hover class="border-accent/20">
+            <div class="flex items-center gap-3 mb-4">
+              <span class="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-teal to-accent text-white font-bold text-lg shadow-glow">2</span>
+              <h3 class="text-h4 text-white">Worker collects evidence</h3>
+            </div>
+            <p class="text-body-sm text-ink-lighter">
+              Gathers bounded evidence: events, pod status, and logs within configured limits.
+            </p>
+          </Card>
+
+          <Card hover class="border-accent/20">
+            <div class="flex items-center gap-3 mb-4">
+              <span class="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-purple to-pink text-white font-bold text-lg shadow-glow-purple">3</span>
+              <h3 class="text-h4 text-white">Deterministic classification</h3>
+            </div>
+            <p class="text-body-sm text-ink-lighter">
+              Analyzes evidence. Optional AI enrichment if <code class="font-mono text-body-sm bg-purple/10 px-1.5 py-0.5 rounded border border-purple/30 text-purple-light">AI_ENABLED=true</code>.
+            </p>
+          </Card>
+
+          <Card hover class="border-accent/20">
+            <div class="flex items-center gap-3 mb-4">
+              <span class="flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br from-pink to-accent text-white font-bold text-lg shadow-glow-pink">4</span>
+              <h3 class="text-h4 text-white">Updates & notifications</h3>
+            </div>
+            <p class="text-body-sm text-ink-lighter">
+              Updates <code class="font-mono text-body-sm bg-pink/10 px-1.5 py-0.5 rounded border border-pink/30 text-pink-light">Incident.status</code> and sends notifications to Slack, PagerDuty, or Alertmanager.
+            </p>
+          </Card>
+        </div>
+        <div class="text-center mt-8">
+          <Button variant="link" href="/docs/ARCHITECTURE.MD">View architecture docs →</Button>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Security & Privacy -->
+    <Section id="security" class="bg-bg relative overflow-hidden">
+      <!-- Background effects -->
+      <div class="absolute inset-0 bg-gradient-mesh opacity-30"></div>
+      <div class="absolute top-1/2 left-1/4 w-80 h-80 bg-accent/10 rounded-full blur-[120px]"></div>
+      
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-4xl mx-auto">
+          <div class="text-center mb-12">
+            <h2 class="text-h2 mb-4 text-white">Security & privacy</h2>
+            <p class="text-xl text-ink-lighter max-w-2xl mx-auto">Deterministic-first design with opt-in AI and configurable evidence bounds</p>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6 mb-8">
+            <Card hover gradient class="border-accent/20">
+              <div class="w-10 h-10 rounded-lg bg-accent/20 flex items-center justify-center mb-4">
+                <svg class="w-5 h-5 text-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+              </div>
+              <h3 class="text-h4 mb-3 text-white">Deterministic-only mode</h3>
+              <p class="text-body-sm text-ink-lighter mb-3">
+                Set <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">AI_ENABLED=false</code>. All analysis runs in-cluster using deterministic classifiers. No external calls.
+              </p>
+              <ul class="space-y-1 text-body-sm text-ink-lighter mb-4">
+                <li>• OOMKilled, ImagePullBackOff, CrashLoopBackOff detection</li>
+                <li>• Event correlation and pod status analysis</li>
+                <li>• No AI provider required</li>
+              </ul>
+              <Button variant="link" href="/docs/RUNBOOK.md#privacy-mode" class="text-body-sm">Privacy mode setup →</Button>
+            </Card>
+
+            <Card hover gradient class="border-accent/20">
+              <div class="w-10 h-10 rounded-lg bg-teal/20 flex items-center justify-center mb-4">
+                <svg class="w-5 h-5 text-teal" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+              <h3 class="text-h4 mb-3 text-white">Evidence bounds</h3>
+              <p class="text-body-sm text-ink-lighter mb-3">
+                Configurable limits per incident:
+              </p>
+              <ul class="space-y-1 text-body-sm text-ink-lighter mb-4">
+                <li>• <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">EVIDENCE_LOG_WINDOW_MINUTES</code> — time window</li>
+                <li>• <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">EVIDENCE_LOG_MAX_LINES</code> — line limit</li>
+                <li>• <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">EVIDENCE_LOG_MAX_BYTES</code> — byte limit</li>
+              </ul>
+              <Button variant="link" href="/docs/RUNBOOK.md#evidence-bounds" class="text-body-sm">Evidence configuration →</Button>
+            </Card>
+
+            <Card hover gradient class="border-purple/20">
+              <div class="w-10 h-10 rounded-lg bg-purple/20 flex items-center justify-center mb-4">
+                <svg class="w-5 h-5 text-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+              <h3 class="text-h4 mb-3 text-white">NetworkPolicy egress control</h3>
+              <p class="text-body-sm text-ink-lighter mb-3">
+                Three policy options in <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">deploy/networkpolicies/</code>:
+              </p>
+              <ul class="space-y-1 text-body-sm text-ink-lighter mb-4">
+                <li>• Privacy mode — no egress (deterministic-only)</li>
+                <li>• Notifications-only — Slack/PagerDuty egress allowed</li>
+                <li>• Provider-only — AI provider egress allowed</li>
+              </ul>
+              <Button variant="link" href="/deploy/networkpolicies/" class="text-body-sm">View NetworkPolicies →</Button>
+            </Card>
+
+            <Card hover gradient class="border-pink/20">
+              <div class="w-10 h-10 rounded-lg bg-pink/20 flex items-center justify-center mb-4">
+                <svg class="w-5 h-5 text-pink" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+                </svg>
+              </div>
+              <h3 class="text-h4 mb-3 text-white">Incident CRD structure</h3>
+              <p class="text-body-sm text-ink-lighter mb-3">
+                All analysis results stored in <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">incidents.rca.aimarjs.io</code> CRD:
+              </p>
+              <ul class="space-y-1 text-body-sm text-ink-lighter mb-4">
+                <li>• Status: detected → analyzing → analyzed</li>
+                <li>• Evidence packet: events, pod status, log excerpts</li>
+                <li>• Classification: deterministic + optional AI summary</li>
+              </ul>
+              <Button variant="link" href="/docs/CRD.md" class="text-body-sm">CRD schema →</Button>
+            </Card>
+          </div>
+
+          <div class="text-center space-y-4">
+            <div class="flex flex-wrap justify-center gap-4">
+              <Button variant="link" href="/docs/RUNBOOK.md">Runbook</Button>
+              <Button variant="link" href="/docs/ARCHITECTURE.MD">Architecture</Button>
+              <Button variant="link" href="/docs/CRD.md">CRD docs</Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Pricing -->
+    <Section id="pricing" class="bg-bg-secondary py-24">
+      <div class="container mx-auto px-6">
+        <div class="max-w-5xl mx-auto">
+          <div class="text-center mb-16">
+            <h2 class="text-h2 mb-4 text-white">Pricing</h2>
+            <p class="text-xl text-ink-lighter max-w-2xl mx-auto">Open source operator. Pay for time-to-value and reliable operations.</p>
+          </div>
+          <p class="text-xl text-ink-light mb-4 text-center">
+            Open source operator. Pay for time-to-value and reliable operations.
+          </p>
+          <p class="text-body text-ink-lighter mb-12 text-center">
+            Start with a paid pilot (1–3 sessions over 1–2 weeks). Continue with month-to-month support.
+          </p>
+
+          <div class="grid md:grid-cols-3 gap-8 mb-8">
+            <Card hover gradient class="border-accent/30 group">
+              <Badge variant="accent" class="mb-3">One-time</Badge>
+              <h3 class="text-h4 mb-2 text-white">Paid Pilot</h3>
+              <p class="text-h2 mb-1 bg-gradient-to-r from-accent to-purple bg-clip-text text-transparent">€2k–€7k</p>
+              <p class="text-body-sm text-ink-lighter mb-4">One-time • 1–2 weeks</p>
+              <ul class="space-y-2 text-body-sm text-ink-lighter mb-6">
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Install & verification (controller + worker)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Scope: <code class="font-mono text-body-sm bg-ink/5 px-1 py-0.5 rounded">TARGET_NAMESPACES</code></span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Noise tuning: dedupe window, severity threshold</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Evidence bounds: window, max lines, max bytes</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>AI policy: deterministic-only or AI-enabled</span>
+                </li>
+              </ul>
+            </Card>
+
+            <Card hover gradient class="border-teal/30 group">
+              <Badge variant="accent" class="mb-3">Monthly</Badge>
+              <h3 class="text-h4 mb-2 text-white">Starter Support</h3>
+              <p class="text-h2 mb-1 bg-gradient-to-r from-teal to-accent bg-clip-text text-transparent">€300–€900</p>
+              <p class="text-body-sm text-ink-lighter mb-4">Per month • 1–3 clusters</p>
+              <ul class="space-y-2 text-body-sm text-ink-lighter mb-6">
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Email/Slack support</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Troubleshooting (operator, RBAC, evidence gaps)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Monthly tuning session (30–60 min)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Upgrade guidance (you apply changes)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-teal mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>1 business day SLA</span>
+                </li>
+              </ul>
+            </Card>
+
+            <Card hover gradient class="border-purple/40 border-2 group relative overflow-hidden">
+              <div class="absolute top-0 right-0 px-3 py-1 bg-gradient-to-r from-purple to-pink text-white text-xs font-bold rounded-bl-lg">
+                POPULAR
+              </div>
+              <div class="mt-2">
+                <Badge variant="accent" class="mb-3">Monthly</Badge>
+                <h3 class="text-h4 mb-2 text-white">Standard Support</h3>
+                <p class="text-h2 mb-1 bg-gradient-to-r from-purple to-pink bg-clip-text text-transparent">€1.5k–€4k</p>
+                <p class="text-body-sm text-ink-lighter mb-4">Per month • Scaleups</p>
+                <ul class="space-y-2 text-body-sm text-ink-lighter mb-6">
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Everything in Starter</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Upgrades performed by us (with rollback plan)</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Incident-assist (interpret evidence, refine rules)</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Quarterly reliability review</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span>Same-day SLA (8 business hours)</span>
+                  </li>
+                </ul>
+              </div>
+            </Card>
+          </div>
+
+          <div class="max-w-2xl mx-auto mb-8">
+            <Card class="bg-bg-card/40 border-accent/10">
+              <h3 class="text-h4 mb-3 text-white">What we need from you</h3>
+              <ul class="space-y-2 text-body-sm text-ink-lighter">
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-1">•</span>
+                  <span>Target namespaces list (recommended for pilots)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-1">•</span>
+                  <span>Notification target: Slack (recommended) or PagerDuty</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-1">•</span>
+                  <span>AI policy: deterministic-only first install is common</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <span class="text-accent mt-1">•</span>
+                  <span>Cluster access: apply CRDs/RBAC/Deployments, view logs/events</span>
+                </li>
+              </ul>
+            </Card>
+          </div>
+
+          <div class="text-center space-y-4">
+            <Button variant="primary" href={calendarUrl} target="_blank" rel="noopener noreferrer">Book a paid pilot</Button>
+            <div>
+              <Button variant="link" href="/pricing" class="text-body-sm">
+                View detailed pricing →
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- OSS Section -->
+    <Section id="oss" class="bg-bg">
+      <div class="container mx-auto px-6">
+        <div class="max-w-3xl mx-auto">
+          <h2 class="text-h2 mb-6 text-center text-white">Open source</h2>
+          <div class="grid md:grid-cols-2 gap-8 mb-8">
+            <Card hover gradient>
+              <h3 class="text-h4 mb-3 text-white">What's OSS</h3>
+              <ul class="space-y-2 text-body-sm text-ink-lighter">
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Core operator (controller + worker)</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Deterministic analysis</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Incident CRD</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>Evidence collection</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-accent mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>All source code</span>
+                </li>
+              </ul>
+            </Card>
+
+            <Card hover gradient>
+              <h3 class="text-h4 mb-3 text-white">What's paid</h3>
+              <ul class="space-y-2 text-body-sm text-ink-lighter">
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>Onboarding & time-to-value</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>Support subscriptions</span>
+                </li>
+                <li class="flex items-start gap-2">
+                  <svg class="w-4 h-4 text-purple mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>Optional services (PagerDuty setup, security review, custom playbooks)</span>
+                </li>
+              </ul>
+            </Card>
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-4">
+            <Button variant="secondary" href="#quickstart">Quickstart</Button>
+            <Button variant="secondary" href="/docs/RUNBOOK.md">Runbook</Button>
+            <Button variant="secondary" href="https://github.com/aimarjs/kubernetes-rca">GitHub</Button>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- FAQ -->
+    <Section id="faq" class="bg-bg-secondary">
+      <div class="container mx-auto px-6">
+        <div class="max-w-3xl mx-auto">
+          <h2 class="text-h2 mb-12 text-center text-white">FAQ</h2>
+          <div class="space-y-6">
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Do we have to enable AI?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                No. <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">AI_ENABLED=false</code> is fully supported. The operator works in deterministic-only mode, analyzing events, pod status, and logs without any external AI calls.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Will this spam Slack?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                No. Scope is controlled via <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">TARGET_NAMESPACES</code>, dedupe window prevents restart storms from creating multiple threads, and severity thresholds filter out noisy Info-level notifications. Tuning is included in the pilot.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">What data do you collect?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Events, pod status, and bounded logs from your target namespaces. All limits are configurable: <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">EVIDENCE_LOG_WINDOW_MINUTES</code>, <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">EVIDENCE_LOG_MAX_LINES</code>, <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">EVIDENCE_LOG_MAX_BYTES</code>.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Can we restrict egress?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Yes. NetworkPolicies are provided in <code class="font-mono text-body-sm bg-ink/5 px-1.5 py-0.5 rounded">deploy/networkpolicies/</code> for privacy mode (no egress), notifications-only (Slack/PagerDuty only), or provider-only (AI provider access).
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">Does it replace observability tooling?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                No. Kubernetes RCA explains Kubernetes signals (events, pod status, logs). It complements your existing observability stack by providing incident-specific analysis and RCA summaries.
+              </p>
+            </Card>
+
+            <Card hover>
+              <h3 class="text-h4 mb-2 text-white">What's required to run it?</h3>
+              <p class="text-body-sm text-ink-lighter">
+                Kubernetes 1.19+, RBAC permissions to create ClusterRoles and CRDs, and optionally a Slack webhook secret. For AI features, you'll need API keys or GCP Workload Identity configured.
+              </p>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </Section>
+
+    <!-- Final CTA Block -->
+    <Section id="contact" class="bg-bg relative overflow-hidden">
+      <!-- Background effects -->
+      <div class="absolute inset-0 bg-gradient-mesh opacity-40"></div>
+      <div class="absolute top-0 right-1/4 w-96 h-96 bg-accent/20 rounded-full blur-[120px]"></div>
+      <div class="absolute bottom-0 left-1/4 w-96 h-96 bg-purple/15 rounded-full blur-[120px]"></div>
+      
+      <div class="container mx-auto px-6 relative z-10">
+        <div class="max-w-2xl mx-auto">
+          <h2 class="text-h2 mb-4 text-center text-white">Get started</h2>
+          <p class="text-xl text-ink-light mb-8 text-center">
+            Get <code class="font-mono text-body-sm bg-bg-card/60 px-1.5 py-0.5 rounded border border-accent/30">Incident</code> CRDs and Slack threads for pod failures. Deterministic classifiers + optional AI.
+          </p>
+
+          <Card class="backdrop-blur-md bg-bg-card/80 border-accent/20">
+            <form id="pilot-form" class="space-y-4" novalidate>
+              <div id="form-error" class="hidden p-3 bg-red-500/10 border border-red-500/30 rounded-button text-body-sm text-red-300" role="alert" aria-live="polite"></div>
+              
+              <div>
+                <label for="name" class="block text-body-sm font-medium mb-1 text-ink-light">Name <span class="text-ink-lighter">*</span></label>
+                <input
+                  type="text"
+                  id="name"
+                  name="name"
+                  required
+                  aria-required="true"
+                  class="w-full px-4 py-2 bg-bg-card/60 border border-accent/20 rounded-button focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-white placeholder-ink-lighter"
+                />
+              </div>
+
+              <div>
+                <label for="email" class="block text-body-sm font-medium mb-1 text-ink-light">Email <span class="text-ink-lighter">*</span></label>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  required
+                  aria-required="true"
+                  class="w-full px-4 py-2 bg-bg-card/60 border border-accent/20 rounded-button focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-white placeholder-ink-lighter"
+                />
+              </div>
+
+              <div>
+                <label for="company" class="block text-body-sm font-medium mb-1 text-ink-light">Company <span class="text-ink-lighter">*</span></label>
+                <input
+                  type="text"
+                  id="company"
+                  name="company"
+                  required
+                  aria-required="true"
+                  class="w-full px-4 py-2 bg-bg-card/60 border border-accent/20 rounded-button focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-white placeholder-ink-lighter"
+                />
+              </div>
+
+              <div>
+                <label for="clusters" class="block text-body-sm font-medium mb-1 text-ink-light">Number of clusters <span class="text-ink-lighter">*</span></label>
+                <input
+                  type="number"
+                  id="clusters"
+                  name="clusters"
+                  min="1"
+                  required
+                  aria-required="true"
+                  class="w-full px-4 py-2 bg-bg-card/60 border border-accent/20 rounded-button focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-white placeholder-ink-lighter"
+                />
+              </div>
+
+              <div>
+                <label for="notifications" class="block text-body-sm font-medium mb-1 text-ink-light">Notification target</label>
+                <select
+                  id="notifications"
+                  name="notifications"
+                  class="w-full px-4 py-2 bg-bg-card/60 border border-accent/20 rounded-button focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-white"
+                >
+                  <option value="slack">Slack</option>
+                  <option value="pagerduty">PagerDuty</option>
+                  <option value="alertmanager">Alertmanager</option>
+                  <option value="none">Not decided</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="ai-policy" class="block text-body-sm font-medium mb-1 text-ink-light">AI policy preference</label>
+                <select
+                  id="ai-policy"
+                  name="ai-policy"
+                  class="w-full px-4 py-2 bg-bg-card/60 border border-accent/20 rounded-button focus:outline-none focus:ring-2 focus:ring-accent focus:border-accent text-white"
+                >
+                  <option value="deterministic-only">Deterministic-only first</option>
+                  <option value="ai-enabled">AI-enabled from start</option>
+                  <option value="not-decided">Not decided</option>
+                </select>
+              </div>
+
+              <div class="pt-2">
+                <button
+                  type="submit"
+                  id="submit-btn"
+                  class="w-full inline-flex items-center justify-center font-bold transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-bg focus:ring-accent bg-gradient-to-r from-accent via-purple to-pink text-white hover:shadow-glow active:scale-[0.98] px-8 py-3.5 rounded-xl relative overflow-hidden group disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <span id="submit-text">Book a paid pilot</span>
+                  <span id="submit-spinner" class="hidden ml-2">
+                    <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+
+              <p class="text-body-sm text-ink-lighter text-center">
+                We only use this to contact you about the pilot. We'll reply within 1 business day.
+              </p>
+            </form>
+            
+            <div id="form-success" class="hidden text-center py-8">
+              <div class="text-h3 mb-4 bg-gradient-to-r from-accent to-teal bg-clip-text text-transparent">✓ Thank you!</div>
+              <p class="text-body text-ink-lighter mb-4">
+                We've received your request. We'll reply within 1 business day.
+              </p>
+              <p class="text-body-sm text-ink-lighter">
+                Check your email for a confirmation.
+              </p>
+            </div>
+          </Card>
+        </div>
+      </div>
+    </Section>
+  </main>
+
+  <Footer />
+</BaseLayout>
+
+<script define:vars={{ formEndpoint, contactEmail }}>
+  document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('pilot-form');
+    const formError = document.getElementById('form-error');
+    const formSuccess = document.getElementById('form-success');
+    const submitBtn = document.getElementById('submit-btn');
+    const submitText = document.getElementById('submit-text');
+    const submitSpinner = document.getElementById('submit-spinner');
+    
+    if (!form) return;
+
+    function showError(message) {
+      if (formError) {
+        formError.textContent = message;
+        formError.classList.remove('hidden');
+        formError.focus();
+      }
+    }
+
+    function hideError() {
+      if (formError) {
+        formError.classList.add('hidden');
+      }
+    }
+
+    function showSuccess() {
+      form.classList.add('hidden');
+      if (formSuccess) {
+        formSuccess.classList.remove('hidden');
+        formSuccess.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function setLoading(loading) {
+      if (submitBtn) {
+        submitBtn.disabled = loading;
+      }
+      if (submitText) {
+        submitText.textContent = loading ? 'Submitting...' : 'Book a paid pilot';
+      }
+      if (submitSpinner) {
+        if (loading) {
+          submitSpinner.classList.remove('hidden');
+        } else {
+          submitSpinner.classList.add('hidden');
+        }
+      }
+    }
+
+    function buildMailtoUrl(formData) {
+      const name = formData.get('name');
+      const email = formData.get('email');
+      const company = formData.get('company');
+      const clusters = formData.get('clusters');
+      const notifications = formData.get('notifications');
+      const aiPolicy = formData.get('ai-policy');
+
+      const subject = encodeURIComponent('Kubernetes RCA - Paid Pilot Request');
+      const body = encodeURIComponent(
+        `Name: ${name}\n` +
+        `Email: ${email}\n` +
+        `Company: ${company}\n` +
+        `Number of clusters: ${clusters}\n` +
+        `Notification target: ${notifications}\n` +
+        `AI policy preference: ${aiPolicy}\n\n` +
+        `Please contact me to schedule a paid pilot.`
+      );
+
+      return `mailto:${contactEmail}?subject=${subject}&body=${body}`;
+    }
+
+    async function submitToEndpoint(formData) {
+      try {
+        const response = await fetch(formEndpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(Object.fromEntries(formData)),
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`);
+        }
+
+        return true;
+      } catch (error) {
+        console.error('Form submission error:', error);
+        throw error;
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideError();
+      setLoading(true);
+
+      const formData = new FormData(form);
+
+      // Validate required fields
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        setLoading(false);
+        return;
+      }
+
+      try {
+        if (formEndpoint && formEndpoint.trim() !== '') {
+          // Submit to endpoint (Netlify Forms, Formspree, etc.)
+          await submitToEndpoint(formData);
+          showSuccess();
+        } else {
+          // Fallback to mailto
+          const mailtoUrl = buildMailtoUrl(formData);
+          window.location.href = mailtoUrl;
+          // Show success after a short delay (mailto opens email client)
+          setTimeout(() => {
+            showSuccess();
+          }, 500);
+        }
+      } catch (error) {
+        // If endpoint submission fails, fallback to mailto
+        if (formEndpoint && formEndpoint.trim() !== '') {
+          try {
+            const mailtoUrl = buildMailtoUrl(formData);
+            window.location.href = mailtoUrl;
+            setTimeout(() => {
+              showSuccess();
+            }, 500);
+          } catch (mailtoError) {
+            showError('Unable to submit form. Please email us directly or try again later.');
+            setLoading(false);
+          }
+        } else {
+          showError('Unable to open email client. Please email us directly or try again later.');
+          setLoading(false);
+        }
+      }
+    });
+  });
+</script>

@@ -1,0 +1,50 @@
+---
+interface Props {}
+
+const currentYear = new Date().getFullYear();
+---
+
+<footer class="bg-bg-secondary border-t border-accent/10 py-12">
+  <div class="container mx-auto px-6">
+    <div class="grid md:grid-cols-4 gap-8 mb-8">
+      <div>
+        <h3 class="text-h4 mb-4 text-white">CloudExp Kubernetes RCA</h3>
+        <p class="text-body-sm text-ink-lighter mb-4">
+          AI-powered root cause analysis for Kubernetes incidents.
+        </p>
+        <p class="text-body-sm text-ink-lighter">
+          Part of <strong class="text-ink-light">CloudExp</strong> — AI-powered cloud automation and operational intelligence.
+        </p>
+      </div>
+      
+      <div>
+        <h4 class="font-semibold mb-3 text-ink-light">Resources</h4>
+        <ul class="space-y-2 text-body-sm">
+          <li><a href="/docs" class="text-ink-lighter hover:text-accent transition-colors">Docs</a></li>
+          <li><a href="https://github.com/aimarjs/kubernetes-rca" class="text-ink-lighter hover:text-accent transition-colors">GitHub</a></li>
+          <li><a href="/docs/RUNBOOK.md" class="text-ink-lighter hover:text-accent transition-colors">Runbook</a></li>
+        </ul>
+      </div>
+      
+      <div>
+        <h4 class="font-semibold mb-3 text-ink-light">Company</h4>
+        <ul class="space-y-2 text-body-sm">
+          <li><a href="#security" class="text-ink-lighter hover:text-accent transition-colors">Security</a></li>
+          <li><a href="#pricing" class="text-ink-lighter hover:text-accent transition-colors">Pricing</a></li>
+          <li><a href="#contact" class="text-ink-lighter hover:text-accent transition-colors">Contact</a></li>
+        </ul>
+      </div>
+      
+      <div>
+        <h4 class="font-semibold mb-3 text-ink-light">Legal</h4>
+        <p class="text-body-sm text-ink-lighter">
+          Open source. See LICENSE file in repository.
+        </p>
+      </div>
+    </div>
+    
+    <div class="pt-8 border-t border-accent/10 text-center text-body-sm text-ink-lighter">
+      <p>&copy; {currentYear} CloudExp Kubernetes RCA. Open source software.</p>
+    </div>
+  </div>
+</footer>

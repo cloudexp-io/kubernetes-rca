@@ -1,0 +1,19 @@
+---
+interface Props {
+  variant?: 'default' | 'accent' | 'subtle';
+  class?: string;
+}
+
+const { variant = 'default', class: className = '' } = Astro.props;
+const baseClasses = 'inline-flex items-center px-3 py-1.5 rounded-lg text-body-sm font-semibold';
+const variantClasses = {
+  default: 'bg-bg-card/60 text-ink-light border border-accent/20 shadow-sm backdrop-blur-sm',
+  accent: 'bg-gradient-to-r from-accent/20 to-purple/20 text-accent-light border border-accent/40 shadow-glow',
+  subtle: 'bg-ink/5 text-ink-lighter',
+};
+const classes = `${baseClasses} ${variantClasses[variant]} ${className}`;
+---
+
+<span class={classes}>
+  <slot />
+</span>
