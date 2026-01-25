@@ -126,12 +126,10 @@ jobs:
             TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:${BASE_VERSION}-beta"
             
-            # Add 'beta' tag pointing to latest beta release (best practice: don't use 'latest' for beta)
-            if [ "${{ github.event_name }}" = "push" ] && [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-              # Tag push - add beta tag
-              TAGS="$TAGS
+            # Always add 'beta' tag pointing to latest beta release
+            # This ensures the beta tag always points to the most recent beta build
+            TAGS="$TAGS
           ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-${{ matrix.component }}:beta"
-            fi
           fi
 
           # Output as multiline string
