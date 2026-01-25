@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/cloudexp-io/kubernetes-rca/api/v1alpha1"
 	"github.com/cloudexp-io/kubernetes-rca/internal/metrics"
@@ -236,9 +237,9 @@ func (n *Notifier) buildClassificationBlocks(incident *v1alpha1.Incident, isReso
 
 	severity := incident.Status.Classification.Severity
 	category := incident.Status.Classification.Category
-	emoji := n.getSeverityEmoji(incident)
 
-	headerText := fmt.Sprintf("%s *%s* - %s", emoji, severity, category)
+	// Build header with operational tone
+	headerText := n.buildHeaderText(severity, category)
 	blocks = append(blocks, block{
 		Type: "header",
 		Text: &textBlock{
@@ -252,25 +253,30 @@ func (n *Notifier) buildClassificationBlocks(incident *v1alpha1.Incident, isReso
 		blocks = append(blocks, n.createTextSectionBlock(summary))
 	}
 
+	// Why we think this section
+	if reasoning := n.buildReasoning(incident); reasoning != "" {
+		blocks = append(blocks, n.createTextSectionBlock("*Why we think this:*\n"+reasoning))
+	}
+
 	// Evidence section (top 3 items)
 	if evidenceText := n.buildEvidenceText(incident); evidenceText != "" {
 		blocks = append(blocks, n.createTextSectionBlock("*Top Evidence:*\n"+evidenceText))
 	}
 
-	// Suggested next step
-	if nextStep := n.buildNextStep(incident); nextStep != "" {
-		blocks = append(blocks, n.createTextSectionBlock("*Suggested Next Step:*\n"+nextStep))
+	// Suggested next checks
+	if nextChecks := n.buildNextChecks(incident); nextChecks != "" {
+		blocks = append(blocks, n.createTextSectionBlock("*Suggested next checks:*\n"+nextChecks))
 	}
 
 	// Divider
 	blocks = append(blocks, block{Type: "divider"})
 
-	// Footer with incident reference
-	incidentRef := fmt.Sprintf("Incident: `%s` | Namespace: `%s`", incident.Name, incident.Spec.Scope.Namespace)
+	// Footer with metadata
+	metadata := n.buildMetadataFooter(incident)
 	blocks = append(blocks, block{
 		Type: "context",
 		Elements: []textBlock{
-			{Type: "mrkdwn", Text: incidentRef},
+			{Type: "mrkdwn", Text: metadata},
 		},
 	})
 
@@ -313,38 +319,122 @@ func (n *Notifier) buildSimpleTextBlock(incident *v1alpha1.Incident, isResolutio
 	}
 }
 
-// buildSummary creates a 1-2 sentence summary of the incident.
-func (n *Notifier) buildSummary(incident *v1alpha1.Incident, isResolution bool) string {
-	var parts []string
+// buildHeaderText creates the header with operational tone.
+func (n *Notifier) buildHeaderText(severity, category string) string {
+	severityUpper := strings.ToUpper(severity)
+	categoryFormatted := n.formatCategoryName(category)
+	return fmt.Sprintf("🚨 %s INCIDENT — %s", severityUpper, categoryFormatted)
+}
 
+// formatCategoryName formats category names for display.
+func (n *Notifier) formatCategoryName(category string) string {
+	// Convert PascalCase to Title Case with spaces
+	// Example: "ApplicationCrash" -> "Application Crash"
+	var result strings.Builder
+	for i, r := range category {
+		if i > 0 && unicode.IsUpper(r) {
+			result.WriteString(" ")
+		}
+		result.WriteRune(r)
+	}
+	return result.String()
+}
+
+// buildSummary creates a human-readable summary of the incident.
+func (n *Notifier) buildSummary(incident *v1alpha1.Incident, isResolution bool) string {
 	workload := incident.Spec.WorkloadRef
-	parts = append(parts, fmt.Sprintf("Workload *%s/%s* in namespace `%s`",
-		workload.Kind, workload.Name, incident.Spec.Scope.Namespace))
+	namespace := incident.Spec.Scope.Namespace
 
 	if isResolution {
 		// Resolution summary
-		parts = append(parts, "has been *resolved*")
+		var parts []string
+		parts = append(parts, fmt.Sprintf("%s *%s* in namespace `%s` has been *resolved*", workload.Kind, workload.Name, namespace))
 		if incident.Status.Summary.LastObservedAt != nil {
 			resolvedAt := incident.Status.Summary.LastObservedAt.Time
 			parts = append(parts, fmt.Sprintf("resolved at %s", resolvedAt.Format(time.RFC3339)))
 		}
-	} else {
-		// Initial notification summary
-		if incident.Status.Classification != nil {
-			category := incident.Status.Classification.Category
-			confidence := incident.Status.Classification.Confidence
-			parts = append(parts, fmt.Sprintf("Root cause: *%s* (%.0f%% confidence)", category, confidence*100))
-		}
-
-		// Add state info
-		state := incident.Status.Summary.State
-		parts = append(parts, fmt.Sprintf("State: *%s*", state))
+		return strings.Join(parts, ". ") + "."
 	}
 
-	return strings.Join(parts, ". ") + "."
+	// Initial notification summary - human-readable format
+	if incident.Status.Classification == nil {
+		return fmt.Sprintf("%s *%s* in namespace `%s` is experiencing issues.", workload.Kind, workload.Name, namespace)
+	}
+
+	category := incident.Status.Classification.Category
+	causeDescription := n.getCauseDescription(category)
+
+	return fmt.Sprintf("%s *%s* in namespace `%s` is crash-looping due to %s.",
+		workload.Kind, workload.Name, namespace, causeDescription)
 }
 
-// buildEvidenceText creates a bulleted list of top evidence (max 3 items).
+// getCauseDescription returns a human-readable cause description for the category.
+func (n *Notifier) getCauseDescription(category string) string {
+	switch category {
+	case "ApplicationCrash":
+		return "an application-level error"
+	case "OOMKilled":
+		return "out-of-memory conditions"
+	case "ProbeFailure":
+		return "health probe failures"
+	case "ImagePullError":
+		return "image pull errors"
+	case "ConfigError":
+		return "configuration errors"
+	case "DependencyUnavailable":
+		return "unavailable dependencies"
+	case "StorageMountError":
+		return "storage mount errors"
+	case "PermissionDenied":
+		return "permission issues"
+	case "NodePressure":
+		return "node resource pressure"
+	default:
+		return "an unknown issue"
+	}
+}
+
+// buildReasoning creates a short explanation of why we think this classification is correct.
+func (n *Notifier) buildReasoning(incident *v1alpha1.Incident) string {
+	if incident.Status.Classification == nil {
+		return ""
+	}
+
+	category := incident.Status.Classification.Category
+	evidence := incident.Status.Evidence
+
+	// Build reasoning based on category and available evidence
+	switch category {
+	case "ApplicationCrash":
+		if evidence.PodSnapshot != nil && evidence.PodSnapshot.ExitCode != nil && *evidence.PodSnapshot.ExitCode != 0 {
+			return "Non-zero exit code indicates the application terminated with an error."
+		}
+		if evidence.LogSummary != nil && len(evidence.LogSummary.KeyLines) > 0 {
+			return "Application logs show crash indicators like panics or fatal errors."
+		}
+		return "Pod is restarting with application-level termination signals."
+	case "OOMKilled":
+		return "Container was terminated by the kernel due to memory limits being exceeded."
+	case "ProbeFailure":
+		return "Health probes are consistently failing, indicating the application is not responding correctly."
+	case "ImagePullError":
+		return "Kubernetes cannot pull the container image from the registry."
+	case "ConfigError":
+		return "Configuration files or settings appear to be invalid or missing."
+	case "DependencyUnavailable":
+		return "The application cannot connect to required external dependencies."
+	case "StorageMountError":
+		return "Persistent volume claims or storage mounts are failing to attach."
+	case "PermissionDenied":
+		return "The container lacks required permissions to access resources."
+	case "NodePressure":
+		return "The node is under resource pressure, affecting pod scheduling and execution."
+	default:
+		return "Evidence suggests this classification based on available signals."
+	}
+}
+
+// buildEvidenceText creates a bulleted list of top evidence (max 3 items) with human-readable labels.
 func (n *Notifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
 		return ""
@@ -358,20 +448,25 @@ func (n *Notifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 			if i >= 3 {
 				break
 			}
-			evidenceItems = append(evidenceItems, fmt.Sprintf("• %s", ref))
+			humanReadable := n.formatEvidenceItem(ref, incident)
+			evidenceItems = append(evidenceItems, fmt.Sprintf("• %s", humanReadable))
 		}
 	} else {
 		// Fall back to evidence from snapshot
 		if incident.Status.Evidence.PodSnapshot != nil {
 			if incident.Status.Evidence.PodSnapshot.TerminationReason != "" {
 				evidenceItems = append(evidenceItems,
-					fmt.Sprintf("• Termination: %s", incident.Status.Evidence.PodSnapshot.TerminationReason))
+					fmt.Sprintf("• Termination reason: %s", incident.Status.Evidence.PodSnapshot.TerminationReason))
+			}
+			if incident.Status.Evidence.PodSnapshot.ExitCode != nil {
+				evidenceItems = append(evidenceItems,
+					fmt.Sprintf("• Exit code: %d", *incident.Status.Evidence.PodSnapshot.ExitCode))
 			}
 		}
 		if incident.Status.Evidence.EventSummary != nil && len(incident.Status.Evidence.EventSummary.Events) > 0 {
 			event := incident.Status.Evidence.EventSummary.Events[0]
 			if event.Reason != "" {
-				evidenceItems = append(evidenceItems, fmt.Sprintf("• Event: %s", event.Reason))
+				evidenceItems = append(evidenceItems, fmt.Sprintf("• Event reason: %s", event.Reason))
 			}
 		}
 	}
@@ -383,39 +478,125 @@ func (n *Notifier) buildEvidenceText(incident *v1alpha1.Incident) string {
 	return strings.Join(evidenceItems, "\n")
 }
 
-// buildNextStep creates a suggested next step based on the incident.
-func (n *Notifier) buildNextStep(incident *v1alpha1.Incident) string {
+// formatEvidenceItem converts technical evidence keys to human-readable labels.
+func (n *Notifier) formatEvidenceItem(evidenceRef string, incident *v1alpha1.Incident) string {
+	// Handle podSnapshot.exitCode=X format
+	if strings.HasPrefix(evidenceRef, "podSnapshot.exitCode=") {
+		exitCode := strings.TrimPrefix(evidenceRef, "podSnapshot.exitCode=")
+		return fmt.Sprintf("Exit code: %s", exitCode)
+	}
+
+	// Handle podSnapshot.terminationReason=X format
+	if strings.HasPrefix(evidenceRef, "podSnapshot.terminationReason=") {
+		reason := strings.TrimPrefix(evidenceRef, "podSnapshot.terminationReason=")
+		if reason == "" {
+			return "Termination reason: (empty)"
+		}
+		return fmt.Sprintf("Termination reason: %s", reason)
+	}
+
+	// Handle logSummary.keyLines:content format
+	if strings.HasPrefix(evidenceRef, "logSummary.keyLines:") {
+		content := strings.TrimPrefix(evidenceRef, "logSummary.keyLines:")
+		// Truncate long log lines for readability
+		if len(content) > 100 {
+			content = content[:97] + "..."
+		}
+		return fmt.Sprintf("Log signal: %s", content)
+	}
+
+	// Handle logSummary.excerpts:content format
+	if strings.HasPrefix(evidenceRef, "logSummary.excerpts:") {
+		content := strings.TrimPrefix(evidenceRef, "logSummary.excerpts:")
+		if len(content) > 100 {
+			content = content[:97] + "..."
+		}
+		return fmt.Sprintf("Log excerpt: %s", content)
+	}
+
+	// Handle eventSummary.events:reason format
+	if strings.HasPrefix(evidenceRef, "eventSummary.events:") {
+		reason := strings.TrimPrefix(evidenceRef, "eventSummary.events:")
+		return fmt.Sprintf("Event reason: %s", reason)
+	}
+
+	// Fallback: return as-is if we don't recognize the format
+	return evidenceRef
+}
+
+// buildNextChecks creates 2-3 concrete, actionable next steps based on the incident.
+func (n *Notifier) buildNextChecks(incident *v1alpha1.Incident) string {
 	if incident.Status.Classification == nil {
-		return "Review incident details in Kubernetes"
+		return "• Review incident details in Kubernetes\n• Check pod logs for error messages\n• Verify workload configuration"
 	}
 
 	category := incident.Status.Classification.Category
 
-	// Provide category-specific suggestions
+	// Provide category-specific suggestions with 2-3 actionable steps
 	switch category {
 	case "OOMKilled":
-		return "Check memory limits and usage. " +
-			"Consider increasing memory limits or optimizing memory usage."
+		return "• Check current memory usage: `kubectl top pod -n <namespace>`\n" +
+			"• Review memory limits in deployment spec\n" +
+			"• Consider increasing memory limits or optimizing application memory usage"
 	case "ProbeFailure":
-		return "Review probe configuration and application health endpoints. " +
-			"Check if the application is responding correctly."
+		return "• Verify probe endpoints are accessible: `kubectl exec -it <pod> -- curl <probe-path>`\n" +
+			"• Review probe configuration (timeouts, thresholds) in deployment\n" +
+			"• Check application health endpoint logs for errors"
 	case "ImagePullError":
-		return "Verify image pull secrets and image availability. Check network connectivity to the image registry."
+		return "• Verify image pull secrets: `kubectl get secrets -n <namespace>`\n" +
+			"• Test image pull manually: `docker pull <image>`\n" +
+			"• Check network connectivity to image registry"
 	case "ConfigError":
-		return "Review configuration files (ConfigMaps, Secrets) and application configuration."
+		return "• Review ConfigMap and Secret contents: `kubectl describe configmap/secret <name> -n <namespace>`\n" +
+			"• Validate application configuration syntax\n" +
+			"• Check for missing or incorrect environment variables"
 	case "DependencyUnavailable":
-		return "Check dependent services and network connectivity."
+		return "• Verify dependent service endpoints are reachable\n" +
+			"• Check network policies and service mesh configuration\n" +
+			"• Review service discovery and DNS resolution"
 	case "StorageMountError":
-		return "Verify PersistentVolume claims and storage configuration."
+		return "• Verify PersistentVolumeClaim exists: `kubectl get pvc -n <namespace>`\n" +
+			"• Check storage class and provisioner status\n" +
+			"• Review volume mount paths in deployment spec"
 	case "PermissionDenied":
-		return "Review RBAC permissions and security contexts."
+		return "• Review RBAC roles and bindings: `kubectl describe rolebinding -n <namespace>`\n" +
+			"• Check security context settings (runAsUser, fsGroup)\n" +
+			"• Verify file system permissions on mounted volumes"
 	case "NodePressure":
-		return "Check node resources and consider pod rescheduling."
+		return "• Check node resource usage: `kubectl describe node <node-name>`\n" +
+			"• Review pod resource requests and limits\n" +
+			"• Consider pod rescheduling or node scaling"
 	case "ApplicationCrash":
-		return "Review application logs and error messages for application-level issues."
+		return "• Review application logs: `kubectl logs <pod> -n <namespace> --previous`\n" +
+			"• Check for stack traces or panic messages in logs\n" +
+			"• Verify application dependencies and configuration"
 	default:
-		return "Review incident details and evidence for further investigation."
+		return "• Review incident details and evidence for further investigation\n" +
+			"• Check pod status and events: `kubectl describe pod <pod> -n <namespace>`\n" +
+			"• Examine application logs for error patterns"
 	}
+}
+
+// buildMetadataFooter creates a compact metadata footer with cluster, namespace, and analysis mode.
+func (n *Notifier) buildMetadataFooter(incident *v1alpha1.Incident) string {
+	var parts []string
+
+	// Add namespace
+	parts = append(parts, fmt.Sprintf("Namespace: `%s`", incident.Spec.Scope.Namespace))
+
+	// Determine analysis mode
+	mode := "Deterministic"
+	if incident.Status.AI != nil {
+		mode = "AI-enriched"
+	}
+	parts = append(parts, fmt.Sprintf("Mode: %s", mode))
+
+	// Cluster information - if available from metadata or environment
+	// For now, we'll skip cluster as it's not in the incident struct
+	// If cluster info becomes available, add: parts = append(parts, fmt.Sprintf("Cluster: `%s`", cluster))
+
+	// Join with separator
+	return strings.Join(parts, " • ")
 }
 
 // getSeverityEmoji returns an emoji based on severity.
