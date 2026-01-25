@@ -15,7 +15,7 @@ endif
 REGISTRY ?= ghcr.io
 IMAGE_NAME ?= $(shell echo $(PWD) | rev | cut -d'/' -f1 | rev)
 
-.PHONY: help fmt lint test manifests generate build docker-build docker-push controller-gen golangci-lint
+.PHONY: help fmt lint test manifests generate build docker-build docker-push controller-gen golangci-lint deps-check deps-update deps-upgrade
 
 help: ## Display this help
 	@awk 'BEGIN {FS = ":.*##"; printf "\nUsage:\n  make \033[36m<target>\033[0m\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2 } /^##@/ { printf "\n\033[1m%s\033[0m\n", substr($$0, 5) } ' $(MAKEFILE_LIST)
@@ -30,6 +30,20 @@ lint: golangci-lint ## Run linter
 
 test: ## Run tests
 	go test ./... -coverprofile=coverage.out
+
+deps-check: ## Check for dependency updates
+	@echo "Checking for available updates..."
+	go list -u -m all
+
+deps-update: ## Update go.mod and go.sum (run after go get)
+	go mod tidy
+	go mod verify
+
+deps-upgrade: ## Upgrade all dependencies to latest versions
+	@echo "Upgrading all dependencies..."
+	go get -u ./...
+	$(MAKE) deps-update
+	@echo "Done! Run 'make test' to verify everything works."
 
 ##@ Generate
 
