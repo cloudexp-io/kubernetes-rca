@@ -1,0 +1,10 @@
+# Global owners
+* @cloudexp-io/maintainers
+
+# Specific paths
+/.github/ @cloudexp-io/maintainers
+/docs/ @cloudexp-io/maintainers
+/deploy/ @cloudexp-io/maintainers
+/api/ @cloudexp-io/maintainers
+/cmd/ @cloudexp-io/maintainers
+/internal/ @cloudexp-io/maintainers

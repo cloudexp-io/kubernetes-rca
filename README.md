@@ -81,6 +81,7 @@ See the [Quick Start Guide](docs/QUICKSTART.md) for detailed installation and co
 - [Coding Guidelines](docs/CODING_GUIDELINES.md) - Engineering standards and best practices
 - [Contributing](CONTRIBUTING.md) - How to contribute to the project
 - [Release Process](docs/RELEASE.md) - Versioning and release information
+- [GitHub Setup Guide](docs/GITHUB_SETUP.md) - Step-by-step guide for configuring GitHub repository settings
 
 ### Scope
 
