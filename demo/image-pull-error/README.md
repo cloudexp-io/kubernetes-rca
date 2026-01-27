@@ -102,13 +102,13 @@ evidence:
     events:
       - type: Warning
         reason: ErrImagePull
-        message: "Failed to pull image \"nonexistent-registry.example.com/nonexistent-image:does-not-exist\": rpc error: code = Unknown desc = Error response from daemon: pull access denied for nonexistent-registry.example.com/nonexistent-image, repository does not exist or may require 'docker login'"
+        message: 'Failed to pull image "nonexistent-registry.example.com/nonexistent-image:does-not-exist": rpc error: code = Unknown desc = Error response from daemon: pull access denied for nonexistent-registry.example.com/nonexistent-image, repository does not exist or may require ''docker login'''
         firstTimestamp: "<timestamp>"
         lastTimestamp: "<timestamp>"
         count: <number>
       - type: Warning
         reason: ImagePullBackOff
-        message: "Back-off pulling image \"nonexistent-registry.example.com/nonexistent-image:does-not-exist\""
+        message: 'Back-off pulling image "nonexistent-registry.example.com/nonexistent-image:does-not-exist"'
         firstTimestamp: "<timestamp>"
         lastTimestamp: "<timestamp>"
         count: <number>
@@ -172,15 +172,19 @@ kubectl get incidents -n demo-image-pull-error -w
 To test resolution detection, fix the image reference:
 
 1. **Edit the deployment** to use a valid image:
+
    ```bash
    kubectl edit deployment image-pull-error-demo-workload -n demo-image-pull-error
    ```
+
    Change the image to a valid one, e.g.:
+
    ```yaml
    image: busybox:latest
    ```
 
 2. **Wait for pod to start**:
+
    ```bash
    kubectl get pods -n demo-image-pull-error -w
    ```
@@ -191,13 +195,14 @@ To test resolution detection, fix the image reference:
    - Worker sends resolution notification as thread reply
 
 4. **Verify resolution**:
+
    ```bash
    # Check incident state
    kubectl get incidents -n demo-image-pull-error
-   
+
    # View incident details
    kubectl get incident <incident-name> -n demo-image-pull-error -o yaml | grep -A 5 "state:"
-   
+
    # Check pod is Running
    kubectl get pods -n demo-image-pull-error
    ```

@@ -163,10 +163,13 @@ kubectl get incidents -n demo -w
 To test resolution detection, fix the application:
 
 1. **Edit the deployment** to remove the crash:
+
    ```bash
    kubectl edit deployment application-crash-demo-workload -n demo
    ```
+
    Change the command to a simple loop that doesn't exit:
+
    ```yaml
    command:
      - /bin/sh
@@ -185,13 +188,14 @@ To test resolution detection, fix the application:
    - Worker sends resolution notification as thread reply
 
 3. **Verify resolution**:
+
    ```bash
    # Check incident state
    kubectl get incidents -n demo
-   
+
    # View incident details
    kubectl get incident <incident-name> -n demo -o yaml | grep -A 5 "state:"
-   
+
    # Check pod is Ready
    kubectl get pods -n demo
    ```

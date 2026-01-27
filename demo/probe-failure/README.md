@@ -69,7 +69,7 @@ spec:
     namespace: demo-probe-failure
     containerName: probe-container
   trigger:
-    type: Restart  # or CrashLoopBackOff
+    type: Restart # or CrashLoopBackOff
     firstObservedAt: "<timestamp>"
   incidentKey: "demo-probe-failure/Deployment/probe-failure-demo-workload/probe-container:Restart"
 ```
@@ -178,9 +178,11 @@ kubectl get incidents -n demo-probe-failure -w
 To test resolution detection, fix the probe configuration:
 
 1. **Edit the deployment** to use correct probe paths:
+
    ```bash
    kubectl edit deployment probe-failure-demo-workload -n demo-probe-failure
    ```
+
    Change the probe paths from `/healthz` and `/readyz` to `/` (which nginx serves)
 
 2. **Wait for resolution** (15-30 minutes after last failure):
@@ -189,13 +191,14 @@ To test resolution detection, fix the probe configuration:
    - Worker sends resolution notification as thread reply
 
 3. **Verify resolution**:
+
    ```bash
    # Check incident state
    kubectl get incidents -n demo-probe-failure
-   
+
    # View incident details
    kubectl get incident <incident-name> -n demo-probe-failure -o yaml | grep -A 5 "state:"
-   
+
    # Check pod is Ready
    kubectl get pods -n demo-probe-failure
    ```

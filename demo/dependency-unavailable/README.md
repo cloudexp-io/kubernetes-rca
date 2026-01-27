@@ -167,6 +167,7 @@ kubectl get incidents -n demo-dependency-unavailable -w
 To test resolution detection, create the missing dependency service:
 
 1. **Create a Service** for the dependency:
+
    ```bash
    cat <<EOF | kubectl apply -f -
    apiVersion: v1
@@ -184,6 +185,7 @@ To test resolution detection, create the missing dependency service:
    ```
 
 2. **Create a simple database pod** (optional, for full resolution):
+
    ```bash
    cat <<EOF | kubectl apply -f -
    apiVersion: apps/v1
@@ -218,13 +220,14 @@ To test resolution detection, create the missing dependency service:
    - Worker sends resolution notification as thread reply
 
 4. **Verify resolution**:
+
    ```bash
    # Check incident state
    kubectl get incidents -n demo-dependency-unavailable
-   
+
    # View incident details
    kubectl get incident <incident-name> -n demo-dependency-unavailable -o yaml | grep -A 5 "state:"
-   
+
    # Check pod logs (should show successful connections)
    kubectl logs -n demo-dependency-unavailable -l app=dependency-unavailable-demo-workload --tail=20
    ```

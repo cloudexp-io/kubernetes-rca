@@ -19,14 +19,14 @@ The `demo/` directory contains pre-configured workloads that demonstrate differe
 
 The following demos are available, each demonstrating a specific failure pattern:
 
-| Demo | Failure Type | Description |
-|------|--------------|-------------|
-| **OOM** | OOMKilled | Container exceeds memory limits |
-| **Probe Failure** | ProbeFailure | Liveness/readiness probes fail |
-| **Application Crash** | ApplicationCrash | Application crashes with errors |
-| **Config Error** | ConfigError | Missing or invalid configuration |
-| **Image Pull Error** | ImagePullError | Container image cannot be pulled |
-| **Storage Mount Error** | StorageMountError | Volume mount failures |
+| Demo                       | Failure Type          | Description                       |
+| -------------------------- | --------------------- | --------------------------------- |
+| **OOM**                    | OOMKilled             | Container exceeds memory limits   |
+| **Probe Failure**          | ProbeFailure          | Liveness/readiness probes fail    |
+| **Application Crash**      | ApplicationCrash      | Application crashes with errors   |
+| **Config Error**           | ConfigError           | Missing or invalid configuration  |
+| **Image Pull Error**       | ImagePullError        | Container image cannot be pulled  |
+| **Storage Mount Error**    | StorageMountError     | Volume mount failures             |
 | **Dependency Unavailable** | DependencyUnavailable | Required dependencies unavailable |
 
 ---
@@ -104,6 +104,7 @@ Each demo has its own README with detailed instructions:
 - **Dependency Unavailable**: `demo/dependency-unavailable/README.md`
 
 Each README includes:
+
 - Detailed deployment instructions
 - Expected incident output
 - Verification commands
@@ -240,6 +241,7 @@ See the individual demo README files for demo-specific troubleshooting guidance.
 ## Summary
 
 The demo workloads provide a hands-on way to:
+
 - ✅ Test the RCA system's detection capabilities
 - ✅ Understand how different failures are classified
 - ✅ Verify deterministic classifiers work correctly

@@ -101,7 +101,7 @@ evidence:
     events:
       - type: Warning
         reason: FailedMount
-        message: "MountVolume.SetUp failed for volume \"data-volume\" : persistentvolumeclaim \"missing-pvc\" not found"
+        message: 'MountVolume.SetUp failed for volume "data-volume" : persistentvolumeclaim "missing-pvc" not found'
         firstTimestamp: "<timestamp>"
         lastTimestamp: "<timestamp>"
         count: <number>
@@ -162,12 +162,14 @@ kubectl get incidents -n demo-storage-mount-error -w
 To test resolution detection, create the missing PVC:
 
 1. **Create a StorageClass** (if not exists):
+
    ```bash
    kubectl get storageclass
    # If none exists, create one or use default
    ```
 
 2. **Create the PVC**:
+
    ```bash
    cat <<EOF | kubectl apply -f -
    apiVersion: v1
@@ -185,6 +187,7 @@ To test resolution detection, create the missing PVC:
    ```
 
 3. **Wait for pod to start**:
+
    ```bash
    kubectl get pods -n demo-storage-mount-error -w
    ```
@@ -195,13 +198,14 @@ To test resolution detection, create the missing PVC:
    - Worker sends resolution notification as thread reply
 
 5. **Verify resolution**:
+
    ```bash
    # Check incident state
    kubectl get incidents -n demo-storage-mount-error
-   
+
    # View incident details
    kubectl get incident <incident-name> -n demo-storage-mount-error -o yaml | grep -A 5 "state:"
-   
+
    # Check pod is Running
    kubectl get pods -n demo-storage-mount-error
    ```
