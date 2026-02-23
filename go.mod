@@ -4,7 +4,7 @@ go 1.25.0
 
 require (
 	cloud.google.com/go/vertexai v0.15.0
-	github.com/anthropics/anthropic-sdk-go v1.19.0
+	github.com/anthropics/anthropic-sdk-go v1.26.0
 	github.com/go-logr/logr v1.4.3
 	github.com/openai/openai-go v1.12.0
 	github.com/prometheus/client_golang v1.23.2
